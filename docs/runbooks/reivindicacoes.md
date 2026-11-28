@@ -1,6 +1,19 @@
-# Reivindicações de perfil — operação da moderação (F1-05b)
+# Reivindicações de perfil — operação da moderação (F1-05b/c)
 
-**Quem decide:** moderador da cidade (ou administrador com 2º fator). **Como (hoje, só API):** fila em `GET /v1/cities/{cidade}/claims`, detalhe e documentos em `/v1/claims/{id}`, decisão em `POST /v1/claims/{id}/decision`. Telas: F1-06.
+**Quem decide:** moderador da cidade (ou administrador com 2º fator). O vínculo de moderador é concedido pelo operador (`auth.js criar-usuario --papel moderador --cidade <slug>`; ver `contas-e-acesso.md`) — nenhuma tela concede papel.
+
+## Telas (F1-05c)
+
+| Quem | Onde | O que faz |
+|---|---|---|
+| Visitante | página do perfil → **"Sou o dono desta empresa"** (só aparece enquanto o perfil não é verificado) → `/<cidade>/empresas/<slug>/reivindicar` | Pede login/cadastro, e então o vínculo (proprietário, sócio, representante legal), mensagem opcional e de 1 a 3 provas (PDF/JPEG/PNG, ≤ 2 MB) |
+| Solicitante | `/conta/pedidos` | Vê a situação (em análise, aprovado, rejeitado com o motivo, cancelado), baixa o que enviou, envia mais uma prova (até 3) e cancela (com confirmação) |
+| Moderação | `/moderacao/<cidade>` (atalho em `/conta`) | Fila por situação (em análise, aprovados, rejeitados), com quem pediu, a mensagem e as provas; **Aprovar** fica indisponível sem prova (o botão explica) e **Rejeitar** exige motivo de ≥ 10 caracteres, que o solicitante lê |
+
+Ainda **não há aviso por e-mail**: o solicitante precisa voltar a `/conta/pedidos` para ver a decisão (a tela diz isso). Moderador com 2º fator ativo é levado a `/conta/verificacao` antes de ver a fila.
+As provas **baixam como anexo** (nunca abrem no navegador do site): abra no computador com um leitor de PDF/imagem. Quem decide continua sendo o banco: um moderador de outra cidade, ou o próprio solicitante, recebe recusa mesmo que acerte a URL.
+
+A API continua disponível para automação: fila em `GET /v1/cities/{cidade}/claims`, detalhe e documentos em `/v1/claims/{id}`, decisão em `POST /v1/claims/{id}/decision`.
 
 ## Critério para APROVAR
 

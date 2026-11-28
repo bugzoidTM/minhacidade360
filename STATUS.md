@@ -7,10 +7,10 @@
 | Fase | Estado |
 |---|---|
 | **Fase 0 — Fundação** | ✅ **Aprovada pelo dono em 28/11/2026.** Lacunas "PostgreSQL real / Docker / Swarm" fechadas num **teste interno na VPS** (ver abaixo) |
-| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Prontas: **leitura pública** (importação idempotente → busca → perfil → SEO) e **autenticação** e **reivindicação de perfil** (pedido → prova cifrada → decisão da moderação; só a API, **sem telas**). **Não iniciadas:** telas (login, cadastro, 2º fator, pedido, fila), denúncias/correções, edição auditável, tela do mapa com dados reais, PWA, analytics, onboarding |
+| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Prontas: **leitura pública** (importação idempotente → busca → perfil → SEO), **autenticação**, **reivindicação de perfil** (pedido → prova cifrada → decisão da moderação) e **as telas** de entrar, cadastrar, 2º fator, conta, "Sou o dono", meus pedidos e fila da moderação. **Não iniciadas:** denúncias/correções, edição auditável do perfil, tela do mapa com dados reais, PWA, analytics, onboarding |
 | Fases 2–7 | Não iniciadas |
 
-Verificação local: `pnpm verify` ✔ — **361 testes**, build, smoke do bundle, segredos, licenças.
+Verificação local: `pnpm verify` ✔ — **435 testes**, build, smoke do bundle, segredos, licenças. Na VPS (stack interno, `mc360-api:f11` / `mc360-web:f4`): API 88/88 em PostgreSQL real e verificador público 29/29.
 Estado por ticket, medições e lacunas: [`docs/qa/f1-evidencias.md`](docs/qa/f1-evidencias.md) · F0: [`docs/qa/f0-evidencias.md`](docs/qa/f0-evidencias.md) (§7 = VPS).
 
 ## O que roda na VPS agora (teste interno, autorizado em 28/11/2026)
@@ -43,7 +43,7 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 
 ## Próximos passos (em ordem de dependência)
 
-1. **Telas** (login, cadastro, 2º fator, "Sou o dono" na página do perfil, "meus pedidos", fila da moderação) → **F1-06** edição auditável do perfil, correções e denúncias.
+1. **F1-06** edição auditável do perfil, correções e denúncias (as telas de conta/moderação já existem — F1-05c). Pendências pequenas das telas: QR code e "desativar 2º fator" na segurança, aviso por e-mail da decisão (depende do e-mail transacional), E2E automatizado (Playwright), agendar `limpar-evidencias`.
 2. **F1-03** tela do mapa consumindo `/map/pins` (agrupamento no cliente) e **F1-03b** extrato PMTiles (após o parecer).
 3. **F1-07b–e** PWA, analytics sem dado pessoal, auditoria WCAG manual, CSP com *nonce*; **F1-T1** OpenAPI; **F1-08** landing/onboarding.
 4. Medição de 24–72 h de recursos no stack; CI real (depende do repositório remoto).
@@ -69,3 +69,4 @@ registros do El-OS: `00-core/estado/minhacidade360/` e `10-inbox/pendencias/minh
 | 28/11/2026 | F1 (leitura pública): ETL idempotente, busca/perfil/pins/sitemap, páginas SSR; busca p95 61 ms a 20 req/s com 12 mil perfis; ADR 0009 (views públicas) |
 | 28/11/2026 | F1-05a autenticação: argon2id, sessão por cookie + CSRF, bloqueio progressivo, TOTP + recuperação, 2º fator obrigatório para administrador; CLI do operador; verificada em PostgreSQL real na VPS (banco 97/97, API 72/72) |
 | 28/11/2026 | F1-05b reivindicação: pedido, evidências cifradas, fila e decisão da moderação (ADR 0010); verificada em PostgreSQL real na VPS (banco 119/119, API 87/87, fluxo ponta a ponta 18/18) |
+| 28/11/2026 | F1-05c telas: entrar, cadastrar, 2º fator, conta, segurança, "Sou o dono", meus pedidos e fila da moderação; 74 testes novos (435 no total); fluxo completo no navegador; VPS: API 88/88 em PostgreSQL real e verificador público 29/29; proxy `/api/v1` corrigido (`..`, CSP) |

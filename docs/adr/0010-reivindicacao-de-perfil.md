@@ -22,7 +22,7 @@ E sem e-mail transacional o e-mail do cadastro não prova nada (ADR 0004).
 
 ## Consequências
 
-- O fluxo funciona só por API; faltam as telas (pedido na página do perfil, "meus pedidos", fila da moderação) — F1-06.
+- **Telas entregues na F1-05c** (pedido na página do perfil, "meus pedidos", fila da moderação, mais login, cadastro e 2º fator). O navegador fala com `/api/v1/*` **no mesmo domínio** (Traefik em produção; proxy do Next no teste interno), então a política de CSP segue `connect-src 'self'` e o cookie de sessão continua `HttpOnly`/`SameSite`. As provas são enviadas em base64 por JSON (até 3 × 2 MB), uma por chamada, e a falha de uma não desfaz o pedido: a tela avisa e manda para "Meus pedidos" para reenviar. Quem decide continua sendo o banco; a tela só esconde o que não faz sentido (ex.: **Aprovar** fica indisponível, com o motivo, enquanto não houver prova).
 - Revogar um responsável depois (o dono saiu da empresa, fraude descoberta) ainda é manual: o administrador revoga o vínculo e ajusta o selo. Fluxo próprio fica para a F1-06/F2.
 - Sem aviso por e-mail: o solicitante precisa voltar à tela "meus pedidos" para ver a decisão; a moderação consulta a fila (sem notificação). Depende da decisão do e-mail transacional.
 - Evidências cifradas dependem da `MC_AUTH_KEY`: perdê-la torna os documentos pendentes ilegíveis (o solicitante reenvia) — mais um motivo para guardá-la no cofre.

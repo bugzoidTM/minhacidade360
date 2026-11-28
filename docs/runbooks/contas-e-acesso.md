@@ -1,4 +1,8 @@
-# Contas e acesso — operação (F1-05a)
+# Contas e acesso — operação (F1-05a/c)
+
+**Telas (F1-05c):** `/entrar`, `/cadastrar`, `/conta` (atalhos: empresas, pedidos, moderação, segurança), `/conta/seguranca` (ativar o 2º fator, ver os 10 códigos de recuperação **uma única vez**, trocar a senha — encerra os outros acessos) e `/conta/verificacao` (código do aplicativo ou código de recuperação). Todas são `noindex` e ficam fora do `robots.txt` liberado.
+Limites conhecidos da tela do 2º fator: **sem QR code** (a pessoa digita a chave de 32 caracteres no aplicativo ou abre o link `otpauth://` no celular), **sem tela para desativar** o 2º fator (é `desativar-mfa` pelo operador) e **sem "esqueci a senha"** (é `redefinir-senha` pelo operador, abaixo; a tela de login avisa isso).
+Quem tem papel que exige o 2º fator (administrador, financeiro) e ainda não o cadastrou é levado a `/conta/seguranca` e só então chega à tela pedida.
 
 Sem e-mail transacional (decisão de orçamento pendente), **a recuperação de conta é feita pelo operador**, depois de confirmar a identidade do titular por outro canal.
 O CLI está na imagem da API (`dist/auth.js`). A senha **nunca** vai na linha de comando: vem de um arquivo de uma linha (`MC_NEW_PASSWORD_FILE`).

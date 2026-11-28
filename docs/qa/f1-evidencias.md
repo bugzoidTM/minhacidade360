@@ -17,16 +17,17 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-04a Perfil público com filtragem de campos e origem/atualização | ✅ | contrato Zod; testes de privacidade (contato/endereço privados, CNPJ nunca) |
 | F1-04b Página SSR do perfil + dados estruturados **só factuais** | ✅ | `apps/web/test/seo.test.ts`; verificador na VPS (`infra/monitoring/verifica-publico.mjs`) |
 | F1-05a Autenticação + MFA (ADR 0004, opção A) | ✅ | `auth.test.ts` (27) + `auth-crypto.test.ts` (13, vetores do RFC 6238); na VPS: verificador + suítes de API/banco em PostgreSQL real — ver §4 |
-| F1-05b Cadastro e **reivindicação** | ✅ **API** (telas ⏳) | `packages/db/test/claims.test.ts` (22) + `apps/api/test/claims.test.ts` (14); na VPS: banco 119/119, API 87/87 em PostgreSQL real e fluxo ponta a ponta — ver §5 |
-| F1-06a/b Painel administrativo, correções e denúncias | 🟡 fila de reivindicações por API ✅; **telas, edição auditável, denúncias e correções ⏳** | a decisão de pedidos já existe (F1-05b); falta o painel |
+| F1-05b Cadastro e **reivindicação** | ✅ **API** | `packages/db/test/claims.test.ts` (22) + `apps/api/test/claims.test.ts` (15); na VPS: banco 119/119, API 87/87 em PostgreSQL real e fluxo ponta a ponta — ver §5 |
+| F1-05c **Telas** de entrar, cadastrar, 2º fator, conta, segurança, "Sou o dono", meus pedidos e fila da moderação | ✅ local · 🟡 VPS | 74 testes novos (unidade, componente com axe, proxy, API); VPS: verificador 29/29 e API 88/88 em PostgreSQL real; fluxo completo no navegador — ver §6 |
+| F1-06a/b Painel administrativo, correções e denúncias | 🟡 fila de reivindicações por API e **tela** ✅; **edição auditável, denúncias e correções ⏳** | a decisão de pedidos já tem tela (F1-05c); falta o resto do painel |
 | F1-07a SEO: sitemap só de publicáveis, canonical, robots por ambiente | ✅ | API do sitemap + `sitemap.ts`/`robots.ts`; trava dupla de indexação (build + execução) |
 | F1-07b PWA / F1-07c Analytics / F1-07d WCAG manual / F1-07e CSP com nonce | ⏳ | não iniciados |
 | F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
-| F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; E2E de reivindicação/moderação depende de F1-05/06 |
+| F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; fluxo de reivindicação/moderação **feito à mão no navegador** (§6), ainda sem E2E automatizado (Playwright) |
 
-**A Fase 1 NÃO está concluída.** Prontas (só API, sem telas de conta): *dados → busca → perfil → SEO* (leitura pública), **autenticação** e **reivindicação** (pedido → prova → decisão da moderação).
-Faltam: **todas as telas de conta/moderação**, *denúncias e correções*, edição auditável do perfil, a tela do mapa, PWA/analytics/WCAG/CSP e o onboarding.
+**A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação** (pedido → prova → decisão da moderação) e **as telas** desses dois fluxos.
+Faltam: *denúncias e correções*, edição auditável do perfil, a tela do mapa, PWA/analytics/WCAG manual/CSP com *nonce* e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -58,8 +59,8 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **Relevância com dados reais** (nomes e categorias de Teixeira de Freitas): depende da carga real autorizada.
 - **LCP/INP/CLS, tempo de página em celular fraco**: só medida a latência de servidor (web SSR ≈ 20–100 ms na rede interna).
 - **Acessibilidade das páginas novas** (leitor de tela, teclado, zoom 200%): só automação; auditoria manual (F1-07d) não feita.
-- **Autenticação, reivindicação, moderação, denúncia, PWA, analytics**: não implementados (ver §1). Os botões
-  "Sugerir correção", "Denunciar" e "Sou o dono" **não existem** nas páginas reais até haver funcionalidade por trás.
+- **Denúncia, correção sugerida, PWA, analytics**: não implementados (ver §1). Os botões
+  "Sugerir correção" e "Denunciar" **não existem** nas páginas reais até haver funcionalidade por trás. "Sou o dono desta empresa" **existe** desde a F1-05c (§6) e só aparece em perfil ainda não verificado.
 - **Medição de 24–72 h** de recursos no stack e **CI no GitHub** (sem repositório remoto).
 
 ## 4. Autenticação (F1-05a) — verificada em 28/11/2026
@@ -76,7 +77,7 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
   o build limpo na VPS acusou. O segundo vinha da Fase 0 (o `check-secrets` não funcionaria num checkout limpo). Renomeados e coberto por teste novo (`fontes-versionadas.test.ts`).
 - **Limites assumidos** (ADR 0004, "Implementação"): sem verificação de e-mail nem "esqueci a senha" por e-mail (sem e-mail transacional); recuperação = operador
   pelo CLI (`auth.js`); sem WebAuthn, sem lista de dispositivos, sem alerta de login novo; reprocessamento de hash com parâmetros novos não implementado.
-- **Não verificado:** telas de login/cadastro/2º fator (não existem ainda: só a API); desempenho do argon2 sob muitas entradas simultâneas (o limite por IP protege, mas não foi medido).
+- **Não verificado:** desempenho do argon2 sob muitas entradas simultâneas (o limite por IP protege, mas não foi medido).
 
 ## 5. Reivindicação de perfil (F1-05b) — verificada em 28/11/2026
 
@@ -87,6 +88,21 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
   moderador baixa o PDF idêntico, decifrado → aprova → selo "verificado" no perfil público). Tudo desfeito depois (0 usuários, pedidos e selos restantes).
 - **Defeito que SÓ o PostgreSQL real revelou:** a paginação da fila repetia pedidos — o cursor passava o horário em milissegundos (`Date` do JavaScript), o PostgreSQL guarda microssegundos e a linha seguinte ao cursor reaparecia.
   O PGlite (relógio em ms) não mostrava. Corrigido (`cursor_at` em texto com microssegundos). Outro, no meu `REVOKE` em massa: pegava `claim_transition_allowed`, função antiga usada por gatilho — achado pelos testes de isolamento antes do commit.
-- **Limites assumidos (ADR 0010):** sem telas; sem aviso por e-mail (o solicitante consulta "meus pedidos", a moderação consulta a fila); revogar um responsável depois é manual; a limpeza de evidências (`auth.js limpar-evidencias`) ainda **não está agendada**;
+- **Limites assumidos (ADR 0010):** (telas: ver §6); sem aviso por e-mail (o solicitante consulta "meus pedidos", a moderação consulta a fila); revogar um responsável depois é manual; a limpeza de evidências (`auth.js limpar-evidencias`) ainda **não está agendada**;
   um único responsável por empresa (disputas = suporte).
 - **Não verificado:** carga de upload (muitos documentos de 2 MB simultâneos) e o tempo de decifrar/baixar arquivos grandes; revisão com olhar jurídico do critério de aprovação (`reivindicacoes.md`).
+
+## 6. Telas de conta, reivindicação e moderação (F1-05c) — verificadas em 28/11/2026
+
+- **O que existe:** `/entrar`, `/cadastrar`, `/conta/verificacao` (código do aplicativo ou de recuperação), `/conta` (atalhos), `/conta/seguranca` (ativar o 2º fator com chave digitável, códigos de recuperação mostrados uma vez, trocar a senha),
+  `/conta/pedidos` (situação, provas, enviar mais uma, cancelar com confirmação), `/<cidade>/empresas/<slug>/reivindicar` ("Sou o dono desta empresa") e `/moderacao/<cidade>` (fila por situação, ver provas, aprovar, rejeitar com motivo).
+  Menu de conta no cabeçalho. Nova rota de API `GET /v1/me/access` (cidades que a pessoa modera, empresas pelas quais responde). O navegador chama `/api/v1/*` no **mesmo domínio**; no teste interno um proxy do Next com alvo fixo faz o papel do Traefik.
+- **Testes:** componentes e utilitários com jsdom + axe (formulários de entrada, pedido de posse, meus pedidos, segurança, fila da moderação, porteiro de sessão), cliente da API (CSRF, 204, 429, rede caída), `safeNext` (redirecionamento aberto), proxy e `robots.txt`.
+  **74 testes novos** (26 no cliente da API/utilitários, 11 no proxy e cabeçalhos, 36 nas telas, 1 de API para `/v1/me/access`; o kit de interface ganhou asserções nos testes existentes); total do repositório **435**, `pnpm verify` ✔ (lint, formato, tipos, testes, build, smoke do bundle, segredos, licenças).
+- **No navegador (API local com PGlite + Next em desenvolvimento):** perfil → "Sou o dono" → pede login → cadastro (senha fraca recusada com a mensagem junto do campo; frase longa aceita) → volta ao pedido → sem prova é recusado → duas provas (PDF e PNG) → "Meus pedidos" com as provas e a confirmação.
+  Download da prova pelo proxy: PDF íntegro, `attachment`, `nosniff`, CSP `sandbox`. Moderação: login errado mostra a mensagem genérica; fila com quem pediu e a mensagem; motivo curto recusado; rejeição com motivo (o solicitante lê o mesmo texto em "Meus pedidos"); aprovação (perfil passa a "verificado" e perde o link "Sou o dono"; a outra empresa continua com o link).
+  2º fator: chave mostrada, código calculado a partir dela (WebCrypto), 10 códigos de recuperação, "Continuar" só depois de marcar que guardou; novo login cai em `/conta/verificacao` mantendo o destino; código de recuperação entra e leva à fila.
+- **Na VPS (stack interno, imagens `mc360-api:f11` e `mc360-web:f4`):** suíte de **API 88/88 em PostgreSQL 16 real** (inclui o teste de `/v1/me/access`; a de banco não mudou) e `verifica-publico.mjs` ampliado **29/29** — inclui o link "Sou o dono" apontando para a tela, as 6 telas de conta/moderação abrindo e `noindex`, `/api/v1/auth/me` sem sessão = 401 sem cache e `/api/healthz` = 404 (o proxy não leva a nada fora de `/v1`).
+- **Defeitos que a verificação pegou (corrigidos):** (1) o proxy aceitava o segmento `..` e o `fetch` o normaliza, saindo do prefixo `/v1` (teste de unidade achou); (2) o CSP do site sobrescrevia o CSP `sandbox` do download das provas quando passava pelo proxy (achado no navegador, conferindo os cabeçalhos); (3) o verificador público afirmava que "Sou o dono" não existe — certo na F1-05b, errado agora.
+- **Limites assumidos:** sem QR code no 2º fator (chave digitável ou link `otpauth://`); sem tela para desativar o 2º fator nem "esqueci a senha" (operador, `contas-e-acesso.md`); sem aviso por e-mail da decisão; sem E2E automatizado (Playwright) — o fluxo acima foi feito à mão; cada tela consulta `/v1/auth/me` ao abrir (o visitante anônimo gera um 401 por página, inofensivo).
+- **Não verificado:** leitor de tela, teclado e zoom 200% nas telas novas (F1-07d); celular real (só o painel estreito do navegador integrado); envio de arquivos grandes pelo proxy do Next (em produção o Traefik leva direto à API).
