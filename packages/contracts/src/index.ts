@@ -106,7 +106,7 @@ export const BusinessProfile = BusinessSummary.extend({
       closes: z.string(),
     }),
   ),
-  city: z.object({ slug: z.string(), name: z.string() }),
+  city: z.object({ slug: z.string(), name: z.string(), uf: z.string() }),
   sourceUpdatedAt: z.string().nullable(),
 });
 export type BusinessProfile = z.infer<typeof BusinessProfile>;
@@ -135,6 +135,16 @@ export const PublicCity = z.object({
   bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
 });
 export type PublicCity = z.infer<typeof PublicCity>;
+
+export const CityListResponse = z.object({ items: z.array(PublicCity) });
+export type CityListResponse = z.infer<typeof CityListResponse>;
+
+/** Perfis que merecem entrar no índice: público + com endereço ou contato público (sem "página fraca"). */
+export const SitemapResponse = z.object({
+  items: z.array(z.object({ slug: z.string(), updatedAt: z.string() })),
+  nextCursor: z.string().nullable(),
+});
+export type SitemapResponse = z.infer<typeof SitemapResponse>;
 
 export const CategoryListResponse = z.object({
   items: z.array(CategoryRef.extend({ count: z.number().int().nonnegative() })),

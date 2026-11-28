@@ -1,0 +1,64 @@
+/**
+ * Cliente da API pública (somente servidor). Toda resposta é validada pelo contrato compartilhado:
+ * campo que o contrato não conhece nunca chega à tela. 404 => `null` (a página decide); qualquer
+ * outra falha lança (a página mostra o estado de erro).
+ */
+import {
+  BusinessListResponse,
+  BusinessProfile,
+  CategoryListResponse,
+  CityListResponse,
+  PublicCity,
+  SitemapResponse,
+} from '@mc360/contracts';
+import { apiBase } from './site';
+
+const REVALIDATE_SECONDS = 30;
+
+async function get<T>(parse: (data: unknown) => T, path: string): Promise<T | null> {
+  const res = await fetch(`${apiBase()}${path}`, { next: { revalidate: REVALIDATE_SECONDS } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`API respondeu ${res.status} em ${path.split('?')[0]}`);
+  return parse(await res.json());
+}
+
+export const getCity = (slug: string) =>
+  get((d) => PublicCity.parse(d), `/v1/cities/${encodeURIComponent(slug)}`);
+
+export const getCities = async () =>
+  (await get((d) => CityListResponse.parse(d), '/v1/cities'))?.items ?? [];
+
+export const getCategories = (city: string) =>
+  get((d) => CategoryListResponse.parse(d), `/v1/cities/${encodeURIComponent(city)}/categories`);
+
+export interface SearchInput {
+  q?: string;
+  category?: string;
+  neighborhood?: string;
+  cursor?: string;
+  limit?: number;
+}
+export const searchBusinesses = (city: string, input: SearchInput) => {
+  const params = new URLSearchParams();
+  if (input.q) params.set('q', input.q);
+  if (input.category) params.set('category', input.category);
+  if (input.neighborhood) params.set('neighborhood', input.neighborhood);
+  if (input.cursor) params.set('cursor', input.cursor);
+  params.set('limit', String(input.limit ?? 20));
+  return get(
+    (d) => BusinessListResponse.parse(d),
+    `/v1/cities/${encodeURIComponent(city)}/businesses?${params}`,
+  );
+};
+
+export const getProfile = (city: string, slug: string) =>
+  get(
+    (d) => BusinessProfile.parse(d),
+    `/v1/cities/${encodeURIComponent(city)}/businesses/${encodeURIComponent(slug)}`,
+  );
+
+export const getSitemapPage = (city: string, cursor: string | null) =>
+  get(
+    (d) => SitemapResponse.parse(d),
+    `/v1/cities/${encodeURIComponent(city)}/sitemap?limit=1000${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+  );

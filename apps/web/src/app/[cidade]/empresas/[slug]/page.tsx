@@ -1,0 +1,211 @@
+import { AddressPlate, Badge, StateBlock } from '@mc360/ui';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { getProfile } from '../../../../lib/api';
+import { CHANNEL_LABEL, contactHref } from '../../../../lib/contacts';
+import { CLAIM_TEXT, SOURCE_TEXT, formatDate, weekdayName } from '../../../../lib/format';
+import { isIndexableProfile, jsonLdScript, localBusinessJsonLd } from '../../../../lib/jsonld';
+import { indexingAllowed, siteUrl } from '../../../../lib/site';
+
+export const dynamic = 'force-dynamic';
+
+type Props = { params: Promise<{ cidade: string; slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { cidade, slug } = await params;
+  const p = await getProfile(cidade, slug).catch(() => null);
+  if (!p) return { title: 'Empresa não encontrada', robots: { index: false, follow: false } };
+  const indexable = indexingAllowed() && isIndexableProfile(p);
+  const where = [p.address?.neighborhood, `${p.city.name} (${p.city.uf})`]
+    .filter(Boolean)
+    .join(', ');
+  return {
+    title: `${p.name} em ${p.city.name}`,
+    description: `${p.category?.name ?? 'Empresa'} em ${where}. Endereço, contato e horário confirmados.`,
+    alternates: indexingAllowed()
+      ? { canonical: `${siteUrl()}/${p.city.slug}/empresas/${p.slug}` }
+      : undefined,
+    robots: { index: indexable, follow: indexable },
+  };
+}
+
+export default async function ProfilePage({ params }: Props) {
+  const { cidade, slug } = await params;
+  let profile: Awaited<ReturnType<typeof getProfile>>;
+  try {
+    profile = await getProfile(cidade, slug);
+  } catch {
+    return (
+      <main className="mc-container page">
+        <StateBlock
+          kind="error"
+          title="Não foi possível carregar este perfil"
+          action={
+            <a className="mc-btn mc-btn--primary" href={`/${cidade}/empresas/${slug}`}>
+              Tentar de novo
+            </a>
+          }
+        >
+          O perfil não respondeu. Confira sua conexão e tente de novo. Se continuar, avise o
+          suporte.
+        </StateBlock>
+      </main>
+    );
+  }
+  if (!profile) notFound();
+
+  const jsonLd =
+    indexingAllowed() && isIndexableProfile(profile)
+      ? localBusinessJsonLd(profile, `${siteUrl()}/${profile.city.slug}/empresas/${profile.slug}`)
+      : null;
+  const pin = profile.location;
+  const hasContent =
+    profile.address !== null ||
+    profile.contacts.length > 0 ||
+    profile.hours.length > 0 ||
+    Boolean(profile.description);
+
+  return (
+    <main className="mc-container page">
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }}
+        />
+      )}
+      <p>
+        <a href={`/${profile.city.slug}`}>← Voltar para {profile.city.name}</a>
+      </p>
+      <div className="mc-cluster">
+        {profile.categories.map((c) => (
+          <Badge key={c.slug} tone="neutral">
+            {c.name}
+          </Badge>
+        ))}
+        {profile.claim === 'verificado' && <Badge tone="success">Perfil verificado</Badge>}
+        {profile.claim === 'reivindicado' && <Badge>Perfil reivindicado</Badge>}
+        {profile.claim === 'nao_reivindicado' && (
+          <Badge tone="neutral">Perfil não reivindicado</Badge>
+        )}
+        {profile.source === 'sintetico' && <Badge tone="warning">Dados de teste</Badge>}
+      </div>
+      <h1>{profile.name}</h1>
+
+      {!hasContent ? (
+        <StateBlock kind="empty" title="Este perfil ainda não tem informações publicadas">
+          Quando o comerciante ou a moderação publicar dados confirmados, eles aparecerão aqui.
+        </StateBlock>
+      ) : (
+        <div className="profile">
+          <div className="mc-stack">
+            <section aria-labelledby="endereco">
+              <h2 id="endereco">Endereço</h2>
+              <AddressPlate
+                address={
+                  profile.address?.street
+                    ? {
+                        street: profile.address.street,
+                        number: profile.address.number,
+                        neighborhood: profile.address.neighborhood,
+                        postalCode: profile.address.postalCode,
+                      }
+                    : null
+                }
+              />
+              <p className="mc-small mc-muted" style={{ marginTop: '0.75rem' }}>
+                {pin ? (
+                  <>
+                    {pin.precision === 'aproximada' && 'Localização aproximada. '}
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${pin.lat}&mlon=${pin.lng}#map=17/${pin.lat}/${pin.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Abrir no OpenStreetMap (nova aba)
+                    </a>
+                    {' · '}
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Traçar rota (nova aba)
+                    </a>
+                  </>
+                ) : (
+                  'Sem localização precisa: não mostramos pin nem rota para este perfil.'
+                )}
+              </p>
+            </section>
+            {profile.description && (
+              <section aria-labelledby="sobre">
+                <h2 id="sobre">Sobre</h2>
+                <p>{profile.description}</p>
+              </section>
+            )}
+            <section aria-labelledby="horario">
+              <h2 id="horario">Horário</h2>
+              {profile.hours.length > 0 ? (
+                <dl className="dl">
+                  {profile.hours.map((h) => (
+                    <div key={`${h.weekday}-${h.opens}`} style={{ display: 'contents' }}>
+                      <dt>{weekdayName(h.weekday)}</dt>
+                      <dd>
+                        {h.opens} às {h.closes}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p>
+                  Horário não informado. Só mostramos o horário quando o comerciante o confirma.
+                </p>
+              )}
+            </section>
+          </div>
+
+          <aside className="panel" aria-label="Contato e informações do perfil">
+            <h2>Falar com a empresa</h2>
+            {profile.contacts.length === 0 ? (
+              <p className="mc-muted">Este perfil não tem canal de contato publicado.</p>
+            ) : (
+              <ul className="actions" style={{ listStyle: 'none', padding: 0 }}>
+                {profile.contacts.map((c) => {
+                  const href = contactHref(c.channel, c.value);
+                  return (
+                    <li key={`${c.channel}-${c.value}`}>
+                      {href ? (
+                        <a
+                          className="mc-btn mc-btn--secondary"
+                          href={href}
+                          {...(href.startsWith('http')
+                            ? { target: '_blank', rel: 'noopener noreferrer nofollow' }
+                            : {})}
+                        >
+                          {CHANNEL_LABEL[c.channel]}: {c.value}
+                        </a>
+                      ) : (
+                        <span>
+                          {CHANNEL_LABEL[c.channel]}: {c.value}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <h2>Origem dos dados</h2>
+            <dl className="dl">
+              <dt>Fonte</dt>
+              <dd>{SOURCE_TEXT[profile.source] ?? profile.source}</dd>
+              <dt>Atualizado em</dt>
+              <dd>{formatDate(profile.updatedAt)}</dd>
+              <dt>Situação do perfil</dt>
+              <dd>{CLAIM_TEXT[profile.claim]}</dd>
+            </dl>
+          </aside>
+        </div>
+      )}
+    </main>
+  );
+}

@@ -6,13 +6,16 @@ import './site.css';
 import { Logo, SkipLink } from '@mc360/ui';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { indexingAllowed } from '../lib/site';
 
-export const metadata: Metadata = {
-  title: { default: 'MinhaCidade360', template: '%s · MinhaCidade360' },
-  description: 'Tudo o que você procura, na sua cidade.',
-  // Fase 0 não é pública: nunca indexar (também reforçado por cabeçalho e robots.txt).
-  robots: { index: false, follow: false },
-};
+/** Indexação só em produção autorizada (lib/site.ts); o padrão em qualquer outro caso é NÃO indexar. */
+export function generateMetadata(): Metadata {
+  return {
+    title: { default: 'MinhaCidade360', template: '%s · MinhaCidade360' },
+    description: 'Tudo o que você procura, na sua cidade.',
+    robots: indexingAllowed() ? { index: true, follow: true } : { index: false, follow: false },
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',

@@ -5,6 +5,13 @@ const isDev = process.env.NODE_ENV !== 'production';
 const monorepoRoot = path.join(__dirname, '..', '..');
 
 /**
+ * Cabeçalho X-Robots-Tag é gravado no BUILD da imagem. Só um build deliberado de produção
+ * (MC_ENV=production + MC_ALLOW_INDEXING=true) deixa de enviar "noindex"; qualquer outro build — o
+ * padrão — nunca é indexável. A trava dupla (build + execução) está documentada em docs/runbooks.
+ */
+const indexable = process.env.MC_ENV === 'production' && process.env.MC_ALLOW_INDEXING === 'true';
+
+/**
  * CSP. ATENÇÃO (risco aceito na Fase 0, pendente na F1): `script-src 'unsafe-inline'` existe porque
  * o Next injeta scripts de inicialização inline e o CSP com nonce exige renderização dinâmica em
  * todas as páginas. Na F1 migramos para nonce (docs/adr/0001, seção "Pendências de segurança").
@@ -47,8 +54,7 @@ const nextConfig: NextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(), geolocation=(), payment=()',
           },
-          // Fase 0 não é pública: nada é indexável. A F1 troca isto de forma deliberada e testada.
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          ...(indexable ? [] : [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]),
         ],
       },
     ];

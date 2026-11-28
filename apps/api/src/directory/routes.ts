@@ -7,8 +7,10 @@ import {
   findCity,
   getProfile,
   listCategories,
+  listPublicCities,
   mapPins,
   searchBusinesses,
+  sitemapEntries,
 } from './repository';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -27,6 +29,11 @@ const pinsQuery = z.object({
   q: z.string().trim().max(80).default(''),
   category: slugParam.optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(500),
+});
+
+const sitemapQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(5000).default(1000),
+  cursor: slugParam.optional(),
 });
 
 function parseBbox(raw: string): [number, number, number, number] | null {
@@ -62,6 +69,10 @@ export async function registerDirectoryRoutes(
     }
     return city;
   };
+
+  app.get('/v1/cities', async (_req, reply) =>
+    reply.header('cache-control', PUBLIC_CACHE).send({ items: await listPublicCities(deps.db) }),
+  );
 
   app.get('/v1/cities/:city', async (req, reply) => {
     const city = await withCity(req, reply);
@@ -104,6 +115,20 @@ export async function registerDirectoryRoutes(
     const profile = await getProfile(deps.db, city, slug.data);
     if (!profile) return notFound(req, reply, 'Empresa');
     return reply.header('cache-control', PUBLIC_CACHE).send(profile);
+  });
+
+  app.get('/v1/cities/:city/sitemap', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    const parsed = sitemapQuery.safeParse(req.query);
+    if (!parsed.success)
+      return bad(req, reply, String(parsed.error.issues[0]?.path[0] ?? 'consulta'));
+    const result = await sitemapEntries(deps.db, {
+      cityId: city.id,
+      after: parsed.data.cursor ?? null,
+      limit: parsed.data.limit,
+    });
+    return reply.header('cache-control', 'public, max-age=300').send(result);
   });
 
   app.get('/v1/cities/:city/map/pins', async (req, reply) => {

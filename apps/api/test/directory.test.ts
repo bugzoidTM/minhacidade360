@@ -3,7 +3,9 @@ import {
   BusinessProfile,
   CategoryListResponse,
   MapPinsResponse,
+  CityListResponse,
   PublicCity,
+  SitemapResponse,
 } from '@mc360/contracts';
 import { seedAll } from '@mc360/db';
 import { createTestDb, type TestDb } from '@mc360/db/testing';
@@ -471,5 +473,39 @@ describe('pins do mapa (F1-03)', () => {
       const res = await get(`/v1/cities/cidade-publica/map/pins?bbox=${bbox}`);
       expect(res.status, bbox).toBe(400);
     }
+  });
+});
+
+describe('cidades e sitemap (F1-07a)', () => {
+  it('lista só as cidades PÚBLICAS (nem preparação, nem teste)', async () => {
+    const list = CityListResponse.parse((await get('/v1/cities')).body);
+    expect(list.items.map((c) => c.slug).sort()).toEqual(['cidade-publica', 'outra-cidade']);
+  });
+
+  it('sitemap: só perfis publicados COM endereço ou contato público (nada de página fraca)', async () => {
+    const res = await get('/v1/cities/cidade-publica/sitemap');
+    const sm = SitemapResponse.parse(res.body);
+    // Farmácia (endereço e contato privados) e Mercado (nada público) ficam de fora do índice
+    expect(sm.items.map((i) => i.slug)).toEqual([
+      'auto-mecanica-do-ze',
+      'padaria-estrela-do-sul',
+      'padaria-pao-quente',
+    ]);
+    expect(sm.nextCursor).toBeNull();
+  });
+
+  it('sitemap pagina por slug sem repetir nem perder', async () => {
+    const first = SitemapResponse.parse(
+      (await get('/v1/cities/cidade-publica/sitemap?limit=2')).body,
+    );
+    expect(first.items).toHaveLength(2);
+    expect(first.nextCursor).toBe('padaria-estrela-do-sul');
+    const second = SitemapResponse.parse(
+      (await get(`/v1/cities/cidade-publica/sitemap?limit=2&cursor=${first.nextCursor}`)).body,
+    );
+    expect(second.items.map((i) => i.slug)).toEqual(['padaria-pao-quente']);
+    expect(second.nextCursor).toBeNull();
+    expect((await get('/v1/cities/cidade-publica/sitemap?limit=0')).status).toBe(400);
+    expect((await get('/v1/cities/cidade-em-preparo/sitemap')).status).toBe(404);
   });
 });

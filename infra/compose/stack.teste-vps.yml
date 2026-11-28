@@ -68,6 +68,8 @@ services:
     environment:
       NODE_ENV: production
       MC_ENV: staging
+      # Endereço INTERNO da API (o navegador usa /api/v1 pelo Traefik). Indexação nunca em staging.
+      MC_API_URL: http://mc360_api:4000
       # Protótipo com dados fictícios: permitido em teste interno, NUNCA em produção.
       MC_PROTOTYPE: ${MC_PROTOTYPE:-1}
       PORT: '3000'

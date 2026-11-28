@@ -215,7 +215,7 @@ export async function searchBusinesses(
 
 export async function getProfile(
   db: SqlExecutor,
-  city: { id: string; slug: string; name: string },
+  city: { id: string; slug: string; name: string; uf: string },
   slug: string,
 ): Promise<BusinessProfile | null> {
   return read(db, async (tx) => {
@@ -278,7 +278,7 @@ export async function getProfile(
         opens: h.opens,
         closes: h.closes,
       })),
-      city: { slug: city.slug, name: city.name },
+      city: { slug: city.slug, name: city.name, uf: city.uf },
       sourceUpdatedAt: row.source_updated_at ? new Date(row.source_updated_at).toISOString() : null,
     };
   });
@@ -335,6 +335,58 @@ export async function mapPins(db: SqlExecutor, p: PinsParams): Promise<MapPinsRe
         category: r.category,
       })),
       truncated: rows.length > p.limit,
+    };
+  });
+}
+
+export async function listPublicCities(db: SqlExecutor): Promise<PublicCity[]> {
+  return read(db, async (tx) => {
+    const found = await tx.query<{
+      slug: string;
+      name: string;
+      uf: string;
+      w: number;
+      s: number;
+      e: number;
+      n: number;
+    }>(
+      `SELECT slug, name, uf, ST_XMin(boundary::geometry) AS w, ST_YMin(boundary::geometry) AS s,
+              ST_XMax(boundary::geometry) AS e, ST_YMax(boundary::geometry) AS n
+         FROM mc.cities ORDER BY name`,
+    );
+    return found.rows.map((c) => ({
+      slug: c.slug,
+      name: c.name,
+      uf: c.uf,
+      bbox: [c.w, c.s, c.e, c.n],
+    }));
+  });
+}
+
+/**
+ * Perfis indexáveis (PRD 2.2): publicados E com endereço ou contato PÚBLICO. Paginação por slug.
+ * "Página fraca" (só nome e categoria) fica fora do sitemap.
+ */
+export async function sitemapEntries(
+  db: SqlExecutor,
+  p: { cityId: string; after: string | null; limit: number },
+): Promise<{ items: { slug: string; updatedAt: string }[]; nextCursor: string | null }> {
+  return read(db, async (tx) => {
+    const found = await tx.query<{ slug: string; updated_at: string }>(
+      `SELECT b.slug, b.updated_at::text AS updated_at
+         FROM mc.businesses b
+        WHERE b.city_id = $1 AND b.status = 'publicado'
+          AND (EXISTS (SELECT 1 FROM mc.business_locations l WHERE l.business_id = b.id AND l.visibility = 'publica')
+            OR EXISTS (SELECT 1 FROM mc.business_contacts k WHERE k.business_id = b.id AND k.visibility = 'publica'))
+          AND ($2::text IS NULL OR b.slug > $2::text)
+        ORDER BY b.slug
+        LIMIT $3`,
+      [p.cityId, p.after, p.limit + 1],
+    );
+    const page = found.rows.slice(0, p.limit);
+    return {
+      items: page.map((r) => ({ slug: r.slug, updatedAt: new Date(r.updated_at).toISOString() })),
+      nextCursor: found.rows.length > p.limit ? (page.at(-1)?.slug ?? null) : null,
     };
   });
 }
