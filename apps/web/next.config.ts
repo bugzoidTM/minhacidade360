@@ -43,8 +43,18 @@ const nextConfig: NextConfig = {
   turbopack: { root: monorepoRoot },
   async headers() {
     return [
+      // /api/* é o proxy da API (teste interno/dev): as respostas trazem os cabeçalhos da PRÓPRIA API (CSP de
+      // download `sandbox`, anexo, nosniff) e o do site não pode sobrescrevê-los. Só o noindex fica.
+      ...(indexable
+        ? []
+        : [
+            {
+              source: '/api/:path*',
+              headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+            },
+          ]),
       {
-        source: '/:path*',
+        source: '/((?!api/).*)',
         headers: [
           { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Content-Type-Options', value: 'nosniff' },

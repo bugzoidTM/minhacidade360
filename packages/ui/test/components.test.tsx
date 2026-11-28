@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import {
+  Alert,
   AddressPlate,
   Badge,
   BusinessCard,
@@ -11,6 +12,8 @@ import {
   Field,
   LoadingList,
   Logo,
+  SelectField,
+  TextAreaField,
   PrototypeBanner,
   SkipLink,
   StateBlock,
@@ -131,6 +134,16 @@ describe('componentes', () => {
         <main id="conteudo">
           <h1>Buscar na sua cidade</h1>
           <Field label="O que você procura?" />
+          <SelectField
+            label="Seu vínculo"
+            hint="Escolha um."
+            options={[{ value: 'a', label: 'Proprietário' }]}
+          />
+          <TextAreaField label="Mensagem" hint="Até 1000 caracteres." error="Texto longo demais." />
+          <Alert kind="sucesso" title="Pedido enviado">
+            Aguarde a análise.
+          </Alert>
+          <Alert kind="erro">Algo deu errado.</Alert>
           <Chip pressed={false}>Farmácias</Chip>
           <Button unavailableReason="Disponível na Fase 2.">Salvar</Button>
           <h2>Resultados</h2>

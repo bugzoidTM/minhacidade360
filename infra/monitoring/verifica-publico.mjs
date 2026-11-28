@@ -94,10 +94,63 @@ if (links[0]) {
   check(!/cnpj/i.test(profile.text), 'perfil não expõe CNPJ');
   check(!/aggregateRating|ratingValue/i.test(profile.text), 'perfil sem avaliação/estrelas');
   check(
-    !/Sugerir correção|Denunciar|Sou o dono/.test(profile.text),
-    'perfil sem botões de funções que ainda não existem',
+    !/Sugerir correção|Denunciar/.test(profile.text),
+    'perfil sem botões de funções que ainda não existem (correção, denúncia)',
+  );
+  // "Sou o dono" existe de verdade desde a F1-05b: o link tem que levar à tela do pedido, e ela tem que abrir.
+  const claimHref = new RegExp(`href="(${links[0]}/reivindicar)"`).exec(profile.text)?.[1];
+  check(
+    /Sou o dono desta empresa/.test(profile.text) === Boolean(claimHref),
+    'link "Sou o dono desta empresa" aponta para a tela do pedido (perfil não verificado)',
+    claimHref ?? 'perfil já verificado: sem link',
+  );
+  if (claimHref) {
+    const claimPage = await get(`${web}${claimHref}`);
+    check(
+      claimPage.status === 200 && /Sou o dono desta empresa/.test(claimPage.text),
+      'tela do pedido de posse abre',
+      `${claimPage.ms} ms`,
+    );
+    check(
+      /noindex/i.test(/<meta name="robots" content="([^"]*)"/.exec(claimPage.text)?.[1] ?? ''),
+      'tela do pedido de posse é noindex, mesmo com a indexação liberada',
+    );
+  }
+}
+
+// Telas de conta e moderação: a casca abre (os dados vêm pela API, com sessão) e NUNCA indexa.
+for (const path of [
+  '/entrar',
+  '/cadastrar',
+  '/conta',
+  '/conta/pedidos',
+  '/conta/seguranca',
+  `/moderacao/${city}`,
+]) {
+  const page = await get(`${web}${path}`);
+  const meta = /<meta name="robots" content="([^"]*)"/.exec(page.text)?.[1] ?? '';
+  check(
+    page.status === 200 && /noindex/i.test(meta),
+    `tela ${path} abre e é noindex`,
+    `${page.status}, ${page.ms} ms`,
   );
 }
+
+// /api/v1 pelo domínio do site (Traefik em produção; proxy do Next no teste interno): sem sessão = 401, sem cache.
+const me = await get(`${web}/api/v1/auth/me`);
+check(
+  me.status === 401 &&
+    /nao_autenticado/.test(me.text) &&
+    /no-store/.test(me.headers.get('cache-control') ?? ''),
+  '/api/v1/auth/me sem sessão => 401 sem cache',
+  String(me.status),
+);
+const outsideV1 = await get(`${web}/api/healthz`);
+check(
+  outsideV1.status === 404,
+  'o proxy não leva a nada fora de /v1 (/api/healthz => 404)',
+  String(outsideV1.status),
+);
 check(
   (await get(`${web}${links[0] ?? `/${city}`}x-nao-existe`)).status === 404,
   'perfil inexistente => 404',

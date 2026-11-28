@@ -6,6 +6,7 @@ import './site.css';
 import { Logo, SkipLink } from '@mc360/ui';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { AccountNav } from '../components/session';
 import { indexingAllowed } from '../lib/site';
 
 /** Indexação só em produção autorizada (lib/site.ts); o padrão em qualquer outro caso é NÃO indexar. */
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <div className="mc-container site-header__row">
             <Logo href="/" />
             <p className="mc-small mc-muted">Teixeira de Freitas · BA</p>
+            <AccountNav />
           </div>
         </header>
         <div id="conteudo" tabIndex={-1}>

@@ -6,6 +6,7 @@
   "description": "API REST modular (Fastify).",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:local": "tsx dev/dev-local.ts",
     "build": "tsup",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json",

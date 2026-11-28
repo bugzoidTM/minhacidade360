@@ -1,4 +1,4 @@
-import { AddressPlate, Badge, StateBlock } from '@mc360/ui';
+import { AddressPlate, Badge, LinkButton, StateBlock } from '@mc360/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getProfile } from '../../../../lib/api';
@@ -205,6 +205,21 @@ export default async function ProfilePage({ params }: Props) {
             </dl>
           </aside>
         </div>
+      )}
+
+      {profile.claim !== 'verificado' && (
+        <section className="panel" aria-labelledby="dono">
+          <h2 id="dono">É o dono desta empresa?</h2>
+          <p>
+            Assuma o perfil para manter endereço, contatos e horário em dia. A nossa moderação
+            confere os seus documentos antes de liberar.
+          </p>
+          <div>
+            <LinkButton href={`/${profile.city.slug}/empresas/${profile.slug}/reivindicar`}>
+              Sou o dono desta empresa
+            </LinkButton>
+          </div>
+        </section>
       )}
     </main>
   );

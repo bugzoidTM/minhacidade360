@@ -166,6 +166,13 @@ export async function registerClaimRoutes(
     },
   );
 
+  // O que esta pessoa pode fazer (atalhos das telas): cidades em que modera e empresas pelas quais responde.
+  app.get('/v1/me/access', async (req, reply) => {
+    const ctx = await session(req, reply, false);
+    if (!ctx) return reply;
+    return reply.send(await repo.getAccess(db, ctx));
+  });
+
   app.get('/v1/me/claims', async (req, reply) => {
     const ctx = await session(req, reply, false);
     if (!ctx) return reply;

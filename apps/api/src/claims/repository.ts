@@ -184,3 +184,44 @@ export function claimError(
   const hit = key ? ERRORS[key] : undefined;
   return key && hit ? { status: hit[0], code: key, message: hit[1] } : null;
 }
+
+export interface Access {
+  moderation: { slug: string; name: string }[];
+  businesses: { city: string; slug: string; name: string }[];
+}
+
+/** Papéis que decidem reivindicações (espelha a permissão `claim.decide` do domínio). */
+const DECIDERS = new Set(['moderador', 'administrador', 'operador_regional']);
+
+/**
+ * O que a sessão pode fazer, para as telas montarem os atalhos certos. Lê só os vínculos DA PRÓPRIA pessoa
+ * (RLS: `memberships_self_or_admin_read` + filtro explícito) e as views públicas. Não concede nada: quem
+ * decide continua sendo o banco em cada ação.
+ */
+export const getAccess = (db: SqlExecutor, who: Actor) =>
+  asUser(db, who, async (tx): Promise<Access> => {
+    const m = await tx.query<{ role: string; city_id: string | null; business_id: string | null }>(
+      `SELECT role::text AS role, city_id, business_id FROM mc.memberships
+        WHERE user_id = mc.current_user_id() AND status = 'ativo'`,
+    );
+    const cities = await tx.query<{ id: string; slug: string; name: string }>(
+      'SELECT id, slug, name FROM mc.v_public_cities ORDER BY name',
+    );
+    const moderation = new Map<string, { slug: string; name: string }>();
+    for (const row of m.rows) {
+      if (!DECIDERS.has(row.role)) continue;
+      for (const c of cities.rows) {
+        if (row.city_id === null || row.city_id === c.id)
+          moderation.set(c.slug, { slug: c.slug, name: c.name });
+      }
+    }
+    const ids = m.rows.map((x) => x.business_id).filter((x): x is string => x !== null);
+    const businesses = ids.length
+      ? await tx.query<{ city: string; slug: string; name: string }>(
+          `SELECT ci.slug AS city, b.slug, b.name FROM mc.v_public_businesses b
+             JOIN mc.v_public_cities ci ON ci.id = b.city_id WHERE b.id = ANY($1::uuid[]) ORDER BY b.name`,
+          [ids],
+        )
+      : { rows: [] };
+    return { moderation: [...moderation.values()], businesses: businesses.rows };
+  });

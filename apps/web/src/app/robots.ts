@@ -10,7 +10,22 @@ export const dynamic = 'force-dynamic';
 export default function robots(): MetadataRoute.Robots {
   if (!indexingAllowed()) return { rules: [{ userAgent: '*', disallow: '/' }] };
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: ['/prototipo', '/api/'] }],
+    rules: [
+      {
+        userAgent: '*',
+        allow: '/',
+        // Telas pessoais e restritas (as próprias páginas também mandam noindex): conta, entrada, moderação, pedido de posse.
+        disallow: [
+          '/prototipo',
+          '/api/',
+          '/conta',
+          '/entrar',
+          '/cadastrar',
+          '/moderacao',
+          '/*/empresas/*/reivindicar',
+        ],
+      },
+    ],
     sitemap: `${siteUrl()}/sitemap.xml`,
   };
 }

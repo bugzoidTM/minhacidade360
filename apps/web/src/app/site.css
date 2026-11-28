@@ -47,6 +47,77 @@
   color: var(--mc-text-soft);
 }
 
+/* conta, reivindicação e moderação */
+.form-narrow {
+  max-width: 30rem;
+}
+.site-header .mc-cluster {
+  align-items: center;
+}
+.claim-card {
+  display: grid;
+  gap: var(--mc-s3);
+}
+.claim-message {
+  margin: 0;
+  padding: var(--mc-s2) var(--mc-s4);
+  border-left: 4px solid var(--mc-line);
+  color: var(--mc-text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.evidence-list {
+  margin: 0;
+  padding-left: var(--mc-s5);
+  display: grid;
+  gap: var(--mc-s2);
+}
+.steps {
+  display: grid;
+  gap: var(--mc-s3);
+  padding-left: var(--mc-s5);
+  margin: 0;
+}
+.secret-box {
+  display: block;
+  margin-block: var(--mc-s2);
+  padding: var(--mc-s3);
+  border: 2px dashed var(--mc-line);
+  border-radius: var(--mc-radius);
+  background: var(--mc-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.125rem;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.recovery-codes {
+  list-style: none;
+  margin: 0;
+  padding: var(--mc-s4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--mc-s2) var(--mc-s4);
+  border: 2px solid var(--mc-asfalto);
+  border-radius: var(--mc-radius);
+  background: var(--mc-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1rem;
+}
+.recovery-codes code {
+  user-select: all;
+}
+.check {
+  display: flex;
+  gap: var(--mc-s2);
+  align-items: flex-start;
+}
+.check input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-top: 0.15rem;
+}
+
 /* busca */
 .search-form {
   display: grid;

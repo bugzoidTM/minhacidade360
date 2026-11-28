@@ -280,6 +280,40 @@ a:hover {
 .mc-input[aria-invalid='true'] {
   border-color: var(--mc-danger);
 }
+.mc-select {
+  appearance: auto;
+}
+.mc-textarea {
+  min-height: 7rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+.mc-alert {
+  display: grid;
+  gap: var(--mc-s1);
+  padding: var(--mc-s3) var(--mc-s4);
+  border-radius: var(--mc-radius-sm);
+  border: 1px solid var(--mc-input-border);
+  border-left-width: 6px;
+  background: var(--mc-surface);
+  color: var(--mc-text);
+}
+.mc-alert--info {
+  border-left-color: var(--mc-accent);
+  background: var(--mc-info-soft);
+}
+.mc-alert--sucesso {
+  border-left-color: var(--mc-success);
+  background: var(--mc-success-soft);
+}
+.mc-alert--aviso {
+  border-left-color: #8a6d00;
+  background: var(--mc-warning-soft);
+}
+.mc-alert--erro {
+  border-left-color: var(--mc-danger);
+  background: var(--mc-danger-soft);
+}
 .mc-error-text {
   color: var(--mc-danger);
   font-weight: 700;

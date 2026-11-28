@@ -252,6 +252,42 @@ describe('evidências (documentos de prova)', () => {
   });
 });
 
+describe('acesso da sessão (atalhos das telas)', () => {
+  it('lista as cidades em que modera e as empresas pelas quais responde; quem não tem nada recebe listas vazias', async () => {
+    const plain = await signUp(target);
+    expect((await plain.b.get('/v1/me/access')).body).toEqual({ moderation: [], businesses: [] });
+    expect((await new Browser(target).get('/v1/me/access')).status).toBe(401);
+
+    const mod = await newModerator();
+    expect((await mod.b.get('/v1/me/access')).body.moderation).toEqual([
+      { slug: 'cidade-claims', name: 'Cidade Claims' },
+    ]);
+    const foreign = await newModerator(otherCityId, 'Moderadora Fora');
+    expect((await foreign.b.get('/v1/me/access')).body.moderation).toEqual([
+      { slug: 'outra-claims', name: 'Outra Claims' },
+    ]);
+    const global = await newModerator(null, 'Moderadora Geral');
+    expect(
+      (await global.b.get('/v1/me/access')).body.moderation
+        .map((c: { slug: string }) => c.slug)
+        .sort(),
+    ).toEqual(['cidade-claims', 'outra-claims']);
+
+    const biz = await newBusiness('acesso');
+    const owner = await signUp(target);
+    await sql(
+      `INSERT INTO mc.memberships (user_id, role, city_id, business_id) VALUES ($1, 'proprietario', $2, $3)`,
+      [owner.userId, cityId, biz.id],
+    );
+    expect((await owner.b.get('/v1/me/access')).body).toEqual({
+      moderation: [],
+      businesses: [
+        { city: 'cidade-claims', slug: biz.slug, name: expect.stringContaining('Empresa') },
+      ],
+    });
+  });
+});
+
 describe('listas e detalhe', () => {
   it('"meus pedidos" mostra os meus, sem e-mail; o detalhe traz as evidências (só metadados) e some para estranhos', async () => {
     const biz = await newBusiness('listas');

@@ -8,6 +8,8 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
@@ -153,6 +155,108 @@ export function Field({ label, hint, error, ...input }: FieldProps) {
           {error}
         </span>
       )}
+    </div>
+  );
+}
+
+function describedBy(id: string, hint?: string, error?: string, extra?: string) {
+  return (
+    [extra, hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') ||
+    undefined
+  );
+}
+
+export interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
+  label: string;
+  options: { value: string; label: string }[];
+  hint?: string;
+  error?: string;
+}
+
+export function SelectField({ label, options, hint, error, ...select }: SelectFieldProps) {
+  const id = useId();
+  return (
+    <div className="mc-field">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        className="mc-input mc-select"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        {...select}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {hint && (
+        <span id={`${id}-hint`} className="mc-hint">
+          {hint}
+        </span>
+      )}
+      {error && (
+        <span id={`${id}-error`} className="mc-error-text">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export interface TextAreaFieldProps extends Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'id'
+> {
+  label: string;
+  hint?: string;
+  error?: string;
+}
+
+export function TextAreaField({ label, hint, error, ...area }: TextAreaFieldProps) {
+  const id = useId();
+  return (
+    <div className="mc-field">
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        id={id}
+        className="mc-input mc-textarea"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        {...area}
+      />
+      {hint && (
+        <span id={`${id}-hint`} className="mc-hint">
+          {hint}
+        </span>
+      )}
+      {error && (
+        <span id={`${id}-error`} className="mc-error-text">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Aviso na página. Erro é anunciado na hora (role=alert); os demais, educadamente (role=status). */
+export function Alert({
+  kind = 'info',
+  title,
+  children,
+}: {
+  kind?: 'info' | 'sucesso' | 'aviso' | 'erro';
+  title?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cx('mc-alert', `mc-alert--${kind}`)}
+      role={kind === 'erro' ? 'alert' : 'status'}
+    >
+      {title && <strong className="mc-alert__title">{title}</strong>}
+      {children && <div>{children}</div>}
     </div>
   );
 }
