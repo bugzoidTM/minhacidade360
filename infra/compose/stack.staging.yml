@@ -33,7 +33,7 @@ services:
     deploy:
       restart_policy: { condition: any, delay: 5s }
       resources:
-        limits: { memory: 512M, cpus: '0.75' }
+        limits: { memory: 768M, cpus: '1.5' }
 
   api:
     image: ${MC_API_IMAGE:?defina MC_API_IMAGE}

@@ -107,6 +107,11 @@ async function main(): Promise<void> {
     kind = 'postgres';
     cleanup = async () => {
       await pool.end();
+      // --manter: deixa o banco temporário para inspeção (EXPLAIN como mc_app); apague depois.
+      if (process.argv.includes('--manter')) {
+        log(`banco mantido: ${dbName}`);
+        return;
+      }
       const c = new pg.Client({ connectionString: adminUrl });
       await c.connect();
       await c.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);

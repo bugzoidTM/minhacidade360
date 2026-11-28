@@ -33,11 +33,12 @@ export const claimBadge = (status: string): ClaimBadge =>
  *  2. PONTUA e ordena só os candidatos e busca os detalhes só das linhas da página.
  * Pontuar a cidade inteira linha a linha (e chamar `unaccent` por linha) não escalava: uma busca
  * chegou a 53 s sob carga no PostgreSQL real. Exige `pg_trgm.word_similarity_threshold` = MIN_SCORE
- * na transação (ver `useThreshold`).
+ * na transação (ver `useThreshold`). `cat_hit` é MATERIALIZED de propósito: inlinado, o planejador
+ * reavaliava as categorias (`unnest` + similaridade) uma vez por empresa candidata (~110 ms).
  */
 const HITS = `
   p AS (SELECT mc.fold($2::text) AS q),
-  cat_hit AS (
+  cat_hit AS MATERIALIZED (
     SELECT id, s FROM (
       SELECT c.id, (GREATEST(word_similarity(p.q, mc.fold(c.name)),
                COALESCE((SELECT max(word_similarity(p.q, mc.fold(t))) FROM unnest(c.search_terms) t), 0)) * 0.85)::real AS s
@@ -55,20 +56,15 @@ const HITS = `
      WHERE l.city_id = $1 AND l.neighborhood IS NOT NULL
        AND p.q <% l.neighborhood_fold
   ),
-  cand AS (
-    SELECT id FROM name_hit
-    UNION SELECT id FROM hood_hit
-    UNION SELECT bc.business_id FROM mc.v_public_business_categories bc
-            JOIN cat_hit ch ON ch.id = bc.category_id WHERE bc.is_primary
+  hits AS (
+    SELECT id, max(s)::real AS s FROM (
+      SELECT id, s FROM name_hit
+      UNION ALL SELECT id, s FROM hood_hit
+      UNION ALL SELECT bc.business_id, ch.s FROM mc.v_public_business_categories bc
+                  JOIN cat_hit ch ON ch.id = bc.category_id
+                 WHERE bc.is_primary AND bc.city_id = $1
+    ) u GROUP BY id
   )`;
-
-/** Junções de pontuação (a categoria que pontua é a PRINCIPAL da empresa). */
-const SCORE_JOINS = `
-  LEFT JOIN name_hit nh ON nh.id = b.id
-  LEFT JOIN hood_hit hh ON hh.id = b.id
-  LEFT JOIN mc.v_public_business_categories pbc ON pbc.business_id = b.id AND pbc.is_primary
-  LEFT JOIN cat_hit ch ON ch.id = pbc.category_id`;
-const SCORE = 'GREATEST(COALESCE(nh.s, 0), COALESCE(ch.s, 0), COALESCE(hh.s, 0))::real';
 
 /** O operador `<%` (índice GIN) compara com o limiar da sessão: fixa em MIN_SCORE só nesta transação. */
 const useThreshold = (tx: SqlExecutor) =>
@@ -249,10 +245,9 @@ export async function searchBusinesses(
       found = await tx.query<SummaryRow>(
         `WITH ${HITS},
          scored AS (
-           SELECT b.id, b.name_fold AS sort_name, ${SCORE} AS score
-             FROM cand
-             JOIN mc.v_public_businesses b ON b.id = cand.id AND b.city_id = $1
-             ${SCORE_JOINS}
+           SELECT b.id, b.name_fold AS sort_name, hits.s AS score
+             FROM hits
+             JOIN mc.v_public_businesses b ON b.id = hits.id AND b.city_id = $1
             WHERE ${categoryFilter('b', '$3')} AND ${neighborhoodFilter('b', '$4')}
          ),
          top AS (
@@ -384,7 +379,7 @@ export async function mapPins(db: SqlExecutor, p: PinsParams): Promise<MapPinsRe
             WHERE bc.business_id = b.id AND bc.is_primary LIMIT 1
          ) pc ON true
         WHERE b.city_id = $1 AND ${categoryFilter('b', '$3')}
-          ${text ? 'AND b.id IN (SELECT id FROM cand)' : 'AND $2::text IS NOT NULL'}
+          ${text ? 'AND b.id IN (SELECT id FROM hits)' : 'AND $2::text IS NOT NULL'}
         ORDER BY b.id
         LIMIT $8`,
       [p.cityId, p.q, p.category, p.bbox[0], p.bbox[1], p.bbox[2], p.bbox[3], p.limit + 1],
