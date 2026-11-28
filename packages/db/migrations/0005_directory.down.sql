@@ -1,0 +1,15 @@
+ALTER TABLE mc.memberships DROP CONSTRAINT IF EXISTS memberships_business_fk;
+DROP TABLE IF EXISTS mc.business_hours;
+DROP TABLE IF EXISTS mc.business_contacts;
+DROP TABLE IF EXISTS mc.business_locations;
+DROP TABLE IF EXISTS mc.business_categories;
+DROP TABLE IF EXISTS mc.businesses;
+DROP FUNCTION IF EXISTS mc.locations_in_city_guard();
+DROP FUNCTION IF EXISTS mc.businesses_transition_guard();
+DROP FUNCTION IF EXISTS mc.claim_transition_allowed(mc.claim_status, mc.claim_status);
+DROP FUNCTION IF EXISTS mc.business_transition_allowed(mc.business_status, mc.business_status);
+DROP TYPE IF EXISTS mc.contact_channel;
+DROP TYPE IF EXISTS mc.visibility;
+DROP TYPE IF EXISTS mc.location_precision;
+DROP TYPE IF EXISTS mc.claim_status;
+DROP TYPE IF EXISTS mc.business_status;

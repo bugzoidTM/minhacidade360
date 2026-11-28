@@ -1,0 +1,19 @@
+# Web (Next.js, saída "standalone"). Contexto de build = RAIZ do monorepo minhacidade360.
+#   docker build -f infra/docker/Dockerfile.web -t mc360-web:<tag> .
+# ⚠️ Não construída neste PC (sem Docker): validar no CI/staging.
+FROM node:24-alpine AS build
+RUN corepack enable && corepack prepare pnpm@10.4.1 --activate
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile && pnpm --filter @mc360/web run build
+
+FROM node:24-alpine
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+WORKDIR /app
+# standalone preserva a estrutura do monorepo (outputFileTracingRoot): o servidor fica em apps/web/server.js
+COPY --from=build /repo/apps/web/.next/standalone ./
+COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build /repo/apps/web/public ./apps/web/public
+USER node
+EXPOSE 3000
+CMD ["node", "apps/web/server.js"]

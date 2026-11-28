@@ -1,0 +1,26 @@
+{
+  "descricao": "Exceções à política de licenças de dependências (scripts/lib/licenses.mjs). Cada item exige motivo e escopo. Itens 'dev' jamais podem aparecer em produção.",
+  "excecoes": [
+    {
+      "package": "@electric-sql/pglite-postgis",
+      "scope": "dev",
+      "license": "Apache-2.0 AND GPL-2.0-or-later",
+      "reason": "Empacota o PostGIS (GPL-2.0-or-later) em WASM SÓ para testes locais sem Docker. Não é distribuído nem importado pelo código de produção (apps/api/tsup.config.ts o mantém externo). Produção usa a imagem oficial postgis/postgis.",
+      "reviewedAt": "2026-11-28"
+    },
+    {
+      "package": "@fontsource-variable/overpass",
+      "scope": "prod",
+      "license": "OFL-1.1",
+      "reason": "Fonte Overpass (SIL Open Font License 1.1): permite uso comercial e incorporação ao site, proíbe vender a fonte isolada. Hospedada por nós (sem Google Fonts). Nome reservado: não renomear/redistribuir modificada.",
+      "reviewedAt": "2026-11-28"
+    },
+    {
+      "package": "@fontsource/atkinson-hyperlegible",
+      "scope": "prod",
+      "license": "OFL-1.1",
+      "reason": "Fonte Atkinson Hyperlegible (SIL Open Font License 1.1): mesmas condições da Overpass. Escolhida por legibilidade (meta WCAG 2.2 AA).",
+      "reviewedAt": "2026-11-28"
+    }
+  ]
+}

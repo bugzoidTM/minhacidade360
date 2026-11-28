@@ -1,0 +1,29 @@
+# dependências e builds
+node_modules/
+.pnpm-store/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# ambiente e segredos: NUNCA versionar (ver 00-core/SECURITY_RULES.md do El-OS)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+secrets/
+
+# dados locais e artefatos de execução (dados reais de fontes ficam fora do Git)
+.data/
+data/raw/
+data/staging/
+*.dump
+*.sql.enc
+*.log
+
+# gerado por apps/web/scripts/copy-maplibre-worker.mjs
+apps/web/public/vendor/

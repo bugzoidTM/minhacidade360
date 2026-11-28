@@ -1,0 +1,91 @@
+# CI do MinhaCidade360. Este arquivo vale quando o produto vive na RAIZ de um repositório (espelho
+# `minhacidade360`, ainda NÃO criado — decisão do dono). Dentro do monorepo El-OS, copie-o para a
+# raiz do El-OS e acrescente `defaults.run.working-directory: 05-projetos/minhacidade360` aos jobs.
+#
+# O que roda aqui é o MESMO portão local (`pnpm verify`) + o que só um PostgreSQL REAL prova.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Portão de qualidade (lint, tipos, testes, build, segredos, licenças)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.4.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+
+  db-real:
+    name: Banco e API contra PostgreSQL+PostGIS REAL (e teste de restauração)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.4.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # A MESMA suíte que roda localmente em PGlite, agora em PostgreSQL de verdade
+      # (RLS, gatilhos, paridade SQL↔TS, transições, auditoria).
+      - name: Suíte de banco e API
+        run: pnpm exec vitest run --project db --project api
+      - name: Migração, seed e restauração (pg_dump → pg_restore → comparação tabela a tabela)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          psql "$TEST_DATABASE_URL" -c 'CREATE DATABASE mc360_ci'
+          export MC_ENV=test DATABASE_URL_MIGRATOR=postgres://postgres:postgres@localhost:5432/mc360_ci
+          pnpm --filter @mc360/db run migrate
+          pnpm --filter @mc360/db run seed -- --with-test-city
+          PGURL_ADMIN="$TEST_DATABASE_URL" SOURCE_DB=mc360_ci bash infra/backup/restore-test.sh
+
+  audit:
+    name: Vulnerabilidades conhecidas nas dependências de produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.4.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level=high

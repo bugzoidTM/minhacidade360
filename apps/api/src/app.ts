@@ -1,0 +1,132 @@
+import { randomUUID } from 'node:crypto';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import type { ErrorResponse, HealthResponse, ReadyResponse } from '@mc360/contracts';
+import type { SqlExecutor } from '@mc360/db';
+import Fastify, { type FastifyInstance } from 'fastify';
+
+export interface AppDeps {
+  db: SqlExecutor;
+  version: string;
+  /** Último id de migração exigido (ex.: "0008"); ausente = apenas informa a versão. */
+  expectedSchema?: string;
+  rateLimitMax?: number;
+  logLevel?: string;
+  /**
+   * Papel cuja segurança será verificada. Padrão (produção): o papel de conexão (session_user).
+   * Existe como ponto de teste: o PostgreSQL embutido tem um único usuário privilegiado.
+   */
+  roleToCheck?: string;
+}
+
+const errorBody = (code: string, message: string, requestId: string): ErrorResponse => ({
+  error: { code, message, requestId },
+});
+
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  const startedAt = Date.now();
+  const app = Fastify({
+    logger: {
+      level: deps.logLevel ?? 'info',
+      redact: ['req.headers.authorization', 'req.headers.cookie'],
+    },
+    genReqId: (req) => {
+      const incoming = req.headers['x-request-id'];
+      return typeof incoming === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(incoming)
+        ? incoming
+        : randomUUID();
+    },
+    trustProxy: true, // atrás do Traefik: IP real vem do X-Forwarded-For
+  });
+
+  await app.register(helmet);
+  await app.register(rateLimit, {
+    max: deps.rateLimitMax ?? 300,
+    timeWindow: '1 minute',
+    // sondas de saúde não podem ser bloqueadas por limite
+    allowList: (req) => req.url === '/healthz' || req.url === '/readyz',
+  });
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('x-request-id', req.id);
+  });
+
+  app.setNotFoundHandler((req, reply) => {
+    void reply.code(404).send(errorBody('not_found', 'Recurso não encontrado.', req.id));
+  });
+
+  app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, req, reply) => {
+    const status = error.statusCode && error.statusCode >= 400 ? error.statusCode : 500;
+    if (status >= 500) req.log.error({ err: error }, 'erro interno');
+    // 5xx nunca expõe detalhe interno ao cliente
+    const message = status >= 500 ? 'Erro interno.' : error.message;
+    void reply
+      .code(status)
+      .send(
+        errorBody(
+          error.code ?? (status >= 500 ? 'internal_error' : 'bad_request'),
+          message,
+          req.id,
+        ),
+      );
+  });
+
+  // Liveness: o processo está de pé. Não toca em dependências.
+  app.get('/healthz', async (): Promise<HealthResponse> => ({
+    status: 'ok',
+    service: 'minhacidade360-api',
+    version: deps.version,
+    uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+  }));
+
+  // Readiness: pode receber tráfego? Banco responde, esquema na versão exigida, papel de conexão seguro.
+  app.get('/readyz', async (req, reply): Promise<ReadyResponse> => {
+    const checks: Record<string, 'ok' | 'fail'> = {};
+    const problems: string[] = [];
+    let schemaVersion: string | null = null;
+
+    try {
+      await deps.db.query('SELECT 1');
+      checks.db = 'ok';
+      const roleArg = deps.roleToCheck;
+      const [{ rows: version }, { rows: role }] = await Promise.all([
+        deps.db.query<{ v: string | null }>('SELECT mc.schema_version() AS v'),
+        roleArg
+          ? deps.db.query<{ p: string[] }>('SELECT mc.runtime_role_problems($1::name) AS p', [
+              roleArg,
+            ])
+          : deps.db.query<{ p: string[] }>('SELECT mc.runtime_role_problems() AS p'),
+      ]);
+      schemaVersion = version[0]?.v ?? null;
+      const needed = deps.expectedSchema;
+      const schemaOk = needed
+        ? schemaVersion !== null && schemaVersion >= needed
+        : schemaVersion !== null;
+      checks.schema = schemaOk ? 'ok' : 'fail';
+      if (!schemaOk)
+        problems.push(
+          `esquema ${schemaVersion ?? 'ausente'} abaixo do exigido ${needed ?? '(qualquer)'}`,
+        );
+      const roleProblems = role[0]?.p ?? ['papel_desconhecido'];
+      checks.db_role_safe = roleProblems.length === 0 ? 'ok' : 'fail';
+      if (roleProblems.length > 0)
+        problems.push(`papel de conexão inseguro: ${roleProblems.join(', ')}`);
+    } catch (error) {
+      req.log.error({ err: error }, 'falha na checagem de prontidão');
+      checks.db = 'fail';
+      problems.push('banco indisponível');
+    }
+
+    const ready = Object.values(checks).every((c) => c === 'ok') && Object.keys(checks).length >= 3;
+    if (!ready) void reply.code(503);
+    return { status: ready ? 'ready' : 'not_ready', checks, schemaVersion, problems };
+  });
+
+  app.get('/v1/version', async () => ({ version: deps.version, schema: schemaVersionHint(deps) }));
+
+  return app;
+}
+
+function schemaVersionHint(deps: AppDeps): string | null {
+  return deps.expectedSchema ?? null;
+}

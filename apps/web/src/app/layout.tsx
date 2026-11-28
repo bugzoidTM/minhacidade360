@@ -1,0 +1,43 @@
+import '@fontsource-variable/overpass';
+import '@fontsource/atkinson-hyperlegible/400.css';
+import '@fontsource/atkinson-hyperlegible/700.css';
+import '@mc360/ui/styles.css';
+import './site.css';
+import { Logo, SkipLink } from '@mc360/ui';
+import type { Metadata, Viewport } from 'next';
+import type { ReactNode } from 'react';
+
+export const metadata: Metadata = {
+  title: { default: 'MinhaCidade360', template: '%s · MinhaCidade360' },
+  description: 'Tudo o que você procura, na sua cidade.',
+  // Fase 0 não é pública: nunca indexar (também reforçado por cabeçalho e robots.txt).
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#0a4c8c',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="pt-BR">
+      <body>
+        <SkipLink />
+        <header className="site-header">
+          <div className="mc-container site-header__row">
+            <Logo href="/" />
+            <p className="mc-small mc-muted">Teixeira de Freitas · BA</p>
+          </div>
+        </header>
+        <div id="conteudo" tabIndex={-1}>
+          {children}
+        </div>
+        <footer className="site-footer">
+          <div className="mc-container">MinhaCidade360 é um produto NUTEF. Em construção.</div>
+        </footer>
+      </body>
+    </html>
+  );
+}

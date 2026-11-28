@@ -1,0 +1,30 @@
+# Desenvolvimento local (opcional: os testes rodam sem Docker, com PostgreSQL embutido).
+# Sobe um PostgreSQL + PostGIS REAL na porta 5432 de 127.0.0.1, para rodar a suíte de banco contra ele:
+#   docker compose -f infra/compose/docker-compose.local.yml up -d db
+#   TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres pnpm exec vitest run --project db
+# Credenciais abaixo são SÓ de desenvolvimento local (porta presa em 127.0.0.1).
+name: mc360-local
+
+services:
+  db:
+    # Versão do PostgreSQL = a de produção. Confirmar a tag disponível ao subir pela 1ª vez.
+    image: ${MC_DB_IMAGE:-postgis/postgis:16-3.5}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: mc360
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - mc360_local_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d mc360']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 512M }
+
+volumes:
+  mc360_local_db:

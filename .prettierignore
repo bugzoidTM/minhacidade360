@@ -1,0 +1,11 @@
+node_modules
+dist
+.next
+coverage
+pnpm-lock.yaml
+data/
+docs/prd/
+*.md
+*.sql
+apps/web/public/vendor
+apps/web/src/prototype/tdf-boundary.json

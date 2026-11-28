@@ -1,0 +1,13 @@
+{
+  "name": "@mc360/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Regras de domínio puras (slug, CNPJ, RBAC, estados, política de publicação).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

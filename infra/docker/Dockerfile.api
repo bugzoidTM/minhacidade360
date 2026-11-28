@@ -1,0 +1,28 @@
+# API + CLI de migração/seed (mesmo artefato). Contexto de build = RAIZ do monorepo minhacidade360.
+#   docker build -f infra/docker/Dockerfile.api -t mc360-api:<tag> .
+# ⚠️ Não construída neste PC (sem Docker): validar no CI/staging.
+FROM node:24-alpine AS build
+RUN corepack enable && corepack prepare pnpm@10.4.1 --activate
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile \
+ && pnpm --filter @mc360/api run build \
+ && pnpm --filter @mc360/api deploy --legacy --prod /out
+
+FROM node:24-alpine
+ENV NODE_ENV=production \
+    MC_MIGRATIONS_DIR=/app/migrations \
+    MC_DATA_DIR=/app/data
+WORKDIR /app
+COPY --from=build /out/node_modules ./node_modules
+COPY --from=build /repo/apps/api/dist ./dist
+COPY --from=build /repo/packages/db/migrations ./migrations
+COPY --from=build /repo/data/ibge ./data/ibge
+COPY infra/docker/entrypoint-api.sh /usr/local/bin/entrypoint-api.sh
+RUN chmod 0555 /usr/local/bin/entrypoint-api.sh
+USER node
+EXPOSE 4000
+ENTRYPOINT ["/usr/local/bin/entrypoint-api.sh"]
+# API:        CMD ["node", "dist/server.js"]   (padrão)
+# Migração:   node dist/migrate.js migrate     (job único; usa DATABASE_URL_MIGRATOR)
+CMD ["node", "dist/server.js"]

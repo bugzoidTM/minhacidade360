@@ -1,0 +1,120 @@
+# STAGING do MinhaCidade360 na VPS Nutef (Docker Swarm + Traefik v2.11). NÃO IMPLANTADO.
+# Implantar exige AUTORIZAÇÃO EXPRESSA do dono (docs/runbooks/staging-deploy.md).
+#
+# Padrões da casa seguidos (ver 05-projetos/grupoia/infra/stack.yml e 06-operacoes/vps-inventario.md):
+#  - Postgres DEDICADO (não reusa postgres/postgres2/supabase_db), em rede interna;
+#  - segredos como Docker secrets EXTERNOS; nenhuma senha neste arquivo;
+#  - Traefik pela rede `Nutef`, entrypoint websecure, resolver letsencryptresolver;
+#  - limites de recursos em todos os serviços (a VPS é compartilhada e o CPU é finito).
+# ⚠️ Os valores de recurso são INICIAIS: medir em staging e ajustar (docs/runbooks/orcamento-provedores.md).
+# ⚠️ Não validado com `docker stack deploy` neste PC (sem Docker). Validar com `docker stack config` antes.
+version: '3.8'
+
+services:
+  db:
+    image: ${MC_DB_IMAGE:?defina MC_DB_IMAGE (ex.: postgis/postgis:16-3.5)}
+    environment:
+      POSTGRES_DB: mc360
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/mc360_db_super
+    secrets: [mc360_db_super, mc360_db_app, mc360_db_migrador]
+    configs:
+      - source: mc360_init_papeis
+        target: /docker-entrypoint-initdb.d/10-papeis.sh
+        mode: 0555
+    volumes:
+      - mc360_db:/var/lib/postgresql/data
+    networks: [interna]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d mc360']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      restart_policy: { condition: any, delay: 5s }
+      resources:
+        limits: { memory: 512M, cpus: '0.75' }
+
+  api:
+    image: ${MC_API_IMAGE:?defina MC_API_IMAGE}
+    environment:
+      MC_ENV: staging
+      API_HOST: 0.0.0.0
+      API_PORT: '4000'
+      LOG_LEVEL: info
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0008}
+      MC_VERSION: ${MC_VERSION:-staging}
+      # A URL de conexão é montada a partir do secret na partida (entrypoint do contêiner).
+      MC_DB_HOST: mc360_db
+      MC_DB_NAME: mc360
+      MC_DB_USER: mc_api
+      MC_DB_PASSWORD_FILE: /run/secrets/mc360_db_app
+    secrets: [mc360_db_app]
+    networks: [interna, Nutef]
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      restart_policy: { condition: any, delay: 10s }
+      resources:
+        limits: { memory: 256M, cpus: '0.5' }
+      labels:
+        traefik.enable: 'true'
+        traefik.docker.network: Nutef
+        traefik.http.routers.mc360-api.rule: Host(`${MC_STAGING_HOST:?defina MC_STAGING_HOST}`) && PathPrefix(`/api`)
+        traefik.http.routers.mc360-api.entrypoints: websecure
+        traefik.http.routers.mc360-api.tls: 'true'
+        traefik.http.routers.mc360-api.tls.certresolver: letsencryptresolver
+        traefik.http.routers.mc360-api.service: mc360-api
+        traefik.http.services.mc360-api.loadbalancer.server.port: '4000'
+
+  web:
+    image: ${MC_WEB_IMAGE:?defina MC_WEB_IMAGE}
+    environment:
+      NODE_ENV: production
+      MC_ENV: staging
+      # Protótipo com dados fictícios: permitido em staging, NUNCA em produção.
+      MC_PROTOTYPE: ${MC_PROTOTYPE:-1}
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+    networks: [Nutef]
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      restart_policy: { condition: any, delay: 10s }
+      resources:
+        limits: { memory: 384M, cpus: '0.5' }
+      labels:
+        traefik.enable: 'true'
+        traefik.docker.network: Nutef
+        traefik.http.routers.mc360-web.rule: Host(`${MC_STAGING_HOST:?defina MC_STAGING_HOST}`)
+        traefik.http.routers.mc360-web.entrypoints: websecure
+        traefik.http.routers.mc360-web.tls: 'true'
+        traefik.http.routers.mc360-web.tls.certresolver: letsencryptresolver
+        traefik.http.routers.mc360-web.service: mc360-web
+        traefik.http.services.mc360-web.loadbalancer.server.port: '3000'
+
+networks:
+  interna:
+    driver: overlay
+    internal: true
+  Nutef:
+    external: true
+
+volumes:
+  mc360_db:
+
+configs:
+  mc360_init_papeis:
+    file: ./db/10-papeis.sh
+
+secrets:
+  # Criar antes do deploy (docker secret create), a partir de valores gerados na hora. NUNCA no Git.
+  mc360_db_super: { external: true }
+  mc360_db_app: { external: true }
+  mc360_db_migrador: { external: true }

@@ -1,0 +1,28 @@
+{
+  "name": "@mc360/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Migrações SQL, runner, seeds e testes de isolamento (PostgreSQL/PostGIS).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "status": "tsx src/cli.ts status",
+    "migrate": "tsx src/cli.ts migrate",
+    "down": "tsx src/cli.ts down",
+    "seed": "tsx src/cli.ts seed"
+  },
+  "dependencies": {
+    "@mc360/domain": "workspace:*",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-postgis": "0.3.1",
+    "@electric-sql/pglite-socket": "0.3.1",
+    "@types/pg": "8.23.1"
+  }
+}

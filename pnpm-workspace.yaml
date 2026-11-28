@@ -1,0 +1,9 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Configurações de segurança da cadeia de suprimentos ficam em package.json > pnpm (o pnpm 10.4 ainda
+# não as lê deste arquivo):
+#  - onlyBuiltDependencies: [] = nenhuma dependência executa script de instalação;
+#  - ignoredOptionalDependencies: [sharp] = o Next traz o sharp (libvips, LGPL-3.0) como opcional para
+#    otimizar imagens; não usamos next/image (images.unoptimized), então fica fora da árvore.

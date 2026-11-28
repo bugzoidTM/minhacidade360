@@ -1,0 +1,20 @@
+{
+  "name": "@mc360/etl",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Protótipo ETL de fontes públicas (CNPJ/Receita) com quarentena e proveniência.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "sintetico": "tsx src/cli.ts sintetico",
+    "run": "tsx src/cli.ts run"
+  },
+  "dependencies": {
+    "@mc360/domain": "workspace:*",
+    "csv-parse": "7.0.3",
+    "iconv-lite": "0.7.3"
+  }
+}
