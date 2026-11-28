@@ -298,6 +298,14 @@ export async function persistPipelineResult(
       worker,
       async (tx) => {
         await tx.query(`DELETE FROM mc.ingestion_quarantine WHERE job_id = $1`, [jobId]);
+        // A execução mais recente da MESMA versão da fonte substitui a quarentena das anteriores
+        // (o id do job muda a cada coleta; sem isto, reexecutar duplicaria a fila de revisão).
+        await tx.query(
+          `DELETE FROM mc.ingestion_quarantine q
+            USING mc.ingestion_jobs j
+            WHERE q.job_id = j.id AND j.id <> $1 AND j.city_id = $2 AND j.source = $3 AND j.version = $4`,
+          [jobId, cityId, source, result.report.config.sourceVersion],
+        );
         for (const q of result.quarantine) {
           await tx.query(
             `INSERT INTO mc.ingestion_quarantine

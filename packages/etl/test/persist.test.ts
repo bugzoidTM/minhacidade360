@@ -158,6 +158,24 @@ describe('persistência idempotente do ETL (F1-01a)', () => {
     );
   }, 120_000);
 
+  it('nova execução da mesma versão (id de job diferente) SUBSTITUI a quarentena, não duplica', async () => {
+    const again: PipelineResult = {
+      ...result,
+      report: { ...result.report, jobId: 'a'.repeat(16) },
+    };
+    await persist(again);
+    expect(await count(`SELECT count(*) n FROM mc.ingestion_quarantine`)).toBe(
+      result.quarantine.length,
+    );
+    expect(
+      await count(`SELECT count(*) n FROM mc.ingestion_quarantine WHERE job_id = $1`, [
+        'a'.repeat(16),
+      ]),
+    ).toBe(result.quarantine.length);
+    // o histórico dos jobs continua (um por execução)
+    expect(await count(`SELECT count(*) n FROM mc.ingestion_jobs`)).toBe(2);
+  }, 120_000);
+
   it('dado novo na mesma empresa: atualiza o nome, mantém slug e id; histórico por versão', async () => {
     const target = result.candidates[3]!;
     const before = (

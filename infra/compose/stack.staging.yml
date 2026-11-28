@@ -125,8 +125,10 @@ volumes:
   mc360_db:
 
 configs:
+  # Configs do Swarm são imutáveis: ao alterar 10-papeis.sh, suba MC_PAPEIS_REV (nome novo = config novo).
   mc360_init_papeis:
     file: ./db/10-papeis.sh
+    name: mc360_init_papeis_${MC_PAPEIS_REV:-1}
 
 secrets:
   # Criar antes do deploy (docker secret create), a partir de valores gerados na hora. NUNCA no Git.

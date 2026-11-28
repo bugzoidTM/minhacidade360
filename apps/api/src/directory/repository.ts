@@ -229,34 +229,35 @@ export async function getProfile(
     );
     const row = found.rows[0];
     if (!row) return null;
-    const [categories, address, contacts, hours] = await Promise.all([
-      tx.query<{ slug: string; name: string }>(
-        `SELECT c.slug, c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+    const categories = await tx.query<{ slug: string; name: string }>(
+      `SELECT c.slug, c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
           WHERE bc.business_id = $1 ORDER BY bc.is_primary DESC, c.name`,
-        [row.id],
-      ),
-      tx.query<{
-        street: string | null;
-        number: string | null;
-        complement: string | null;
-        neighborhood: string | null;
-        postal_code: string | null;
-      }>(
-        `SELECT street, number, complement, neighborhood, postal_code FROM mc.business_locations
+      [row.id],
+    );
+    const address = await tx.query<{
+      street: string | null;
+      number: string | null;
+      complement: string | null;
+      neighborhood: string | null;
+      postal_code: string | null;
+    }>(
+      `SELECT street, number, complement, neighborhood, postal_code FROM mc.business_locations
           WHERE business_id = $1 AND visibility = 'publica'`,
-        [row.id],
-      ),
-      tx.query<{ channel: BusinessProfile['contacts'][number]['channel']; value: string }>(
-        `SELECT channel::text AS channel, value FROM mc.business_contacts
+      [row.id],
+    );
+    const contacts = await tx.query<{
+      channel: BusinessProfile['contacts'][number]['channel'];
+      value: string;
+    }>(
+      `SELECT channel::text AS channel, value FROM mc.business_contacts
           WHERE business_id = $1 AND visibility = 'publica' ORDER BY channel, value`,
-        [row.id],
-      ),
-      tx.query<{ weekday: number; opens: string; closes: string }>(
-        `SELECT weekday, to_char(opens, 'HH24:MI') AS opens, to_char(closes, 'HH24:MI') AS closes
+      [row.id],
+    );
+    const hours = await tx.query<{ weekday: number; opens: string; closes: string }>(
+      `SELECT weekday, to_char(opens, 'HH24:MI') AS opens, to_char(closes, 'HH24:MI') AS closes
            FROM mc.business_hours WHERE business_id = $1 ORDER BY weekday, opens`,
-        [row.id],
-      ),
-    ]);
+      [row.id],
+    );
     const a = address.rows[0];
     return {
       ...toSummary(row),
