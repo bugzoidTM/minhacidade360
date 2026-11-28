@@ -14,18 +14,18 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 | F0-02a | Migrações 0001–0008, RLS, auditoria imutável, guardas | ✅ | `packages/db` |
 | F0-02b | Seed Teixeira de Freitas (IBGE) + cidade fictícia de teste | ✅ | `packages/db/src/seed.ts` |
 | F0-02c | RBAC TS↔SQL com paridade; isolamento por cidade/empresa | ✅ (PGlite) | 87 testes + 4 mutações |
-| F0-02d | Suíte de banco contra PostgreSQL real | ⏳ CI | `TEST_DATABASE_URL` |
-| F0-03 | Identidade visual, design system, protótipo (5 telas × 4 estados) | ✅ implementado · ⏳ aprovação do dono | `packages/ui`, `apps/web` |
+| F0-02d | Suíte de banco contra PostgreSQL real | ✅ 87/87 na VPS (PG 16.15 + PostGIS 3.5.7) | `f0-evidencias.md` §7 |
+| F0-03 | Identidade visual, design system, protótipo (5 telas × 4 estados) | ✅ **aprovado pelo dono (28/11/2026)** | `packages/ui`, `apps/web` |
 | F0-04a | Inventário de fontes/termos/retenção | ✅ | `docs/licenses`, `docs/privacy` |
 | F0-04b | Protótipo ETL (streaming, quarentena, proveniência, privacidade) | ✅ | `packages/etl` |
 | F0-04c | Amostra **real** de 100 registros | ⏳ autorização + parecer jurídico | `docs/qa/amostra-100-registros.md` |
 | F0-05a | Compose local, stack de staging, Dockerfiles, sonda, runbooks | ✅ escritos (não executados) | `infra/` |
-| F0-05b | Deploy em staging + medição de recursos | ⏳ autorização | `docs/runbooks/staging-deploy.md` |
-| F0-05c | Backup criptografado + teste de restauração | 🟡 PGlite ✅ · PG real ⏳ | `infra/backup`, `backup-restore.test.ts` |
+| F0-05b | Deploy em staging + medição de recursos | 🟡 teste interno na VPS ✅ · público (domínio) ⏳ · 24–72 h ⏳ | `docs/runbooks/staging-deploy.md` |
+| F0-05c | Backup criptografado + teste de restauração | ✅ PGlite e PG real (15 tabelas idênticas, RLS preservada) | `infra/backup`, `backup-restore.test.ts` |
 | F0-06a | PoC mapa 2D (MapLibre, sem terceiros) | ✅ | `docs/poc/mapa-2d.md` |
 | F0-06b | Spike 3D em branch isolada + análise do God's Eye View | ✅ | `poc/f0-06-3d-cesium`, `docs/poc/mapa-3d.md` |
 
-## Fase 1 — Guia piloto (NÃO INICIADA; exige aprovação da F0) · P0
+## Fase 1 — Guia piloto (EM ANDAMENTO desde 28/11/2026; estado por ticket em `docs/qa/f1-evidencias.md`) · P0
 
 | ID | Ticket | Dep. | Tam. | Sprint PRD | Aceite resumido |
 |---|---|---|---|---|---|

@@ -1,61 +1,68 @@
 # STATUS — MinhaCidade360
 
-**Atualizado:** 28/11/2026 · **Branch:** `claude/minhacidade360-planning-4ba7eb` · **Spike 3D:** `poc/f0-06-3d-cesium` (não mesclar)
+**Atualizado:** 28/11/2026 · **Branch:** `claude/minhacidade360-planning-4ba7eb` (mesclada no master pelo `merge-master.mjs`) · **Spike 3D:** `poc/f0-06-3d-cesium` (não mesclar)
 
 ## Onde estamos
 
 | Fase | Estado |
 |---|---|
-| **Fase 0 — Fundação** | **Implementação completa e verificada localmente.** **Gate aberto**: faltam decisões/autorizações do dono (abaixo) |
-| Fase 1 — Guia piloto | **NÃO iniciada** (só após aprovação expressa da F0) |
+| **Fase 0 — Fundação** | ✅ **Aprovada pelo dono em 28/11/2026.** Lacunas "PostgreSQL real / Docker / Swarm" fechadas num **teste interno na VPS** (ver abaixo) |
+| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Pronta a trilha de **leitura pública** (importação idempotente → busca → perfil → SEO). **Não iniciadas:** autenticação, reivindicação, painel de moderação, tela do mapa com dados reais, PWA, analytics, onboarding |
 | Fases 2–7 | Não iniciadas |
 
-Verificação: `pnpm verify` ✔ — **234 testes**, build, smoke do bundle (10/10), segredos, licenças, `pnpm audit` limpos.
-Detalhe e lacunas: [`docs/qa/matriz-de-aceite.md`](docs/qa/matriz-de-aceite.md) · [`docs/qa/f0-evidencias.md`](docs/qa/f0-evidencias.md).
+Verificação local: `pnpm verify` ✔ — **283 testes**, build, smoke do bundle, segredos, licenças.
+Estado por ticket, medições e lacunas: [`docs/qa/f1-evidencias.md`](docs/qa/f1-evidencias.md) · F0: [`docs/qa/f0-evidencias.md`](docs/qa/f0-evidencias.md) (§7 = VPS).
 
-## Requisitos da Fase 0
+## O que roda na VPS agora (teste interno, autorizado em 28/11/2026)
 
-| ID | Estado | Falta |
-|---|---|---|
-| F0-01 Monorepo, CI | ✅ local · 🟡 CI nunca executado | Repositório remoto (decisão 7) |
-| F0-02 Banco, cidade, RBAC | ✅ (PGlite) | Rodar a suíte em PostgreSQL real (CI/staging) |
-| F0-03 Identidade e protótipo | ✅ implementado | **Aprovação visual do dono** |
-| F0-04 Fontes e ETL | ✅ docs + pipeline · 🟡 amostra sintética | Amostra **real** (autorização + parecer jurídico) |
-| F0-05 Infra, backup, monitoramento | ✅ escritos · ⏳ não implantados | **Autorização do staging**; medir recursos; backup externo |
-| F0-06 Mapas 2D/3D | ✅ | Escolher fornecedor de mapa-base (ADR 0003) |
+Stack `mc360` isolada (PostgreSQL 16/PostGIS dedicado, API, web), **sem porta pública, sem DNS, sem TLS**; só alcançável
+de dentro da rede do Swarm. Consome ~140 MB de RAM em repouso. Contém **dados sintéticos** (cidade fictícia pública
+`cidade-sintetica`, para provar as páginas). **Teixeira de Freitas continua em "preparação" e devolve 404 ao visitante.**
+Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é decisão separada). Procedimento: `docs/runbooks/staging-deploy.md`.
 
-## Decisões e autorizações pendentes do dono (por ordem de impacto)
+## Decisões do dono (28/11/2026)
+
+| Decisão | Resultado |
+|---|---|
+| Arquitetura e protótipo da F0 | ✅ **Aprovada** → F1 liberada |
+| Mapa-base (ADR 0003) | ✅ **A — PMTiles próprio** (parecer jurídico da ODbL ainda pendente) |
+| Autenticação (ADR 0004) | ✅ **A — biblioteca dentro da API sobre o nosso Postgres** |
+| Teste na VPS | ✅ **Autorizado como teste interno** (sem domínio, DNS, exposição pública nem gasto) |
+
+## Pendências do dono
 
 | # | Pedido | Recomendação da engenharia |
 |---|---|---|
-| 1 | **Aprovar a arquitetura da F0** (ADRs 0001, 0002, 0006, 0008) e **liberar a Fase 1** | Aprovar após olhar o protótipo (`/prototipo`) |
-| 2 | **Parecer jurídico** sobre a licença dos dados do CNPJ (CC BY-ND?), ODbL e a política de MEI | Encomendar antes de qualquer carga real |
-| 3 | **Autorizar o download do CNPJ** em streaming (dezenas de GB; sem gravar em disco) para a amostra real | Autorizar **depois** do item 2 |
-| 4 | **Mapa-base** (ADR 0003) | A — PMTiles próprio (custo ≈ 0) |
-| 5 | **Autenticação** (ADR 0004) | A — biblioteca dentro da API sobre nosso Postgres |
-| 6 | **Autorizar staging na VPS** (stack isolada, limites de recursos) | Autorizar, com janela fora do pico |
-| 7 | **Domínio, marca/INPI** e **repositório remoto** privado (`bugzoidTM/minhacidade360`) | Verificar marca/domínio antes de investir em identidade |
-| 8 | **Orçamento mensal** (backup externo, e-mail transacional) | R$ 0 em serviços novos, exceto backup externo |
+| 1 | **Parecer jurídico**: licença dos dados do CNPJ (CC BY-ND?), ODbL (PMTiles × "Produced Work") e política de MEI | Encomendar antes de qualquer carga real ou do extrato de mapa |
+| 2 | **Autorizar o download do CNPJ** em streaming para a amostra real (F1-01c) | Autorizar **depois** do item 1 |
+| 3 | **Domínio, marca/INPI** e **repositório remoto** privado (`bugzoidTM/minhacidade360`) | Verificar marca/domínio antes de investir em identidade; sem repositório remoto o CI nunca roda |
+| 4 | **Staging público** (subdomínio + TLS) e **abrir uma cidade ao público** | Só depois de F1-05/06 (moderação) e do item 1 |
+| 5 | **Orçamento mensal** (backup externo, e-mail transacional) | R$ 0 em serviços novos, exceto backup externo |
+| 6 | **O stack de teste continua ligado na VPS?** | Manter durante a F1 (custa ~140 MB); remover se preferir |
 
-## Próximos passos (assim que o gate fechar)
+## Próximos passos (em ordem de dependência)
 
-1. F1-T3 e F1-T4: repositório e CI reais; staging medido; restauração em PostgreSQL real.
-2. F1-01a/b: persistência idempotente do ETL; F1-01c: amostra real auditada.
-3. F1-05a: autenticação; F1-02/03/04: busca, mapa e perfil com dados reais.
+1. **F1-05a** autenticação (argon2id nativo do Node, sessão por cookie, TOTP para administrador) → **F1-05b** reivindicação → **F1-06** painel e denúncias.
+2. **F1-03** tela do mapa consumindo `/map/pins` (agrupamento no cliente) e **F1-03b** extrato PMTiles (após o parecer).
+3. **F1-07b–e** PWA, analytics sem dado pessoal, auditoria WCAG manual, CSP com *nonce*; **F1-T1** OpenAPI; **F1-08** landing/onboarding.
+4. Medição de 24–72 h de recursos no stack; CI real (depende do repositório remoto).
 
-## Riscos vigentes (resumo; tabela completa em `IMPLEMENTATION_PLAN.md` §5)
+## Riscos vigentes (tabela completa em `IMPLEMENTATION_PLAN.md` §5)
 
-R3 licença do CNPJ **(bloqueia carga real)** · R6 recursos da VPS (não medidos) · R10 PGlite ≠ produção ·
-R11 disco do PC (D: ~5 GB) · R12 marca/domínio.
+R3 licença do CNPJ **(bloqueia carga real)** · R6 recursos da VPS (swap do host já em ~7 de 8 GB antes do teste; o stack usa pouco, mas o `%steal` subiu a ~20% durante os testes de carga — **testes de carga sempre curtos e com teto**) ·
+R12 marca/domínio. R10 (PGlite ≠ produção) **reduzido**: a suíte de banco passou no PostgreSQL real.
 
 ## Como retomar
 
-`pnpm install --frozen-lockfile && pnpm verify` · protótipo: `MC_PROTOTYPE=1 pnpm --filter @mc360/web run dev`
-(porta 3360 no `launch.json` do El-OS) · registros do El-OS: `00-core/estado/minhacidade360/` e
-`10-inbox/pendencias/minhacidade360--*.md`.
+`pnpm install --frozen-lockfile && pnpm verify` · protótipo: `MC_PROTOTYPE=1 pnpm --filter @mc360/web run dev` (porta 3360 no
+`launch.json`) · medição de busca: `pnpm --filter @mc360/api run perf:busca` (com `TEST_DATABASE_URL` = PostgreSQL real) ·
+registros do El-OS: `00-core/estado/minhacidade360/` e `10-inbox/pendencias/minhacidade360--*.md`.
 
 ## Registro
 
 | Data | Marco |
 |---|---|
-| 28/11/2026 | PRD v1.0 recebido; análise, plano e backlog; Fase 0 implementada (commits `c408baec`, `29b4da3f` na PoC); auditoria com 12 correções; matriz de aceite emitida |
+| 28/11/2026 | PRD v1.0 recebido; análise, plano e backlog; Fase 0 implementada e auditada (234 testes) |
+| 28/11/2026 | Dono aprova a F0, escolhe PMTiles e auth na API, autoriza teste na VPS |
+| 28/11/2026 | VPS: imagens construídas, suíte de banco 87/87 em PostgreSQL real, backup/restauração real, stack interno no ar |
+| 28/11/2026 | F1 (leitura pública): ETL idempotente, busca/perfil/pins/sitemap, páginas SSR; busca p95 61 ms a 20 req/s com 12 mil perfis; ADR 0009 (views públicas) |

@@ -1,7 +1,7 @@
-# Staging na VPS Nutef — procedimento (NÃO EXECUTADO)
+# Staging na VPS Nutef — procedimento (TESTE INTERNO EXECUTADO em 28/11/2026; público NÃO)
 
-> **Exige autorização expressa do dono.** A VPS é compartilhada (57 serviços, CPU finito). Nada abaixo foi
-> executado nem validado com Docker neste PC. Hospedagem, domínio e custos: decisão do dono (R12).
+> O **teste interno** (stack isolada, sem domínio/TLS/porta pública) foi autorizado e executado em 28/11/2026 — ver a seção
+> "Teste interno" abaixo. O **staging público** continua exigindo autorização e domínio (R12). A VPS é compartilhada (~100 serviços, CPU finito).
 
 ## Pré-requisitos
 
@@ -41,3 +41,30 @@ Nada de `docker system prune -a` (proibido na VPS).
 
 Rede `Nutef` é compartilhada: use sempre o **nome completo** do serviço (`mc360_db`), nunca o alias `db`
 (ambíguo com `supabase_db`/`cortex_db`). Serviço que muda `nginx.conf`/config exige `service update --force`.
+
+---
+
+## Teste interno — como foi feito (28/11/2026) e como repetir
+
+Arquivo: `infra/compose/stack.teste-vps.yml` (igual ao de staging, **sem** rótulos do Traefik, sem porta, sem rede `Nutef`).
+Pasta na VPS: `/root/minhacidade360` (código enviado com `git archive HEAD:05-projetos/minhacidade360 | ssh … tar -x`).
+
+1. **Segredos** (valores gerados na VPS, nunca impressos): `for n in mc360_db_super mc360_db_app mc360_db_migrador mc360_db_worker; do openssl rand -hex 24 | tr -d '\n' | docker secret create $n -; done`.
+2. **Imagens** com builder limitado (a VPS é compartilhada): `docker buildx create --name mc360-build --driver docker-container --driver-opt memory=3g,memory-swap=3g,cpuset-cpus=6-7`
+   → `docker buildx build --builder mc360-build -f infra/docker/Dockerfile.api -t mc360-api:<tag> --load .` (idem `Dockerfile.web`). Rodar com `nice` em segundo plano;
+   ao terminar `docker stop buildx_buildkit_mc360-build0` (libera ~1 GB). **Não** usar `docker system prune -a`.
+3. **Stack:** `MC_DB_IMAGE=postgis/postgis:16-3.5-alpine MC_API_IMAGE=… MC_WEB_IMAGE=… MC_PAPEIS_REV=2 docker stack deploy -d --resolve-image never -c infra/compose/stack.teste-vps.yml mc360`.
+   Mudou `10-papeis.sh`? Suba `MC_PAPEIS_REV` (configs do Swarm são imutáveis) e rode `docker exec <db> sh /docker-entrypoint-initdb.d/10-papeis.sh` (idempotente; cria `mc_etl`, rotaciona senhas).
+4. **Migração e seed** como serviços de execução única na rede `mc360_interna` (mesmo comando do passo 3 deste arquivo, com `mc360-api:<tag>`):
+   `node dist/migrate.js migrate` e `node dist/migrate.js seed`. Esperado: "N migração(ões) aplicada(s)"; repetir = "nada a aplicar".
+5. **Importação (ETL)** — só sintética por enquanto: `node dist/etl.js importar --cidade <IBGE> --sintetico --count 6000` com `--secret mc360_db_worker` e
+   `-e MC_DB_WORKER_PASSWORD_FILE=/run/secrets/mc360_db_worker`. A **carga real do CNPJ é recusada** até `MC_CNPJ_CARGA_REAL=autorizada` (parecer jurídico + dono). Reexecutar é seguro (idempotente).
+6. **Verificação das páginas públicas:** serviço de execução única com `infra/monitoring/verifica-publico.mjs` (`WEB=http://mc360_web:3000 API=http://mc360_api:4000 CITY=<slug>`).
+   O `fetch` do Next guarda a resposta por 30 s: depois de publicar dados, repita a verificação.
+7. **Backup/restauração reais:** imagem local `FROM postgis/postgis:16-3.5-alpine` + `apk add bash openssl`, serviço de execução única com `infra/backup/backup.sh` e `restore-test.sh`
+   (`PGURL`/`PGURL_ADMIN` montados a partir do segredo `mc360_db_super`). Resultado de 28/11/2026: 15 tabelas idênticas, RLS preservada.
+8. **Medição de busca:** `apps/api/perf/busca-carga.ts` (banco temporário dentro do próprio servidor do stack, apagado ao final; opção `--manter` deixa o banco para `EXPLAIN` como `mc_app`).
+   **Curta e com teto de CPU** — durante os testes o `%steal` do host chegou a ~20%.
+
+**Reversão:** `docker stack rm mc360` (volume `mc360_db` permanece). Remover segredos: `docker secret rm mc360_db_super mc360_db_app mc360_db_migrador mc360_db_worker mc360_test_pw`.
+**Limites medidos:** banco 1,5 CPU / 768 MB (teto; ~0% em repouso), API 0,5 CPU / 256 MB, web 0,5 CPU / 384 MB. Em repouso: db ~55 MB, api ~31 MB, web ~64 MB.
