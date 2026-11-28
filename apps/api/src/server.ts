@@ -1,12 +1,17 @@
 import { createPgExecutor } from '@mc360/db';
 import pg from 'pg';
 import { buildApp } from './app';
-import { describeConfig, loadConfig } from './config';
+import { readFileSync } from 'node:fs';
+import { authFromConfig, describeConfig, loadConfig } from './config';
 
 const VERSION = process.env.MC_VERSION ?? '0.0.0-dev';
 
 async function main(): Promise<void> {
-  const config = loadConfig();
+  // Chave mestra por arquivo (Docker secret): o valor nunca aparece no ambiente do contêiner.
+  const env = { ...process.env };
+  if (!env.MC_AUTH_KEY && env.MC_AUTH_KEY_FILE)
+    env.MC_AUTH_KEY = readFileSync(env.MC_AUTH_KEY_FILE, 'utf8').trim();
+  const config = loadConfig(env);
   const pool = new pg.Pool({
     connectionString: config.DATABASE_URL,
     max: 10,
@@ -18,6 +23,7 @@ async function main(): Promise<void> {
     expectedSchema: config.MC_EXPECTED_SCHEMA,
     rateLimitMax: config.RATE_LIMIT_MAX,
     logLevel: config.LOG_LEVEL,
+    auth: authFromConfig(config),
   });
   app.log.info({ config: describeConfig(config), version: VERSION }, 'iniciando API');
 

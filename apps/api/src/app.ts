@@ -4,13 +4,14 @@ import rateLimit from '@fastify/rate-limit';
 import type { HealthResponse, ReadyResponse } from '@mc360/contracts';
 import type { SqlExecutor } from '@mc360/db';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerAuthRoutes, type AuthApi, type AuthDeps } from './auth/routes';
 import { registerDirectoryRoutes } from './directory/routes';
 import { errorBody } from './http';
 
 export interface AppDeps {
   db: SqlExecutor;
   version: string;
-  /** Último id de migração exigido (ex.: "0012"); ausente = apenas informa a versão. */
+  /** Último id de migração exigido (ex.: "0013"); ausente = apenas informa a versão. */
   expectedSchema?: string;
   rateLimitMax?: number;
   logLevel?: string;
@@ -19,9 +20,16 @@ export interface AppDeps {
    * Existe como ponto de teste: o PostgreSQL embutido tem um único usuário privilegiado.
    */
   roleToCheck?: string;
+  /** Autenticação (F1-05a). Ausente = as rotas /v1/auth/* não existem (testes e ambientes sem chave). */
+  auth?: AuthDeps;
 }
 
-export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+export interface BuiltApp extends FastifyInstance {
+  /** Resolve a sessão do pedido para as rotas protegidas (null se não há autenticação configurada). */
+  authApi: AuthApi | null;
+}
+
+export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   const startedAt = Date.now();
   const app = Fastify({
     logger: {
@@ -125,7 +133,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // Leitura pública do diretório: cidade, categorias, busca, perfil e pins do mapa (F1-02/03/04).
   await registerDirectoryRoutes(app, deps);
 
-  return app;
+  const authApi = deps.auth
+    ? await registerAuthRoutes(app, { db: deps.db, auth: deps.auth })
+    : null;
+  return Object.assign(app, { authApi }) as unknown as BuiltApp;
 }
 
 function schemaVersionHint(deps: AppDeps): string | null {

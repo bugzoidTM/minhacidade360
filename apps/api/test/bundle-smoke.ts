@@ -7,7 +7,9 @@
  * conectada como superusuário.
  */
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { loadMigrations } from '@mc360/db';
@@ -180,6 +182,66 @@ try {
       secondJson.unchanged === firstJson?.inserted,
     'importar --sintetico: reexecução não duplica nada (idempotente)',
   );
+
+  // Autenticação do MESMO artefato: o CLI do operador cria o 1º administrador e a API empacotada autentica.
+  const authJs = fileURLToPath(new URL('../dist/auth.js', import.meta.url));
+  const pwFile = join(tmpdir(), `mc360-smoke-pw-${process.pid}`);
+  writeFileSync(pwFile, 'cavalo bateria grampo certo\n', { mode: 0o600 });
+  try {
+    const created = await runScript(
+      authJs,
+      { ...cliEnv, MC_NEW_PASSWORD_FILE: pwFile },
+      'criar-usuario',
+      '--email',
+      'admin-smoke@exemplo.test',
+      '--nome',
+      'Admin Smoke',
+    );
+    check(
+      created.status === 0 &&
+        /usuário criado \(administrador\)/.test(created.stdout) &&
+        !/cavalo/.test(created.stdout + created.stderr),
+      'auth.js criar-usuario: 1º administrador criado, senha nunca na saída',
+    );
+    const asJson = { 'content-type': 'application/json' };
+    const good = await fetch(`${base}/v1/auth/login`, {
+      method: 'POST',
+      headers: asJson,
+      body: JSON.stringify({
+        email: 'admin-smoke@exemplo.test',
+        password: 'cavalo bateria grampo certo',
+      }),
+    });
+    const goodBody = (await good.json()) as { mfa?: { state?: string; complete?: boolean } };
+    check(
+      good.status === 200 &&
+        goodBody.mfa?.state === 'cadastro_obrigatorio' &&
+        goodBody.mfa.complete === false &&
+        /HttpOnly/.test(good.headers.get('set-cookie') ?? ''),
+      'API empacotada: login do administrador exige cadastrar o 2º fator, cookie HttpOnly',
+    );
+    const bad = await fetch(`${base}/v1/auth/login`, {
+      method: 'POST',
+      headers: asJson,
+      body: JSON.stringify({
+        email: 'admin-smoke@exemplo.test',
+        password: 'senha errada de propósito',
+      }),
+    });
+    check(bad.status === 401, 'API empacotada: senha errada => 401');
+    const weak = await runScript(
+      authJs,
+      { ...cliEnv, MC_NEW_PASSWORD_FILE: pwFile },
+      'criar-usuario',
+      '--email',
+      'admin-smoke@exemplo.test',
+      '--nome',
+      'Outro',
+    );
+    check(weak.status !== 0, 'auth.js criar-usuario recusa e-mail já cadastrado');
+  } finally {
+    rmSync(pwFile, { force: true });
+  }
 
   const headers = (await fetch(`${base}/v1/version`)).headers;
   check(

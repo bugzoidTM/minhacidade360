@@ -39,13 +39,17 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '4000'
       LOG_LEVEL: info
-      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0012}
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0013}
       MC_VERSION: ${MC_VERSION:-teste-vps}
       MC_DB_HOST: mc360_db
       MC_DB_NAME: mc360
       MC_DB_USER: mc_api
       MC_DB_PASSWORD_FILE: /run/secrets/mc360_db_app
-    secrets: [mc360_db_app]
+      # Chave mestra da autenticação (Docker secret; 32 bytes em base64). Nunca no ambiente.
+      MC_AUTH_KEY_FILE: /run/secrets/mc360_auth_key
+      # Teste interno: HTTP dentro da rede do Swarm (sem TLS) => cookie sem Secure/__Host-. Em staging/produção: true.
+      MC_COOKIE_SECURE: 'false'
+    secrets: [mc360_db_app, mc360_auth_key]
     networks: [interna]
     healthcheck:
       test:
@@ -111,3 +115,4 @@ secrets:
   mc360_db_app: { external: true }
   mc360_db_migrador: { external: true }
   mc360_db_worker: { external: true }
+  mc360_auth_key: { external: true }

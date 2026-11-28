@@ -42,14 +42,18 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '4000'
       LOG_LEVEL: info
-      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0012}
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0013}
       MC_VERSION: ${MC_VERSION:-staging}
       # A URL de conexão é montada a partir do secret na partida (entrypoint do contêiner).
       MC_DB_HOST: mc360_db
       MC_DB_NAME: mc360
       MC_DB_USER: mc_api
       MC_DB_PASSWORD_FILE: /run/secrets/mc360_db_app
-    secrets: [mc360_db_app]
+      # Chave mestra da autenticação (Docker secret; 32 bytes em base64). Nunca no ambiente.
+      MC_AUTH_KEY_FILE: /run/secrets/mc360_auth_key
+      MC_COOKIE_SECURE: 'true'
+      MC_ALLOWED_ORIGINS: https://${MC_STAGING_HOST:?defina MC_STAGING_HOST}
+    secrets: [mc360_db_app, mc360_auth_key]
     networks: [interna, Nutef]
     healthcheck:
       test:
@@ -138,3 +142,4 @@ secrets:
   mc360_db_app: { external: true }
   mc360_db_migrador: { external: true }
   mc360_db_worker: { external: true }
+  mc360_auth_key: { external: true }

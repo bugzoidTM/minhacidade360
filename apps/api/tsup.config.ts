@@ -8,6 +8,8 @@ export default defineConfig({
     server: 'src/server.ts',
     migrate: '../../packages/db/src/cli.ts',
     etl: '../../packages/etl/src/cli.ts',
+    // auth = CLI do operador (1º administrador, redefinir senha, remover 2º fator).
+    auth: 'src/cli-auth.ts',
   },
   format: ['esm'],
   target: 'node24',
