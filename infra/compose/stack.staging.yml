@@ -17,7 +17,7 @@ services:
       POSTGRES_DB: mc360
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/mc360_db_super
-    secrets: [mc360_db_super, mc360_db_app, mc360_db_migrador]
+    secrets: [mc360_db_super, mc360_db_app, mc360_db_migrador, mc360_db_worker]
     configs:
       - source: mc360_init_papeis
         target: /docker-entrypoint-initdb.d/10-papeis.sh
@@ -42,7 +42,7 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '4000'
       LOG_LEVEL: info
-      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0008}
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0010}
       MC_VERSION: ${MC_VERSION:-staging}
       # A URL de conexão é montada a partir do secret na partida (entrypoint do contêiner).
       MC_DB_HOST: mc360_db
@@ -133,3 +133,4 @@ secrets:
   mc360_db_super: { external: true }
   mc360_db_app: { external: true }
   mc360_db_migrador: { external: true }
+  mc360_db_worker: { external: true }

@@ -29,6 +29,118 @@ export const ErrorResponse = z.object({
 });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;
 
+/* ------------------------------------------------------------------------------------------------
+ * Leitura pública do diretório (F1-02/03/04). Estes formatos são o que o visitante PODE ver: campo
+ * que não está aqui nunca sai da API (a filtragem é por contrato, não por boa vontade da tela).
+ * ---------------------------------------------------------------------------------------------- */
+
+export const SourceLabel = z.enum([
+  'receita_federal',
+  'openstreetmap',
+  'comerciante',
+  'manual',
+  'sintetico',
+]);
+export type SourceLabel = z.infer<typeof SourceLabel>;
+
+/** Selo público: "pendente" e "rejeitado" aparecem como não reivindicado. */
+export const ClaimBadge = z.enum(['nao_reivindicado', 'reivindicado', 'verificado']);
+export type ClaimBadge = z.infer<typeof ClaimBadge>;
+
+export const CategoryRef = z.object({ slug: z.string(), name: z.string() });
+export type CategoryRef = z.infer<typeof CategoryRef>;
+
+/** Só existe pin quando a precisão é exata ou aproximada (o resto fica só na lista). */
+export const PublicLocation = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  precision: z.enum(['exata', 'aproximada']),
+});
+export type PublicLocation = z.infer<typeof PublicLocation>;
+
+export const BusinessSummary = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  category: CategoryRef.nullable(),
+  /** Só aparece se o endereço foi autorizado a ser público. */
+  neighborhood: z.string().nullable(),
+  location: PublicLocation.nullable(),
+  claim: ClaimBadge,
+  source: SourceLabel,
+  updatedAt: z.string(),
+});
+export type BusinessSummary = z.infer<typeof BusinessSummary>;
+
+export const BusinessListResponse = z.object({
+  items: z.array(BusinessSummary),
+  /** null = não há mais páginas. Opaco para o cliente. */
+  nextCursor: z.string().nullable(),
+});
+export type BusinessListResponse = z.infer<typeof BusinessListResponse>;
+
+export const PublicAddress = z.object({
+  street: z.string().nullable(),
+  number: z.string().nullable(),
+  complement: z.string().nullable(),
+  neighborhood: z.string().nullable(),
+  postalCode: z.string().nullable(),
+});
+export type PublicAddress = z.infer<typeof PublicAddress>;
+
+export const BusinessProfile = BusinessSummary.extend({
+  description: z.string().nullable(),
+  categories: z.array(CategoryRef),
+  address: PublicAddress.nullable(),
+  /** Só contatos marcados como públicos. */
+  contacts: z.array(
+    z.object({
+      channel: z.enum(['telefone', 'whatsapp', 'email', 'site', 'instagram', 'facebook']),
+      value: z.string(),
+    }),
+  ),
+  hours: z.array(
+    z.object({
+      weekday: z.number().int().min(0).max(6),
+      opens: z.string(),
+      closes: z.string(),
+    }),
+  ),
+  city: z.object({ slug: z.string(), name: z.string() }),
+  sourceUpdatedAt: z.string().nullable(),
+});
+export type BusinessProfile = z.infer<typeof BusinessProfile>;
+
+export const MapPin = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  lat: z.number(),
+  lng: z.number(),
+  precision: z.enum(['exata', 'aproximada']),
+  category: z.string().nullable(),
+});
+export const MapPinsResponse = z.object({
+  pins: z.array(MapPin),
+  /** true = havia mais pontos na janela do que o limite devolvido (aproxime o mapa). */
+  truncated: z.boolean(),
+});
+export type MapPinsResponse = z.infer<typeof MapPinsResponse>;
+
+export const PublicCity = z.object({
+  slug: z.string(),
+  name: z.string(),
+  uf: z.string(),
+  /** [oeste, sul, leste, norte] do limite oficial do município. */
+  bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+});
+export type PublicCity = z.infer<typeof PublicCity>;
+
+export const CategoryListResponse = z.object({
+  items: z.array(CategoryRef.extend({ count: z.number().int().nonnegative() })),
+});
+export type CategoryListResponse = z.infer<typeof CategoryListResponse>;
+
 /** Configuração por município (coluna `cities.config`). Chaves desconhecidas são preservadas. */
 export const CityConfig = z
   .object({

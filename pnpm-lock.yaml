@@ -89,9 +89,15 @@ importers:
       '@mc360/domain':
         specifier: workspace:^
         version: link:../../packages/domain
+      csv-parse:
+        specifier: 7.0.3
+        version: 7.0.3
       fastify:
         specifier: 5.12.8
         version: 5.12.8
+      iconv-lite:
+        specifier: 0.7.3
+        version: 0.7.3
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -99,6 +105,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@mc360/etl':
+        specifier: workspace:^
+        version: link:../../packages/etl
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
@@ -165,6 +174,9 @@ importers:
 
   packages/etl:
     dependencies:
+      '@mc360/db':
+        specifier: workspace:*
+        version: link:../db
       '@mc360/domain':
         specifier: workspace:*
         version: link:../domain
@@ -174,6 +186,13 @@ importers:
       iconv-lite:
         specifier: 0.7.3
         version: 0.7.3
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
 
   packages/ui:
     dependencies:

@@ -1,5 +1,10 @@
 /**
- * CLI do ETL (somente local; NÃO importa para o banco — a persistência é a F1-01).
+ * CLI do ETL. `sintetico` e `run` só escrevem arquivos locais; `importar` grava no banco (F1-01).
+ *
+ *   importar --cidade 2931350 --sintetico --count 2000 --seed 1       (dados SINTÉTICOS; nunca em produção)
+ *   importar --cidade 2931350 --municipio <codigo-RFB> --versao 2026-11 --est ... --emp ... --simples ...
+ *            (carga REAL do CNPJ: bloqueada até MC_CNPJ_CARGA_REAL=autorizada — parecer jurídico + dono)
+ *   Conexão: DATABASE_URL_WORKER (login de `mc_etl`, membro de `mc_worker`). Nunca imprime a URL.
  *
  *   tsx src/cli.ts sintetico --out .data/etl-sintetico --count 20000 --seed 1
  *   tsx src/cli.ts run --municipio <codigo-RFB> --versao 2026-11 --out .data/etl \
@@ -12,6 +17,9 @@
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createPgExecutor, runInSession } from '@mc360/db';
+import pg from 'pg';
+import { persistPipelineResult, type PersistSource } from './persist';
 import { runPipeline, type PipelineConfig } from './pipeline';
 import { type ByteSource } from './rfb-parse';
 import { bufferSource } from './rfb-parse';
@@ -51,8 +59,93 @@ export function fileSource(path: string): ByteSource {
 const ndjson = (rows: readonly unknown[]) =>
   rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
 
+async function importar(args: string[]): Promise<void> {
+  const sintetico = args.includes('--sintetico');
+  const env = process.env.MC_ENV ?? 'local';
+  if (sintetico && env === 'production') {
+    throw new Error('Dados sintéticos nunca entram no banco de produção.');
+  }
+  if (!sintetico && process.env.MC_CNPJ_CARGA_REAL !== 'autorizada') {
+    throw new Error(
+      'Carga real do CNPJ BLOQUEADA: depende do parecer jurídico sobre a licença dos dados e da ' +
+        'autorização expressa do dono (docs/licenses/fontes-de-dados.md). Para testar, use --sintetico.',
+    );
+  }
+  const url = process.env.DATABASE_URL_WORKER;
+  if (!url) throw new Error('Defina DATABASE_URL_WORKER (login de mc_etl, membro de mc_worker).');
+  const source: PersistSource = sintetico ? 'sintetico' : 'receita_federal';
+  const rfbCode = one(args, '--municipio', '4321');
+
+  const pool = new pg.Pool({ connectionString: url, max: 2 });
+  const db = createPgExecutor(pool);
+  try {
+    const worker = { role: 'mc_worker' as const };
+    const city = await runInSession(db, worker, async (tx) => {
+      const found = await tx.query<{ id: string; is_test: boolean; status: string }>(
+        `SELECT id, is_test, status::text FROM mc.cities WHERE ibge_code = $1`,
+        [one(args, '--cidade')],
+      );
+      return found.rows[0];
+    });
+    if (!city)
+      throw new Error('Cidade não encontrada (rode o seed e confira --cidade, código IBGE).');
+    const suppressedRows = await runInSession(db, worker, (tx) =>
+      tx.query<{ cnpj: string }>(`SELECT cnpj FROM mc.suppressions WHERE cnpj IS NOT NULL`),
+    );
+    const suppressed = new Set(suppressedRows.rows.map((r) => r.cnpj));
+
+    let input;
+    if (sintetico) {
+      const set = generateSynthetic({
+        seed: Number(one(args, '--seed', '1')),
+        count: Number(one(args, '--count', '2000')),
+        rfbMunicipalityCode: rfbCode,
+        uf: 'BA',
+      });
+      for (const cnpj of set.suppressed) suppressed.add(cnpj);
+      input = {
+        estabelecimentos: set.estabelecimentos.map(bufferSource),
+        empresas: set.empresas.map(bufferSource),
+        simples: set.simples.map(bufferSource),
+      };
+    } else {
+      input = {
+        estabelecimentos: flagValues(args, '--est').map(fileSource),
+        empresas: flagValues(args, '--emp').map(fileSource),
+        simples: flagValues(args, '--simples').map(fileSource),
+      };
+    }
+    const result = await runPipeline(input, {
+      rfbMunicipalityCode: rfbCode,
+      uf: one(args, '--uf', 'BA'),
+      sourceVersion: sintetico ? 'sintetico' : one(args, '--versao'),
+      collectedAt: new Date().toISOString(),
+      license: sintetico
+        ? 'sintético'
+        : one(args, '--licenca', 'Receita Federal — dados abertos do CNPJ (ver docs/licenses)'),
+      suppressedCnpjs: suppressed,
+      encoding: one(args, '--encoding', 'latin1') === 'utf8' ? 'utf8' : 'latin1',
+    });
+    console.log(
+      `[etl] job ${result.report.jobId}: ${result.candidates.length} candidatos, ${result.quarantine.length} em quarentena; gravando em lotes...`,
+    );
+    const report = await persistPipelineResult(db, result, {
+      cityId: city.id,
+      source,
+      batchSize: Number(one(args, '--lote', '200')),
+      onProgress: (done, total) => {
+        if (done === total || done % 2000 === 0) console.log(`[etl] ${done}/${total}`);
+      },
+    });
+    console.log(`[etl] concluído: ${JSON.stringify(report)}`);
+  } finally {
+    await pool.end();
+  }
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
+  if (command === 'importar') return importar(args);
   const out = resolve(one(args, '--out', '.data/etl'));
   mkdirSync(out, { recursive: true });
 
@@ -121,7 +214,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  throw new Error('Uso: cli.ts <sintetico|run> [opções] (veja o cabeçalho do arquivo)');
+  throw new Error('Uso: cli.ts <sintetico|run|importar> [opções] (veja o cabeçalho do arquivo)');
 }
 
 main().catch((error: unknown) => {

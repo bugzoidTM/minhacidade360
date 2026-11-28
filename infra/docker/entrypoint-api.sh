@@ -15,4 +15,10 @@ if [ -z "${DATABASE_URL_MIGRATOR:-}" ] && [ -n "${MC_DB_MIGRATOR_PASSWORD_FILE:-
   export DATABASE_URL_MIGRATOR="postgres://${MC_DB_MIGRATOR_USER:-mc_migrator}:${ENC}@${MC_DB_HOST:-db}:${MC_DB_PORT:-5432}/${MC_DB_NAME:-mc360}"
 fi
 
+if [ -z "${DATABASE_URL_WORKER:-}" ] && [ -n "${MC_DB_WORKER_PASSWORD_FILE:-}" ]; then
+  PW="$(tr -d '\r\n' < "$MC_DB_WORKER_PASSWORD_FILE")"
+  ENC="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$PW")"
+  export DATABASE_URL_WORKER="postgres://${MC_DB_WORKER_USER:-mc_etl}:${ENC}@${MC_DB_HOST:-db}:${MC_DB_PORT:-5432}/${MC_DB_NAME:-mc360}"
+fi
+
 exec "$@"

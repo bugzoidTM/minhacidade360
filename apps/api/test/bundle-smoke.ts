@@ -10,7 +10,11 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { loadMigrations } from '@mc360/db';
 import { startPgliteServer } from '@mc360/db/testing';
+
+/** Última migração do repositório (o runtime precisa ler exatamente esta versão). */
+const HEAD = loadMigrations().at(-1)!.id;
 
 const dist = fileURLToPath(new URL('../dist/server.js', import.meta.url));
 if (!existsSync(dist)) {
@@ -37,7 +41,7 @@ const child = spawn(process.execPath, [dist], {
     API_HOST: '127.0.0.1',
     API_PORT: String(port),
     DATABASE_URL: db.url,
-    MC_EXPECTED_SCHEMA: '0008',
+    MC_EXPECTED_SCHEMA: HEAD,
     LOG_LEVEL: 'silent',
   },
   stdio: ['ignore', 'inherit', 'inherit'],
@@ -79,7 +83,7 @@ try {
     body.checks.db_role_safe === 'fail',
     'papel de conexão inseguro (superusuário) é detectado',
   );
-  check(body.schemaVersion === '0008', 'versão do esquema lida pelo runtime = 0008');
+  check(body.schemaVersion === HEAD, `versão do esquema lida pelo runtime = ${HEAD}`);
 
   // CLI de migração/seed do MESMO artefato (job de deploy), com migrações e dados como na imagem.
   const migrateJs = fileURLToPath(new URL('../dist/migrate.js', import.meta.url));
@@ -91,15 +95,16 @@ try {
     MC_DATA_DIR: fileURLToPath(new URL('../../../data/', import.meta.url)),
   };
   /** Executa o CLI SEM bloquear o processo (que também hospeda o PostgreSQL de teste). */
-  const runCli = (env: NodeJS.ProcessEnv, ...args: string[]) =>
+  const runScript = (script: string, env: NodeJS.ProcessEnv, ...args: string[]) =>
     new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
-      const proc = spawn(process.execPath, [migrateJs, ...args], { env });
+      const proc = spawn(process.execPath, [script, ...args], { env });
       let stdout = '';
       let stderr = '';
       proc.stdout.on('data', (d) => (stdout += d));
       proc.stderr.on('data', (d) => (stderr += d));
       proc.on('close', (status) => resolve({ status, stdout, stderr }));
     });
+  const runCli = (env: NodeJS.ProcessEnv, ...args: string[]) => runScript(migrateJs, env, ...args);
   const cli = (...args: string[]) => runCli(cliEnv, ...args);
   const status = await cli('status');
   check(
@@ -120,6 +125,60 @@ try {
   check(
     down.status !== 0 && /proibido em produção/.test(down.stderr),
     'down é recusado em produção',
+  );
+
+  // Importador (ETL) do MESMO artefato: recusas de segurança e uma carga sintética idempotente.
+  const etlJs = fileURLToPath(new URL('../dist/etl.js', import.meta.url));
+  const etlEnv = { ...process.env, MC_ENV: 'test', DATABASE_URL_WORKER: db.url };
+  const real = await runScript(etlJs, etlEnv, 'importar', '--cidade', '9999996');
+  check(
+    real.status !== 0 && /BLOQUEADA/.test(real.stderr),
+    'importar: carga REAL do CNPJ recusada sem autorização',
+  );
+  const synthProd = await runScript(
+    etlJs,
+    { ...etlEnv, MC_ENV: 'production' },
+    'importar',
+    '--cidade',
+    '9999996',
+    '--sintetico',
+  );
+  check(
+    synthProd.status !== 0 && /nunca entram no banco de produção/.test(synthProd.stderr),
+    'importar: dados sintéticos recusados em produção',
+  );
+  const load = (...extra: string[]) =>
+    runScript(
+      etlJs,
+      etlEnv,
+      'importar',
+      '--cidade',
+      '9999996',
+      '--sintetico',
+      '--count',
+      '300',
+      ...extra,
+    );
+  const first = await load();
+  const firstReport = /concluído: (\{.*\})/.exec(first.stdout)?.[1];
+  const firstJson = firstReport ? (JSON.parse(firstReport) as Record<string, number>) : null;
+  check(
+    first.status === 0 &&
+      firstJson !== null &&
+      (firstJson.inserted ?? 0) > 50 &&
+      firstJson.unchanged === 0,
+    `importar --sintetico: grava candidatos (${firstJson?.inserted ?? '?'} novos)`,
+  );
+  const second = await load();
+  const secondReport = /concluído: (\{.*\})/.exec(second.stdout)?.[1];
+  const secondJson = secondReport ? (JSON.parse(secondReport) as Record<string, number>) : null;
+  check(
+    second.status === 0 &&
+      secondJson !== null &&
+      secondJson.inserted === 0 &&
+      secondJson.updated === 0 &&
+      secondJson.unchanged === firstJson?.inserted,
+    'importar --sintetico: reexecução não duplica nada (idempotente)',
   );
 
   const headers = (await fetch(`${base}/v1/version`)).headers;

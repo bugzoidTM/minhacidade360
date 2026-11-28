@@ -1,0 +1,109 @@
+# TESTE INTERNO do MinhaCidade360 na VPS Nutef (Docker Swarm). NÃO É PÚBLICO.
+# Autorizado pelo dono em 28/11/2026 ("teste direto na VPS"). Mesmo desenho do stack.staging.yml,
+# mas SEM rótulos do Traefik, SEM porta publicada e SEM domínio: nada sai da rede `mc360_interna`
+# (overlay interna, sem saída para a internet). Domínio/DNS/TLS seguem pendentes de decisão (R12).
+# Acesso para conferir: serviços de execução única na mesma rede (ver docs/runbooks/staging-deploy.md).
+#
+# Reversão: `docker stack rm mc360` (o volume mc360_db permanece; apagá-lo é decisão separada).
+version: '3.8'
+
+services:
+  db:
+    image: ${MC_DB_IMAGE:?defina MC_DB_IMAGE com a tag do postgis/postgis 16}
+    environment:
+      POSTGRES_DB: mc360
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/mc360_db_super
+    secrets: [mc360_db_super, mc360_db_app, mc360_db_migrador, mc360_db_worker]
+    configs:
+      - source: mc360_init_papeis
+        target: /docker-entrypoint-initdb.d/10-papeis.sh
+        mode: 0555
+    volumes:
+      - mc360_db:/var/lib/postgresql/data
+    networks: [interna]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d mc360']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      restart_policy: { condition: any, delay: 5s }
+      resources:
+        limits: { memory: 512M, cpus: '0.75' }
+
+  api:
+    image: ${MC_API_IMAGE:?defina MC_API_IMAGE}
+    environment:
+      MC_ENV: staging
+      API_HOST: 0.0.0.0
+      API_PORT: '4000'
+      LOG_LEVEL: info
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0010}
+      MC_VERSION: ${MC_VERSION:-teste-vps}
+      MC_DB_HOST: mc360_db
+      MC_DB_NAME: mc360
+      MC_DB_USER: mc_api
+      MC_DB_PASSWORD_FILE: /run/secrets/mc360_db_app
+    secrets: [mc360_db_app]
+    networks: [interna]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      restart_policy: { condition: any, delay: 10s }
+      resources:
+        limits: { memory: 256M, cpus: '0.5' }
+
+  web:
+    image: ${MC_WEB_IMAGE:?defina MC_WEB_IMAGE}
+    environment:
+      NODE_ENV: production
+      MC_ENV: staging
+      # Protótipo com dados fictícios: permitido em teste interno, NUNCA em produção.
+      MC_PROTOTYPE: ${MC_PROTOTYPE:-1}
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+    networks: [interna]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      restart_policy: { condition: any, delay: 10s }
+      resources:
+        limits: { memory: 384M, cpus: '0.5' }
+
+networks:
+  interna:
+    driver: overlay
+    internal: true
+
+volumes:
+  mc360_db:
+
+configs:
+  mc360_init_papeis:
+    file: ./db/10-papeis.sh
+
+secrets:
+  # Criados na VPS a partir de valores gerados na hora (openssl rand). NUNCA no Git.
+  mc360_db_super: { external: true }
+  mc360_db_app: { external: true }
+  mc360_db_migrador: { external: true }
+  mc360_db_worker: { external: true }

@@ -3,7 +3,12 @@ import { defineConfig } from 'tsup';
 // Gera um único dist/server.js; os pacotes do workspace (TS) entram no bundle, o resto fica externo.
 export default defineConfig({
   // server = a API; migrate = o CLI de migração/seed do banco (job de deploy), no mesmo artefato.
-  entry: { server: 'src/server.ts', migrate: '../../packages/db/src/cli.ts' },
+  // etl = importação do CNPJ/sintético (job sob demanda, fora do pico), mesma imagem.
+  entry: {
+    server: 'src/server.ts',
+    migrate: '../../packages/db/src/cli.ts',
+    etl: '../../packages/etl/src/cli.ts',
+  },
   format: ['esm'],
   target: 'node24',
   platform: 'node',

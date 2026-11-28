@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import type { ErrorResponse, HealthResponse, ReadyResponse } from '@mc360/contracts';
+import type { HealthResponse, ReadyResponse } from '@mc360/contracts';
 import type { SqlExecutor } from '@mc360/db';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerDirectoryRoutes } from './directory/routes';
+import { errorBody } from './http';
 
 export interface AppDeps {
   db: SqlExecutor;
   version: string;
-  /** Último id de migração exigido (ex.: "0008"); ausente = apenas informa a versão. */
+  /** Último id de migração exigido (ex.: "0010"); ausente = apenas informa a versão. */
   expectedSchema?: string;
   rateLimitMax?: number;
   logLevel?: string;
@@ -18,10 +20,6 @@ export interface AppDeps {
    */
   roleToCheck?: string;
 }
-
-const errorBody = (code: string, message: string, requestId: string): ErrorResponse => ({
-  error: { code, message, requestId },
-});
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const startedAt = Date.now();
@@ -123,6 +121,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   app.get('/v1/version', async () => ({ version: deps.version, schema: schemaVersionHint(deps) }));
+
+  // Leitura pública do diretório: cidade, categorias, busca, perfil e pins do mapa (F1-02/03/04).
+  await registerDirectoryRoutes(app, deps);
 
   return app;
 }

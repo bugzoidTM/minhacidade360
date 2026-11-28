@@ -1,0 +1,126 @@
+import type { SqlExecutor } from '@mc360/db';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { errorBody } from '../http';
+import {
+  decodeCursor,
+  findCity,
+  getProfile,
+  listCategories,
+  mapPins,
+  searchBusinesses,
+} from './repository';
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const slugParam = z.string().max(80).regex(SLUG);
+
+const listQuery = z.object({
+  q: z.string().trim().max(80).default(''),
+  category: slugParam.optional(),
+  neighborhood: z.string().trim().min(1).max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().max(400).optional(),
+});
+
+const pinsQuery = z.object({
+  bbox: z.string().max(100),
+  q: z.string().trim().max(80).default(''),
+  category: slugParam.optional(),
+  limit: z.coerce.number().int().min(1).max(1000).default(500),
+});
+
+function parseBbox(raw: string): [number, number, number, number] | null {
+  const parts = raw.split(',').map((p) => Number(p.trim()));
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return null;
+  const [w, s, e, n] = parts as [number, number, number, number];
+  if (w < -180 || e > 180 || s < -90 || n > 90 || w >= e || s >= n) return null;
+  return [w, s, e, n];
+}
+
+/** Dado público e de baixa mudança: cache curto (a despublicação precisa valer em segundos). */
+const PUBLIC_CACHE = 'public, max-age=10, stale-while-revalidate=20';
+
+export async function registerDirectoryRoutes(
+  app: FastifyInstance,
+  deps: { db: SqlExecutor },
+): Promise<void> {
+  const bad = (req: FastifyRequest, reply: FastifyReply, what: string) =>
+    reply.code(400).send(errorBody('invalid_query', `Parâmetro inválido: ${what}.`, req.id));
+  const notFound = (req: FastifyRequest, reply: FastifyReply, what: string) =>
+    reply.code(404).send(errorBody('not_found', `${what} não encontrada.`, req.id));
+
+  const withCity = async (req: FastifyRequest, reply: FastifyReply) => {
+    const slug = slugParam.safeParse((req.params as { city?: string }).city);
+    if (!slug.success) {
+      await notFound(req, reply, 'Cidade');
+      return null;
+    }
+    const city = await findCity(deps.db, slug.data);
+    if (!city) {
+      await notFound(req, reply, 'Cidade');
+      return null;
+    }
+    return city;
+  };
+
+  app.get('/v1/cities/:city', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    const { id: _id, ...publicCity } = city;
+    return reply.header('cache-control', PUBLIC_CACHE).send(publicCity);
+  });
+
+  app.get('/v1/cities/:city/categories', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    return reply.header('cache-control', PUBLIC_CACHE).send(await listCategories(deps.db, city.id));
+  });
+
+  app.get('/v1/cities/:city/businesses', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    const parsed = listQuery.safeParse(req.query);
+    if (!parsed.success)
+      return bad(req, reply, String(parsed.error.issues[0]?.path[0] ?? 'consulta'));
+    const { cursor: rawCursor, ...q } = parsed.data;
+    const cursor = rawCursor ? decodeCursor(rawCursor) : null;
+    if (rawCursor && !cursor) return bad(req, reply, 'cursor');
+    const result = await searchBusinesses(deps.db, {
+      cityId: city.id,
+      q: q.q,
+      category: q.category ?? null,
+      neighborhood: q.neighborhood ?? null,
+      limit: q.limit,
+      cursor,
+    });
+    return reply.header('cache-control', PUBLIC_CACHE).send(result);
+  });
+
+  app.get('/v1/cities/:city/businesses/:slug', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    const slug = slugParam.safeParse((req.params as { slug?: string }).slug);
+    if (!slug.success) return notFound(req, reply, 'Empresa');
+    const profile = await getProfile(deps.db, city, slug.data);
+    if (!profile) return notFound(req, reply, 'Empresa');
+    return reply.header('cache-control', PUBLIC_CACHE).send(profile);
+  });
+
+  app.get('/v1/cities/:city/map/pins', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    const parsed = pinsQuery.safeParse(req.query);
+    if (!parsed.success)
+      return bad(req, reply, String(parsed.error.issues[0]?.path[0] ?? 'consulta'));
+    const bbox = parseBbox(parsed.data.bbox);
+    if (!bbox) return bad(req, reply, 'bbox');
+    const result = await mapPins(deps.db, {
+      cityId: city.id,
+      bbox,
+      q: parsed.data.q,
+      category: parsed.data.category ?? null,
+      limit: parsed.data.limit,
+    });
+    return reply.header('cache-control', PUBLIC_CACHE).send(result);
+  });
+}

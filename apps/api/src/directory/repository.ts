@@ -1,0 +1,339 @@
+/**
+ * Leitura pública do diretório. TODA consulta roda como o papel `mc_app` SEM usuário (visitante
+ * anônimo): quem decide o que existe é o RLS do banco (só empresa `publicado` de cidade pública, só
+ * endereço/contato marcado como público). Este módulo só formata o que o banco deixou passar — e
+ * nunca seleciona colunas privadas (CNPJ, proveniência, notas).
+ */
+import type {
+  BusinessProfile,
+  BusinessSummary,
+  CategoryListResponse,
+  ClaimBadge,
+  MapPinsResponse,
+  PublicCity,
+  SourceLabel,
+} from '@mc360/contracts';
+import { runInSession, type SqlExecutor } from '@mc360/db';
+
+/** Relevância mínima (0–1) para uma busca por texto devolver o resultado. Calibrada em F1-02b. */
+export const MIN_SCORE = 0.45;
+
+const anonymous = { role: 'mc_app' as const };
+const read = <T>(db: SqlExecutor, fn: (tx: SqlExecutor) => Promise<T>) =>
+  runInSession(db, anonymous, fn);
+
+export const claimBadge = (status: string): ClaimBadge =>
+  status === 'reivindicado' || status === 'verificado' ? status : 'nao_reivindicado';
+
+/** Pontuação de relevância: nome (com tolerância a erro de digitação), categoria e bairro. */
+function scoreSql(q: string, b: string, l: string): string {
+  return `CASE WHEN ${q} = '' THEN 0::real ELSE GREATEST(
+    word_similarity(${q}, mc.fold(${b}.name)),
+    similarity(${q}, mc.fold(${b}.name)),
+    COALESCE((
+      SELECT max(GREATEST(
+        word_similarity(${q}, mc.fold(c.name)),
+        COALESCE((SELECT max(word_similarity(${q}, mc.fold(t))) FROM unnest(c.search_terms) t), 0)
+      ))
+      FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+      WHERE bc.business_id = ${b}.id
+    ), 0) * 0.85,
+    COALESCE(word_similarity(${q}, mc.fold(${l}.neighborhood)), 0) * 0.5
+  )::real END`;
+}
+
+const categoryFilter = (b: string, param: string) =>
+  `(${param}::text IS NULL OR EXISTS (
+     SELECT 1 FROM mc.business_categories bcf JOIN mc.categories cf ON cf.id = bcf.category_id
+      WHERE bcf.business_id = ${b}.id AND cf.slug = ${param}::text))`;
+
+export async function findCity(
+  db: SqlExecutor,
+  slug: string,
+): Promise<(PublicCity & { id: string }) | null> {
+  return read(db, async (tx) => {
+    const found = await tx.query<{
+      id: string;
+      slug: string;
+      name: string;
+      uf: string;
+      w: number;
+      s: number;
+      e: number;
+      n: number;
+    }>(
+      `SELECT id, slug, name, uf, ST_XMin(boundary::geometry) AS w, ST_YMin(boundary::geometry) AS s,
+              ST_XMax(boundary::geometry) AS e, ST_YMax(boundary::geometry) AS n
+         FROM mc.cities WHERE slug = $1`,
+      [slug],
+    );
+    const c = found.rows[0];
+    return c
+      ? { id: c.id, slug: c.slug, name: c.name, uf: c.uf, bbox: [c.w, c.s, c.e, c.n] }
+      : null;
+  });
+}
+
+export async function listCategories(
+  db: SqlExecutor,
+  cityId: string,
+): Promise<CategoryListResponse> {
+  return read(db, async (tx) => {
+    const found = await tx.query<{ slug: string; name: string; n: string }>(
+      `SELECT c.slug, c.name, count(DISTINCT b.id) AS n
+         FROM mc.categories c
+         JOIN mc.business_categories bc ON bc.category_id = c.id
+         JOIN mc.businesses b ON b.id = bc.business_id AND b.city_id = $1 AND b.status = 'publicado'
+        WHERE c.status = 'ativa'
+        GROUP BY c.id, c.slug, c.name, c.sort_order
+        ORDER BY c.sort_order, c.name`,
+      [cityId],
+    );
+    return { items: found.rows.map((r) => ({ slug: r.slug, name: r.name, count: Number(r.n) })) };
+  });
+}
+
+export interface Cursor {
+  score: number;
+  sortName: string;
+  id: string;
+}
+export const encodeCursor = (c: Cursor): string =>
+  Buffer.from(JSON.stringify([c.score, c.sortName, c.id])).toString('base64url');
+export function decodeCursor(raw: string): Cursor | null {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+    if (!Array.isArray(parsed) || parsed.length !== 3) return null;
+    const [score, sortName, id] = parsed as unknown[];
+    if (
+      typeof score !== 'number' ||
+      !Number.isFinite(score) ||
+      typeof sortName !== 'string' ||
+      typeof id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+    )
+      return null;
+    return { score, sortName, id };
+  } catch {
+    return null;
+  }
+}
+
+export interface SearchParams {
+  cityId: string;
+  q: string;
+  category: string | null;
+  neighborhood: string | null;
+  limit: number;
+  cursor: Cursor | null;
+}
+
+interface SummaryRow {
+  id: string;
+  slug: string;
+  name: string;
+  claim_status: string;
+  source: string;
+  updated_at: string;
+  sort_name: string;
+  score: number;
+  neighborhood: string | null;
+  lat: number | null;
+  lng: number | null;
+  precision: string | null;
+  cat_slug: string | null;
+  cat_name: string | null;
+}
+
+const toSummary = (r: SummaryRow): BusinessSummary => ({
+  id: r.id,
+  slug: r.slug,
+  name: r.name,
+  category: r.cat_slug && r.cat_name ? { slug: r.cat_slug, name: r.cat_name } : null,
+  neighborhood: r.neighborhood,
+  location:
+    r.lat !== null && r.lng !== null && (r.precision === 'exata' || r.precision === 'aproximada')
+      ? { lat: r.lat, lng: r.lng, precision: r.precision }
+      : null,
+  claim: claimBadge(r.claim_status),
+  source: r.source as SourceLabel,
+  updatedAt: new Date(r.updated_at).toISOString(),
+});
+
+const SUMMARY_COLUMNS = `
+  b.id, b.slug, b.name, b.claim_status::text AS claim_status, b.source,
+  b.updated_at::text AS updated_at, mc.fold(b.name) AS sort_name,
+  l.neighborhood,
+  CASE WHEN l.precision IN ('exata', 'aproximada') THEN ST_Y(l.geog::geometry) END AS lat,
+  CASE WHEN l.precision IN ('exata', 'aproximada') THEN ST_X(l.geog::geometry) END AS lng,
+  l.precision::text AS precision, pc.slug AS cat_slug, pc.name AS cat_name`;
+
+const SUMMARY_JOINS = `
+  LEFT JOIN mc.business_locations l ON l.business_id = b.id AND l.visibility = 'publica'
+  LEFT JOIN LATERAL (
+    SELECT c.slug, c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+     WHERE bc.business_id = b.id AND bc.is_primary LIMIT 1
+  ) pc ON true`;
+
+export async function searchBusinesses(
+  db: SqlExecutor,
+  p: SearchParams,
+): Promise<{ items: BusinessSummary[]; nextCursor: string | null }> {
+  return read(db, async (tx) => {
+    const params: unknown[] = [p.cityId, p.q, p.category, p.neighborhood, p.limit + 1];
+    let after = 'true';
+    if (p.cursor) {
+      params.push(p.cursor.score, p.cursor.sortName, p.cursor.id);
+      after = `(score < $6::real OR (score = $6::real AND (sort_name > $7::text OR (sort_name = $7::text AND id > $8::uuid))))`;
+    }
+    const found = await tx.query<SummaryRow>(
+      `WITH p AS (SELECT mc.fold($2::text) AS q)
+       SELECT * FROM (
+         SELECT ${SUMMARY_COLUMNS}, ${scoreSql('p.q', 'b', 'l')} AS score
+           FROM p, mc.businesses b ${SUMMARY_JOINS}
+          WHERE b.city_id = $1 AND b.status = 'publicado'
+            AND ${categoryFilter('b', '$3')}
+            AND ($4::text IS NULL OR mc.fold(l.neighborhood) = mc.fold($4::text))
+       ) s
+       WHERE (${p.q === '' ? 'true' : `score >= ${MIN_SCORE}`}) AND ${after}
+       ORDER BY score DESC, sort_name, id
+       LIMIT $5`,
+      params,
+    );
+    const rows = found.rows;
+    const page = rows.slice(0, p.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(toSummary),
+      nextCursor:
+        rows.length > p.limit && last
+          ? encodeCursor({ score: Number(last.score), sortName: last.sort_name, id: last.id })
+          : null,
+    };
+  });
+}
+
+export async function getProfile(
+  db: SqlExecutor,
+  city: { id: string; slug: string; name: string },
+  slug: string,
+): Promise<BusinessProfile | null> {
+  return read(db, async (tx) => {
+    const found = await tx.query<
+      SummaryRow & { description: string | null; source_updated_at: string | null }
+    >(
+      `SELECT ${SUMMARY_COLUMNS}, 0::real AS score, b.description, b.source_updated_at::text AS source_updated_at
+         FROM mc.businesses b ${SUMMARY_JOINS}
+        WHERE b.city_id = $1 AND b.slug = $2 AND b.status = 'publicado'`,
+      [city.id, slug],
+    );
+    const row = found.rows[0];
+    if (!row) return null;
+    const [categories, address, contacts, hours] = await Promise.all([
+      tx.query<{ slug: string; name: string }>(
+        `SELECT c.slug, c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+          WHERE bc.business_id = $1 ORDER BY bc.is_primary DESC, c.name`,
+        [row.id],
+      ),
+      tx.query<{
+        street: string | null;
+        number: string | null;
+        complement: string | null;
+        neighborhood: string | null;
+        postal_code: string | null;
+      }>(
+        `SELECT street, number, complement, neighborhood, postal_code FROM mc.business_locations
+          WHERE business_id = $1 AND visibility = 'publica'`,
+        [row.id],
+      ),
+      tx.query<{ channel: BusinessProfile['contacts'][number]['channel']; value: string }>(
+        `SELECT channel::text AS channel, value FROM mc.business_contacts
+          WHERE business_id = $1 AND visibility = 'publica' ORDER BY channel, value`,
+        [row.id],
+      ),
+      tx.query<{ weekday: number; opens: string; closes: string }>(
+        `SELECT weekday, to_char(opens, 'HH24:MI') AS opens, to_char(closes, 'HH24:MI') AS closes
+           FROM mc.business_hours WHERE business_id = $1 ORDER BY weekday, opens`,
+        [row.id],
+      ),
+    ]);
+    const a = address.rows[0];
+    return {
+      ...toSummary(row),
+      description: row.description,
+      categories: categories.rows,
+      address: a
+        ? {
+            street: a.street,
+            number: a.number,
+            complement: a.complement,
+            neighborhood: a.neighborhood,
+            postalCode: a.postal_code,
+          }
+        : null,
+      contacts: contacts.rows,
+      hours: hours.rows.map((h) => ({
+        weekday: Number(h.weekday),
+        opens: h.opens,
+        closes: h.closes,
+      })),
+      city: { slug: city.slug, name: city.name },
+      sourceUpdatedAt: row.source_updated_at ? new Date(row.source_updated_at).toISOString() : null,
+    };
+  });
+}
+
+export interface PinsParams {
+  cityId: string;
+  bbox: readonly [number, number, number, number];
+  q: string;
+  category: string | null;
+  limit: number;
+}
+
+export async function mapPins(db: SqlExecutor, p: PinsParams): Promise<MapPinsResponse> {
+  return read(db, async (tx) => {
+    const found = await tx.query<{
+      id: string;
+      slug: string;
+      name: string;
+      lat: number;
+      lng: number;
+      precision: 'exata' | 'aproximada';
+      category: string | null;
+    }>(
+      `WITH p AS (SELECT mc.fold($2::text) AS q)
+       SELECT * FROM (
+         SELECT b.id, b.slug, b.name, ST_Y(l.geog::geometry) AS lat, ST_X(l.geog::geometry) AS lng,
+                l.precision::text AS precision, pc.name AS category, ${scoreSql('p.q', 'b', 'l')} AS score
+           FROM p, mc.businesses b
+           JOIN mc.business_locations l
+             ON l.business_id = b.id AND l.visibility = 'publica'
+            AND l.precision IN ('exata', 'aproximada')
+            AND l.geog && ST_MakeEnvelope($4::float8, $5::float8, $6::float8, $7::float8, 4326)::geography
+           LEFT JOIN LATERAL (
+             SELECT c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+              WHERE bc.business_id = b.id AND bc.is_primary LIMIT 1
+           ) pc ON true
+          WHERE b.city_id = $1 AND b.status = 'publicado' AND ${categoryFilter('b', '$3')}
+       ) s
+       WHERE ${p.q === '' ? 'true' : `score >= ${MIN_SCORE}`}
+       ORDER BY id
+       LIMIT $8`,
+      [p.cityId, p.q, p.category, p.bbox[0], p.bbox[1], p.bbox[2], p.bbox[3], p.limit + 1],
+    );
+    const rows = found.rows;
+    return {
+      pins: rows.slice(0, p.limit).map((r) => ({
+        id: r.id,
+        slug: r.slug,
+        name: r.name,
+        lat: Number(r.lat),
+        lng: Number(r.lng),
+        precision: r.precision,
+        category: r.category,
+      })),
+      truncated: rows.length > p.limit,
+    };
+  });
+}

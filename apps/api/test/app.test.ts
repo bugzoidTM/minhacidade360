@@ -1,9 +1,12 @@
 import { ErrorResponse, HealthResponse, ReadyResponse } from '@mc360/contracts';
-import type { SqlExecutor } from '@mc360/db';
+import { loadMigrations, type SqlExecutor } from '@mc360/db';
 import { createTestDb, type TestDb } from '@mc360/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { describeConfig, loadConfig } from '../src/config';
+
+/** Última migração do repositório: o banco de teste é migrado até aqui. */
+const HEAD = loadMigrations().at(-1)!.id;
 
 let t: TestDb;
 beforeAll(async () => {
@@ -31,11 +34,11 @@ describe('/healthz', () => {
 
 describe('/readyz', () => {
   it('papel de conexão seguro + esquema atual => pronto', async () => {
-    const server = await app({ roleToCheck: 'mc_app', expectedSchema: '0008' });
+    const server = await app({ roleToCheck: 'mc_app', expectedSchema: HEAD });
     const res = await server.inject('/readyz');
     expect(res.statusCode).toBe(200);
     const body = ReadyResponse.parse(res.json());
-    expect(body).toMatchObject({ status: 'ready', schemaVersion: '0008', problems: [] });
+    expect(body).toMatchObject({ status: 'ready', schemaVersion: HEAD, problems: [] });
     expect(body.checks).toEqual({ db: 'ok', schema: 'ok', db_role_safe: 'ok' });
     await server.close();
   });
