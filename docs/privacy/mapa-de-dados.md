@@ -25,3 +25,14 @@ pagamento (F2, só comerciantes). Nenhum envia dado a serviço de IA na F0/F1.
 
 Canal de correção, remoção e denúncia no perfil (F1-06); fluxo de supressão (`suppressions`) impede republicação;
 resposta a incidentes em `docs/runbooks/incidentes.md`. **Encarregado (DPO) e política pública:** pendentes (dono).
+
+## Autenticação (F1-05a, 28/11/2026)
+
+| Dado | Onde | Observação |
+|---|---|---|
+| E-mail e nome de exibição | `users` | Informados no cadastro; **e-mail não verificado** (sem e-mail transacional). Nunca na auditoria nem em log |
+| Hash da senha (argon2id) | `user_credentials` | Nunca sai do banco para a tela; sem política de RLS (só funções `mc.auth_*`) |
+| Contagem de falhas e bloqueio | `user_credentials` | Segurança da conta; zera no login |
+| Hash do token de sessão, datas de uso | `user_sessions` | Sem IP, sem user-agent: minimização. Expira em 7 dias; revogável |
+| Segredo TOTP (cifrado) e códigos de recuperação (HMAC) | `user_totp`, `user_recovery_codes` | Cifrado com chave mestra que fica fora do banco (Docker secret) |
+| Eventos `cadastro`, `login_ok`, `login_falha`, `logout`, `mfa_*`, `senha_alterada` | `audit_logs` | Só ação, ator e contagem; sem e-mail, senha ou token |
