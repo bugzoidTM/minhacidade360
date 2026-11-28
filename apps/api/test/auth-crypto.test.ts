@@ -98,6 +98,23 @@ describe('segredos', () => {
     expect(() => new AuthKey('curta')).toThrow(/32 bytes/);
   });
 
+  it('cifra documentos (bytes): idas e voltas, IV novo, adulteração e chave errada falham', () => {
+    const doc = Buffer.concat([
+      Buffer.from('%PDF-1.4 '),
+      Buffer.from(Array.from({ length: 300 }, (_, i) => i % 251)),
+    ]);
+    const sealed = key.encryptBytes(doc);
+    expect(sealed.length).toBe(doc.length + 29);
+    expect(sealed.includes(Buffer.from('%PDF-'))).toBe(false);
+    expect(key.decryptBytes(sealed).equals(doc)).toBe(true);
+    expect(key.encryptBytes(doc).equals(sealed)).toBe(false);
+    const tampered = Buffer.from(sealed);
+    tampered[tampered.length - 1] = (tampered[tampered.length - 1] ?? 0) ^ 1;
+    expect(() => key.decryptBytes(tampered)).toThrow();
+    expect(() => AuthKey.random().decryptBytes(sealed)).toThrow();
+    expect(() => key.decryptBytes(Buffer.from('curto'))).toThrow(/inválido/);
+  });
+
   it('o token de CSRF é estável por sessão, diferente entre sessões e entre chaves', () => {
     const a = newSessionToken();
     const b = newSessionToken();

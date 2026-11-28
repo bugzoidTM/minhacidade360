@@ -7,6 +7,7 @@
  *   redefinir-senha   --email x
  *   desativar-mfa     --email x          (perdeu o aparelho E os códigos de recuperação)
  *   revogar-sessoes   --email x
+ *   limpar-evidencias [--dias 90]   (apaga os documentos de prova de pedidos decididos há mais de N dias)
  *
  * A senha NUNCA vai na linha de comando: vem do arquivo apontado por MC_NEW_PASSWORD_FILE (uma linha).
  * Conecta como o dono do esquema (DATABASE_URL_MIGRATOR). Nada de senha, hash ou segredo na saída.
@@ -125,6 +126,14 @@ async function main(): Promise<void> {
       console.log(
         '[auth] segundo fator removido e sessões revogadas; o usuário cadastra um novo no próximo acesso.',
       );
+    } else if (command === 'limpar-evidencias') {
+      const days = Number(flag(args, '--dias') ?? '90');
+      if (!Number.isInteger(days) || days < 1 || days > 3650)
+        throw new Error('--dias deve ser um inteiro entre 1 e 3650.');
+      const r = await db.query<{ n: number }>('SELECT mc.claims_purge_evidence($1) AS n', [days]);
+      console.log(
+        `[auth] documentos de prova apagados: ${r.rows[0]!.n} (pedidos decididos há mais de ${days} dias).`,
+      );
     } else if (command === 'revogar-sessoes') {
       const id = await userId(db, need(args, '--email'));
       await db.transaction(async (tx) => {
@@ -137,7 +146,7 @@ async function main(): Promise<void> {
       console.log('[auth] sessões revogadas.');
     } else {
       throw new Error(
-        'Uso: auth.js <criar-usuario|redefinir-senha|desativar-mfa|revogar-sessoes> [opções] (veja o cabeçalho do arquivo)',
+        'Uso: auth.js <criar-usuario|redefinir-senha|desativar-mfa|revogar-sessoes|limpar-evidencias> [opções] (veja o cabeçalho do arquivo)',
       );
     }
   } finally {

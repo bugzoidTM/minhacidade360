@@ -111,8 +111,17 @@ const mfaStateOf = (s: repo.SessionRow): MfaState =>
         : 'nao_exigido';
 
 export interface AuthApi {
-  /** Resolve a sessão do pedido (ou null). Para as rotas protegidas das próximas etapas. */
+  /** Resolve a sessão do pedido (ou null). */
   authenticate(req: FastifyRequest): Promise<(AuthContext & { token: string }) | null>;
+  /**
+   * Porteiro das rotas protegidas: exige sessão (401), CSRF quando `csrf` (403) e 2º fator resolvido quando
+   * `needComplete` (403). Já responde ao cliente quando devolve null.
+   */
+  guard(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    opts: { csrf: boolean; needComplete?: boolean },
+  ): Promise<(AuthContext & { token: string }) | null>;
 }
 
 export async function registerAuthRoutes(
@@ -472,5 +481,5 @@ export async function registerAuthRoutes(
     { prefix: '/v1/auth' },
   );
 
-  return { authenticate };
+  return { authenticate, guard };
 }

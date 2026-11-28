@@ -49,6 +49,25 @@ export class AuthKey {
     ]).toString('utf8');
   }
 
+  /** Documentos de prova: `[1][iv 12][tag 16][cifrado]` (AES-256-GCM, chave própria derivada da mestra). */
+  encryptBytes(plain: Buffer): Buffer {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.derive('claim-evidence'), iv);
+    const ct = Buffer.concat([cipher.update(plain), cipher.final()]);
+    return Buffer.concat([Buffer.from([1]), iv, cipher.getAuthTag(), ct]);
+  }
+
+  decryptBytes(sealed: Buffer): Buffer {
+    if (sealed.length < 30 || sealed[0] !== 1) throw new Error('documento cifrado inválido');
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      this.derive('claim-evidence'),
+      sealed.subarray(1, 13),
+    );
+    decipher.setAuthTag(sealed.subarray(13, 29));
+    return Buffer.concat([decipher.update(sealed.subarray(29)), decipher.final()]);
+  }
+
   recoveryHash(code: string): string {
     return createHmac('sha256', this.derive('recovery-code'))
       .update(normalizeRecovery(code))

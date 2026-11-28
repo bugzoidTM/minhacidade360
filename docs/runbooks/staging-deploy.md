@@ -25,7 +25,7 @@
    docker service logs mc360_migrate      # esperado: "N migração(ões) aplicada(s)"
    docker service rm mc360_migrate        # repetir com o comando `seed` (idempotente)
    ```
-4. Conferir: `GET /healthz` (web e API) e `GET /readyz` (interno): deve ficar **pronto** (papel `mc_api` seguro, esquema 0013).
+4. Conferir: `GET /healthz` (web e API) e `GET /readyz` (interno): deve ficar **pronto** (papel `mc_api` seguro, esquema 0014).
    `/api/healthz` e `/api/readyz` **não** são públicos (só `/api/v1/*` passa pelo Traefik).
 5. **Medir** CPU/memória por 24–72 h (`docker stats`, `sar`) e ajustar `deploy.resources.limits`
    (memória: o ETL pesado roda **fora do pico**; ver memória "teto de CPU da VPS": cota finita → `%steal`).

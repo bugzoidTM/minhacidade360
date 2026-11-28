@@ -239,6 +239,11 @@ try {
       'Outro',
     );
     check(weak.status !== 0, 'auth.js criar-usuario recusa e-mail já cadastrado');
+    const purge = await runScript(authJs, cliEnv, 'limpar-evidencias', '--dias', '90');
+    check(
+      purge.status === 0 && /documentos de prova apagados: 0/.test(purge.stdout),
+      'auth.js limpar-evidencias roda (migração 0014 aplicada no bundle)',
+    );
   } finally {
     rmSync(pwFile, { force: true });
   }

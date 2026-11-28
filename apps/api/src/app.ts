@@ -5,13 +5,14 @@ import type { HealthResponse, ReadyResponse } from '@mc360/contracts';
 import type { SqlExecutor } from '@mc360/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerAuthRoutes, type AuthApi, type AuthDeps } from './auth/routes';
+import { registerClaimRoutes } from './claims/routes';
 import { registerDirectoryRoutes } from './directory/routes';
 import { errorBody } from './http';
 
 export interface AppDeps {
   db: SqlExecutor;
   version: string;
-  /** Último id de migração exigido (ex.: "0013"); ausente = apenas informa a versão. */
+  /** Último id de migração exigido (ex.: "0014"); ausente = apenas informa a versão. */
   expectedSchema?: string;
   rateLimitMax?: number;
   logLevel?: string;
@@ -136,6 +137,14 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   const authApi = deps.auth
     ? await registerAuthRoutes(app, { db: deps.db, auth: deps.auth })
     : null;
+  if (authApi && deps.auth) {
+    await registerClaimRoutes(app, {
+      db: deps.db,
+      authApi,
+      key: deps.auth.key,
+      rateMax: deps.auth.entryRateMax,
+    });
+  }
   return Object.assign(app, { authApi }) as unknown as BuiltApp;
 }
 
