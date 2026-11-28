@@ -1,8 +1,9 @@
 /**
  * Leitura pública do diretório. TODA consulta roda como o papel `mc_app` SEM usuário (visitante
- * anônimo): quem decide o que existe é o RLS do banco (só empresa `publicado` de cidade pública, só
- * endereço/contato marcado como público). Este módulo só formata o que o banco deixou passar — e
- * nunca seleciona colunas privadas (CNPJ, proveniência, notas).
+ * anônimo) e SÓ lê as views `mc.v_public_*` (migração 0012), que carregam no próprio corpo a regra de
+ * visibilidade pública (empresa `publicado` de cidade pública; endereço/contato marcado como público) e
+ * não têm colunas privadas (CNPJ, proveniência, notas). Ler pelas tabelas, com RLS por linha, era ~50×
+ * mais lento e impedia o índice de trigramas. O RLS segue valendo para todo acesso às tabelas.
  */
 import type {
   BusinessProfile,
@@ -45,19 +46,19 @@ const HITS = `
   ),
   name_hit AS (
     SELECT b.id, GREATEST(word_similarity(p.q, b.name_fold), similarity(p.q, b.name_fold))::real AS s
-      FROM p, mc.businesses b
-     WHERE b.city_id = $1 AND b.status = 'publicado' AND p.q <% b.name_fold
+      FROM p, mc.v_public_businesses b
+     WHERE b.city_id = $1 AND p.q <% b.name_fold
   ),
   hood_hit AS (
     SELECT l.business_id AS id, (word_similarity(p.q, l.neighborhood_fold) * 0.5)::real AS s
-      FROM p, mc.business_locations l
-     WHERE l.city_id = $1 AND l.visibility = 'publica' AND l.neighborhood IS NOT NULL
+      FROM p, mc.v_public_locations l
+     WHERE l.city_id = $1 AND l.neighborhood IS NOT NULL
        AND p.q <% l.neighborhood_fold
   ),
   cand AS (
     SELECT id FROM name_hit
     UNION SELECT id FROM hood_hit
-    UNION SELECT bc.business_id FROM mc.business_categories bc
+    UNION SELECT bc.business_id FROM mc.v_public_business_categories bc
             JOIN cat_hit ch ON ch.id = bc.category_id WHERE bc.is_primary
   )`;
 
@@ -65,7 +66,7 @@ const HITS = `
 const SCORE_JOINS = `
   LEFT JOIN name_hit nh ON nh.id = b.id
   LEFT JOIN hood_hit hh ON hh.id = b.id
-  LEFT JOIN mc.business_categories pbc ON pbc.business_id = b.id AND pbc.is_primary
+  LEFT JOIN mc.v_public_business_categories pbc ON pbc.business_id = b.id AND pbc.is_primary
   LEFT JOIN cat_hit ch ON ch.id = pbc.category_id`;
 const SCORE = 'GREATEST(COALESCE(nh.s, 0), COALESCE(ch.s, 0), COALESCE(hh.s, 0))::real';
 
@@ -75,13 +76,13 @@ const useThreshold = (tx: SqlExecutor) =>
 
 const neighborhoodFilter = (b: string, param: string) =>
   `(${param}::text IS NULL OR EXISTS (
-     SELECT 1 FROM mc.business_locations lf
-      WHERE lf.business_id = ${b}.id AND lf.visibility = 'publica'
+     SELECT 1 FROM mc.v_public_locations lf
+      WHERE lf.business_id = ${b}.id
         AND lf.neighborhood_fold = mc.fold(${param}::text)))`;
 
 const categoryFilter = (b: string, param: string) =>
   `(${param}::text IS NULL OR EXISTS (
-     SELECT 1 FROM mc.business_categories bcf JOIN mc.categories cf ON cf.id = bcf.category_id
+     SELECT 1 FROM mc.v_public_business_categories bcf JOIN mc.categories cf ON cf.id = bcf.category_id
       WHERE bcf.business_id = ${b}.id AND cf.slug = ${param}::text))`;
 
 export async function findCity(
@@ -101,7 +102,7 @@ export async function findCity(
     }>(
       `SELECT id, slug, name, uf, ST_XMin(boundary::geometry) AS w, ST_YMin(boundary::geometry) AS s,
               ST_XMax(boundary::geometry) AS e, ST_YMax(boundary::geometry) AS n
-         FROM mc.cities WHERE slug = $1`,
+         FROM mc.v_public_cities WHERE slug = $1`,
       [slug],
     );
     const c = found.rows[0];
@@ -119,8 +120,8 @@ export async function listCategories(
     const found = await tx.query<{ slug: string; name: string; n: string }>(
       `SELECT c.slug, c.name, count(DISTINCT b.id) AS n
          FROM mc.categories c
-         JOIN mc.business_categories bc ON bc.category_id = c.id
-         JOIN mc.businesses b ON b.id = bc.business_id AND b.city_id = $1 AND b.status = 'publicado'
+         JOIN mc.v_public_business_categories bc ON bc.category_id = c.id
+         JOIN mc.v_public_businesses b ON b.id = bc.business_id AND b.city_id = $1
         WHERE c.status = 'ativa'
         GROUP BY c.id, c.slug, c.name, c.sort_order
         ORDER BY c.sort_order, c.name`,
@@ -206,9 +207,9 @@ const SUMMARY_COLUMNS = `
   l.precision::text AS precision, pc.slug AS cat_slug, pc.name AS cat_name`;
 
 const SUMMARY_JOINS = `
-  LEFT JOIN mc.business_locations l ON l.business_id = b.id AND l.visibility = 'publica'
+  LEFT JOIN mc.v_public_locations l ON l.business_id = b.id
   LEFT JOIN LATERAL (
-    SELECT c.id, c.slug, c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+    SELECT c.id, c.slug, c.name FROM mc.v_public_business_categories bc JOIN mc.categories c ON c.id = bc.category_id
      WHERE bc.business_id = b.id AND bc.is_primary LIMIT 1
   ) pc ON true`;
 
@@ -228,8 +229,8 @@ export async function searchBusinesses(
       }
       found = await tx.query<SummaryRow>(
         `SELECT ${SUMMARY_COLUMNS}, 0::real AS score
-           FROM mc.businesses b ${SUMMARY_JOINS}
-          WHERE b.city_id = $1 AND b.status = 'publicado'
+           FROM mc.v_public_businesses b ${SUMMARY_JOINS}
+          WHERE b.city_id = $1
             AND ${categoryFilter('b', '$2')}
             AND ${neighborhoodFilter('b', '$3')}
             AND ${after}
@@ -250,7 +251,7 @@ export async function searchBusinesses(
          scored AS (
            SELECT b.id, b.name_fold AS sort_name, ${SCORE} AS score
              FROM cand
-             JOIN mc.businesses b ON b.id = cand.id AND b.city_id = $1 AND b.status = 'publicado'
+             JOIN mc.v_public_businesses b ON b.id = cand.id AND b.city_id = $1
              ${SCORE_JOINS}
             WHERE ${categoryFilter('b', '$3')} AND ${neighborhoodFilter('b', '$4')}
          ),
@@ -260,7 +261,7 @@ export async function searchBusinesses(
             LIMIT $5
          )
          SELECT ${SUMMARY_COLUMNS}, top.score AS score
-           FROM top JOIN mc.businesses b ON b.id = top.id ${SUMMARY_JOINS}
+           FROM top JOIN mc.v_public_businesses b ON b.id = top.id ${SUMMARY_JOINS}
           ORDER BY top.score DESC, top.sort_name, top.id`,
         params,
       );
@@ -288,14 +289,14 @@ export async function getProfile(
       SummaryRow & { description: string | null; source_updated_at: string | null }
     >(
       `SELECT ${SUMMARY_COLUMNS}, 0::real AS score, b.description, b.source_updated_at::text AS source_updated_at
-         FROM mc.businesses b ${SUMMARY_JOINS}
-        WHERE b.city_id = $1 AND b.slug = $2 AND b.status = 'publicado'`,
+         FROM mc.v_public_businesses b ${SUMMARY_JOINS}
+        WHERE b.city_id = $1 AND b.slug = $2`,
       [city.id, slug],
     );
     const row = found.rows[0];
     if (!row) return null;
     const categories = await tx.query<{ slug: string; name: string }>(
-      `SELECT c.slug, c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+      `SELECT c.slug, c.name FROM mc.v_public_business_categories bc JOIN mc.categories c ON c.id = bc.category_id
           WHERE bc.business_id = $1 ORDER BY bc.is_primary DESC, c.name`,
       [row.id],
     );
@@ -307,20 +308,20 @@ export async function getProfile(
       postal_code: string | null;
     }>(
       `SELECT street, number, complement, neighborhood, postal_code FROM mc.business_locations
-          WHERE business_id = $1 AND visibility = 'publica'`,
+          WHERE business_id = $1`,
       [row.id],
     );
     const contacts = await tx.query<{
       channel: BusinessProfile['contacts'][number]['channel'];
       value: string;
     }>(
-      `SELECT channel::text AS channel, value FROM mc.business_contacts
-          WHERE business_id = $1 AND visibility = 'publica' ORDER BY channel, value`,
+      `SELECT channel::text AS channel, value FROM mc.v_public_contacts
+          WHERE business_id = $1 ORDER BY channel, value`,
       [row.id],
     );
     const hours = await tx.query<{ weekday: number; opens: string; closes: string }>(
       `SELECT weekday, to_char(opens, 'HH24:MI') AS opens, to_char(closes, 'HH24:MI') AS closes
-           FROM mc.business_hours WHERE business_id = $1 ORDER BY weekday, opens`,
+           FROM mc.v_public_hours WHERE business_id = $1 ORDER BY weekday, opens`,
       [row.id],
     );
     const a = address.rows[0];
@@ -373,16 +374,16 @@ export async function mapPins(db: SqlExecutor, p: PinsParams): Promise<MapPinsRe
       `${text ? `WITH ${HITS}` : ''}
        SELECT b.id, b.slug, b.name, ST_Y(l.geog::geometry) AS lat, ST_X(l.geog::geometry) AS lng,
               l.precision::text AS precision, pc.name AS category
-         FROM mc.businesses b
-         JOIN mc.business_locations l
-           ON l.business_id = b.id AND l.visibility = 'publica'
+         FROM mc.v_public_businesses b
+         JOIN mc.v_public_locations l
+           ON l.business_id = b.id
           AND l.precision IN ('exata', 'aproximada')
           AND l.geog && ST_MakeEnvelope($4::float8, $5::float8, $6::float8, $7::float8, 4326)::geography
          LEFT JOIN LATERAL (
-           SELECT c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+           SELECT c.name FROM mc.v_public_business_categories bc JOIN mc.categories c ON c.id = bc.category_id
             WHERE bc.business_id = b.id AND bc.is_primary LIMIT 1
          ) pc ON true
-        WHERE b.city_id = $1 AND b.status = 'publicado' AND ${categoryFilter('b', '$3')}
+        WHERE b.city_id = $1 AND ${categoryFilter('b', '$3')}
           ${text ? 'AND b.id IN (SELECT id FROM cand)' : 'AND $2::text IS NOT NULL'}
         ORDER BY b.id
         LIMIT $8`,
@@ -417,7 +418,7 @@ export async function listPublicCities(db: SqlExecutor): Promise<PublicCity[]> {
     }>(
       `SELECT slug, name, uf, ST_XMin(boundary::geometry) AS w, ST_YMin(boundary::geometry) AS s,
               ST_XMax(boundary::geometry) AS e, ST_YMax(boundary::geometry) AS n
-         FROM mc.cities ORDER BY name`,
+         FROM mc.v_public_cities ORDER BY name`,
     );
     return found.rows.map((c) => ({
       slug: c.slug,
@@ -439,10 +440,10 @@ export async function sitemapEntries(
   return read(db, async (tx) => {
     const found = await tx.query<{ slug: string; updated_at: string }>(
       `SELECT b.slug, b.updated_at::text AS updated_at
-         FROM mc.businesses b
-        WHERE b.city_id = $1 AND b.status = 'publicado'
-          AND (EXISTS (SELECT 1 FROM mc.business_locations l WHERE l.business_id = b.id AND l.visibility = 'publica')
-            OR EXISTS (SELECT 1 FROM mc.business_contacts k WHERE k.business_id = b.id AND k.visibility = 'publica'))
+         FROM mc.v_public_businesses b
+        WHERE b.city_id = $1
+          AND (EXISTS (SELECT 1 FROM mc.v_public_locations l WHERE l.business_id = b.id)
+            OR EXISTS (SELECT 1 FROM mc.v_public_contacts k WHERE k.business_id = b.id))
           AND ($2::text IS NULL OR b.slug > $2::text)
         ORDER BY b.slug
         LIMIT $3`,

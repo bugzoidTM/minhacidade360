@@ -26,6 +26,9 @@ const arg = (name: string, fallback: string) => {
 const COUNT = Number(arg('--count', '20000'));
 const RPS = Number(arg('--rps', '20'));
 const SECONDS = Number(arg('--segundos', '30'));
+/** `sql` (padrão): carga em massa rápida; `etl`: passa pelo importador de verdade (lento). */
+const ORIGEM = arg('--origem', 'sql') === 'etl' ? 'etl' : 'sql';
+const log = (m: string) => console.error(`[perf ${new Date().toISOString().slice(11, 19)}] ${m}`);
 
 /** [consulta, categorias relevantes] — vocabulário do cadastro de categorias, com erros de digitação. */
 const QUERIES: [string, string[]][] = [
@@ -127,42 +130,97 @@ async function main(): Promise<void> {
     const cityId = city.rows[0]!.id;
 
     const t0 = performance.now();
-    const set = generateSynthetic({ seed: 5, count: COUNT, rfbMunicipalityCode: '4321', uf: 'BA' });
-    const result = await runPipeline(
-      {
-        estabelecimentos: set.estabelecimentos.map(bufferSource),
-        empresas: set.empresas.map(bufferSource),
-        simples: set.simples.map(bufferSource),
-      },
-      {
+    let report: { inserted: number; quarantined: number };
+    if (ORIGEM === 'etl') {
+      // Caminho completo do ETL (lento: uma transação de ~12 consultas por empresa).
+      const set = generateSynthetic({
+        seed: 5,
+        count: COUNT,
         rfbMunicipalityCode: '4321',
         uf: 'BA',
-        sourceVersion: 'sintetico-perf',
-        collectedAt: new Date().toISOString(),
-        license: 'sintético',
-        suppressedCnpjs: set.suppressed,
-      },
-    );
-    const report = await persistPipelineResult(db, result, {
-      cityId,
-      source: 'sintetico',
-      batchSize: 500,
-    });
+      });
+      const result = await runPipeline(
+        {
+          estabelecimentos: set.estabelecimentos.map(bufferSource),
+          empresas: set.empresas.map(bufferSource),
+          simples: set.simples.map(bufferSource),
+        },
+        {
+          rfbMunicipalityCode: '4321',
+          uf: 'BA',
+          sourceVersion: 'sintetico-perf',
+          collectedAt: new Date().toISOString(),
+          license: 'sintético',
+          suppressedCnpjs: set.suppressed,
+        },
+      );
+      report = await persistPipelineResult(db, result, {
+        cityId,
+        source: 'sintetico',
+        batchSize: 500,
+      });
+      log(`ETL: ${report.inserted} empresas gravadas`);
+      await db.query(`UPDATE mc.businesses SET status = 'em_revisao' WHERE city_id = $1`, [cityId]);
+      await db.query(`UPDATE mc.businesses SET status = 'publicado' WHERE city_id = $1`, [cityId]);
+      await db.query(
+        `UPDATE mc.business_locations
+            SET geog = ST_SetSRID(ST_MakePoint((random() - 0.5) * 0.9, (random() - 0.5) * 0.9), 4326)::geography,
+                precision = 'aproximada'
+          WHERE city_id = $1 AND random() < 0.6`,
+        [cityId],
+      );
+      await db.query(`UPDATE mc.business_locations SET visibility = 'publica' WHERE city_id = $1`, [
+        cityId,
+      ]);
+    } else {
+      // Carga em massa por SQL (segundos): nomes no estilo do comércio local, 11 tipos de negócio nas
+      // categorias do piloto, 6 bairros, ~60% com pin aproximado. Só serve para medir a BUSCA.
+      await db.query(
+        `CREATE TEMP TABLE perf_seed AS
+           SELECT g, g % 11 AS ti, g % 12 AS si, g % 6 AS ni FROM generate_series(1, $1::int) g`,
+        [COUNT],
+      );
+      await db.query(
+        `INSERT INTO mc.businesses (city_id, name, slug, status, source)
+         SELECT $1::uuid,
+                (ARRAY['Restaurante','Padaria','Supermercado','Farmácia','Oficina Mecânica','Materiais de Construção',
+                       'Eletricista','Moda e Confecção','Salão de Beleza','Pousada','Variedades'])[ti + 1]
+                  || ' ' || (ARRAY['Silva','Souza','Oliveira','Santos','Pereira','Lima','Carvalho','Almeida',
+                                   'Estrela','Central','Popular','Bom Jesus'])[si + 1] || ' ' || g,
+                'perf-' || g, 'importado', 'sintetico'
+           FROM perf_seed`,
+        [cityId],
+      );
+      await db.query(
+        `INSERT INTO mc.business_categories (business_id, city_id, category_id, is_primary)
+         SELECT b.id, b.city_id, c.id, true
+           FROM perf_seed s
+           JOIN mc.businesses b ON b.city_id = $1::uuid AND b.slug = 'perf-' || s.g
+           JOIN mc.categories c ON c.slug = (ARRAY['alimentacao','alimentacao','supermercados','farmacias-e-saude',
+                'oficinas-e-autopecas','construcao','servicos-domesticos-e-tecnicos','vestuario','beleza',
+                'hospedagem','comercio-geral'])[s.ti + 1]`,
+        [cityId],
+      );
+      await db.query(
+        `INSERT INTO mc.business_locations
+           (business_id, city_id, street, number, neighborhood, postal_code, geog, precision, source, visibility)
+         SELECT b.id, b.city_id, 'Rua de Teste', (s.g % 900 + 1)::text,
+                (ARRAY['Centro','Liberdade','São Lourenço','Boa Vista','Monte Castelo','Ipê'])[s.ni + 1],
+                '45990000',
+                CASE WHEN s.g % 5 < 3 THEN ST_SetSRID(ST_MakePoint((random() - 0.5) * 0.9, (random() - 0.5) * 0.9), 4326)::geography END,
+                CASE WHEN s.g % 5 < 3 THEN 'aproximada'::mc.location_precision ELSE 'desconhecida'::mc.location_precision END,
+                'sintetico', 'publica'
+           FROM perf_seed s JOIN mc.businesses b ON b.city_id = $1::uuid AND b.slug = 'perf-' || s.g`,
+        [cityId],
+      );
+      await db.query(`UPDATE mc.businesses SET status = 'em_revisao' WHERE city_id = $1`, [cityId]);
+      await db.query(`UPDATE mc.businesses SET status = 'publicado' WHERE city_id = $1`, [cityId]);
+      report = { inserted: COUNT, quarantined: 0 };
+    }
     const loadSeconds = (performance.now() - t0) / 1000;
+    log(`carga pronta em ${Math.round(loadSeconds)} s (${ORIGEM})`);
 
-    // Publica tudo (como dono do esquema, só para a medição) e dá endereço/pin a parte dos perfis.
-    await db.query(`UPDATE mc.businesses SET status = 'em_revisao' WHERE city_id = $1`, [cityId]);
-    await db.query(`UPDATE mc.businesses SET status = 'publicado' WHERE city_id = $1`, [cityId]);
-    await db.query(
-      `UPDATE mc.business_locations
-          SET geog = ST_SetSRID(ST_MakePoint((random() - 0.5) * 0.9, (random() - 0.5) * 0.9), 4326)::geography,
-              precision = 'aproximada'
-        WHERE city_id = $1 AND random() < 0.6`,
-      [cityId],
-    );
-    await db.query(`UPDATE mc.business_locations SET visibility = 'publica' WHERE city_id = $1`, [
-      cityId,
-    ]);
+    log('analisando tabelas');
     await db.query('ANALYZE mc.businesses');
     await db.query('ANALYZE mc.business_locations');
     await db.query('ANALYZE mc.business_categories');
@@ -191,12 +249,16 @@ async function main(): Promise<void> {
     };
 
     // ---------- relevância ----------
+    log('relevância: 50 consultas');
     let withRelevant = 0;
     let top5Relevant = 0;
     let top5Total = 0;
     const failures: string[] = [];
     for (const [q, categories] of QUERIES) {
+      const started = performance.now();
       const { items } = await getJson<ListBody>(`/businesses?limit=5&q=${encodeURIComponent(q)}`);
+      const took = Math.round(performance.now() - started);
+      if (took > 300) log(`consulta lenta: "${q}" levou ${took} ms`);
       const words = foldText(q).split(' ');
       const relevant = items.filter(
         (i) =>

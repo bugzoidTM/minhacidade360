@@ -87,3 +87,24 @@ na F1-06/F2-03 ("mudanças sensíveis entram em moderação", PRD).
   **sem leitor de tela, sem teclado completo, sem zoom 200%**.
 - **Segurança:** sem teste de intrusão; CSP com `unsafe-inline` (pendência F1); sem autenticação (ADR 0004).
 - **Celular real/fraco**, **mapa-base**, **3D com terreno/prédios**.
+
+## 7. Verificação na VPS Nutef (28/11/2026) — fecha as lacunas "PostgreSQL real, Docker e Swarm"
+
+Autorizada pelo dono ("teste direto na VPS"): **teste interno** — stack `mc360` isolada, rede overlay interna, sem
+porta pública, sem DNS/TLS, com limites de recursos; segredos gerados na hora (`openssl rand`). VPS: 8 vCPU, 32 GB,
+Docker 29.4.1 (Swarm de 1 nó), com ~100 serviços de outros produtos em execução.
+
+| Item | Resultado |
+|---|---|
+| Imagens (`Dockerfile.api`/`.web`) construídas na VPS com builder limitado (2 núcleos, 3 GB, sem swap) | ✅ na 1ª tentativa; API 188 MB, web 198 MB; ≈ 4 min no total |
+| `10-papeis.sh` + extensões no PostgreSQL 16.15 / PostGIS 3.5.7 reais | ✅ `mc_app`/`mc_worker` sem superusuário, sem `BYPASSRLS`, sem login |
+| **Suíte de banco (87 testes) contra o PostgreSQL real** (`TEST_DATABASE_URL`) | ✅ **87/87** (6 arquivos, 52 s), isolamento e paridade SQL↔TS inclusos |
+| Migrações + seed como serviço Swarm de execução única (bundle de produção) | ✅ migrações aplicadas; 2ª execução "nada a aplicar" |
+| `/readyz` com papel `mc_api` (membro de `mc_app`) | ✅ `db`, `schema`, `db_role_safe` = ok |
+| Backup criptografado (AES-256, PBKDF2) + **teste de restauração** com `pg_dump`/`pg_restore` reais | ✅ 15 tabelas idênticas (contagem + hash), RLS preservada em todas as tabelas |
+| Memória em repouso | db 35–66 MB · web 44 MB · api 30 MB (≈ 140 MB no total) |
+
+Achados na verificação (corrigidos): o `.dockerignore` deixa `tests/` fora da imagem (rodar o vitest por pacote);
+configs do Swarm são imutáveis (nome versionado `MC_PAPEIS_REV`); `docker exec` exige `-i` para receber SQL.
+**Ainda pendente:** medição de 24–72 h, staging público (domínio/TLS), backup externo (decisão 8), CI no GitHub.
+Observação sobre a VPS (já existia antes do teste): swap em ≈ 7,0 de 8,2 GB e 17,5 GB de RAM em uso.
