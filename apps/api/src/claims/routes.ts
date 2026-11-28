@@ -69,7 +69,9 @@ const claimJson = (r: repo.ClaimRow) => ({
 });
 
 function encodeCursor(r: repo.ClaimRow): string {
-  return Buffer.from(JSON.stringify([isoDate(r.created_at), r.id])).toString('base64url');
+  return Buffer.from(JSON.stringify([r.cursor_at ?? isoDate(r.created_at), r.id])).toString(
+    'base64url',
+  );
 }
 function decodeCursor(raw: string): { at: string; id: string } | null {
   try {

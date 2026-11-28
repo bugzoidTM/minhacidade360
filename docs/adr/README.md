@@ -15,5 +15,6 @@ código não presume a escolha.
 | [0007](0007-pagamentos.md) | Pagamentos e cobrança | **Proposta** | **dono** (F2) |
 | [0008](0008-multicidade.md) | Multicidade desde o dia zero | Aceita | engenharia |
 | [0009](0009-superficie-publica-por-views.md) | Superfície pública de leitura por views (RLS nas tabelas) | Aceita | engenharia |
+| [0010](0010-reivindicacao-de-perfil.md) | Reivindicação de perfil: decisão no banco, evidência cifrada | Aceita | engenharia |
 
 Mudança de decisão = nova ADR que **substitui** a anterior (não se reescreve ADR aceita).

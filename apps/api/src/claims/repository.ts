@@ -28,6 +28,8 @@ export interface ClaimRow {
   requester_name: string | null;
   requester_email: string | null;
   evidence_count: number;
+  /** Só em `claim_list`: horário com microssegundos para o cursor. */
+  cursor_at?: string;
   is_staff?: boolean;
 }
 

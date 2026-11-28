@@ -443,7 +443,7 @@ describe('listas', () => {
     for (let guard = 0; guard < 30; guard++) {
       const rows = (
         await as(w.users.modNeighbor, (tx) =>
-          tx.query<{ id: string; created_at: string }>(
+          tx.query<{ id: string; cursor_at: string }>(
             'SELECT * FROM mc.claim_list($1, $2, NULL, 4, $3::timestamptz, $4::uuid)',
             ['queue', w.cities.neighbor, at, id],
           ),
@@ -451,7 +451,7 @@ describe('listas', () => {
       ).rows;
       if (rows.length === 0) break;
       seen.push(...rows.map((r) => r.id));
-      at = new Date(rows.at(-1)!.created_at).toISOString();
+      at = rows.at(-1)!.cursor_at;
       id = rows.at(-1)!.id;
     }
     const total = (

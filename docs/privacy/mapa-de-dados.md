@@ -36,3 +36,13 @@ resposta a incidentes em `docs/runbooks/incidentes.md`. **Encarregado (DPO) e po
 | Hash do token de sessão, datas de uso | `user_sessions` | Sem IP, sem user-agent: minimização. Expira em 7 dias; revogável |
 | Segredo TOTP (cifrado) e códigos de recuperação (HMAC) | `user_totp`, `user_recovery_codes` | Cifrado com chave mestra que fica fora do banco (Docker secret) |
 | Eventos `cadastro`, `login_ok`, `login_falha`, `logout`, `mfa_*`, `senha_alterada` | `audit_logs` | Só ação, ator e contagem; sem e-mail, senha ou token |
+
+## Reivindicação de perfil (F1-05b, 28/11/2026)
+
+| Dado | Onde | Observação |
+|---|---|---|
+| Pedido (vínculo declarado, mensagem de até 1000 caracteres, decisão e motivo) | `claims` | Visível ao solicitante e à moderação da cidade. A mensagem é texto livre: **fora da auditoria** |
+| **Documentos de prova** (contrato social, documento com foto, conta em nome da empresa…) | `claim_evidence.data` | **Dado pessoal sensível.** PDF/JPEG/PNG até 2 MB, 3 por pedido, **cifrado pela API (AES-256-GCM)** antes de gravar; só o solicitante e a moderação da cidade baixam; nunca públicos |
+| Nome do arquivo | `claim_evidence.filename` | Só para exibição (sem caminho); **fora da auditoria** |
+| Retenção | — | Cancelado: apagado na hora. Decidido: apagado após **90 dias** (`auth.js limpar-evidencias`, a agendar). Pendente: mantido enquanto o pedido existir |
+| Backups | — | Os documentos continuam cifrados nos backups; a chave mestra NÃO vai junto (cofre) |

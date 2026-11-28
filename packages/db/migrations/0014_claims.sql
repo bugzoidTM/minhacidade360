@@ -216,7 +216,10 @@ RETURNS TABLE (
   id uuid, status text, relationship text, message text, decision_reason text,
   created_at timestamptz, decided_at timestamptz,
   business_id uuid, business_slug text, business_name text, city_slug text,
-  requester_name text, requester_email text, evidence_count integer
+  requester_name text, requester_email text, evidence_count integer,
+  -- horário do pedido com MICROssegundos, em texto: o cursor de paginação precisa dele inteiro (um Date do
+  -- JavaScript trunca para milissegundos e a linha seguinte ao cursor reapareceria).
+  cursor_at text
 )
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = mc, pg_temp AS $$
 DECLARE
@@ -233,7 +236,8 @@ BEGIN
          b.id, b.slug, b.name, ci.slug,
          CASE WHEN p_scope = 'queue' THEN u.display_name END,
          CASE WHEN p_scope = 'queue' THEN u.email END,
-         (SELECT count(*)::integer FROM mc.claim_evidence e WHERE e.claim_id = c.id)
+         (SELECT count(*)::integer FROM mc.claim_evidence e WHERE e.claim_id = c.id),
+         to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
     FROM mc.claims c
     JOIN mc.businesses b ON b.id = c.business_id
     JOIN mc.cities ci ON ci.id = c.city_id
