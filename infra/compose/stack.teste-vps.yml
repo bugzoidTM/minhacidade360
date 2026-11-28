@@ -39,7 +39,7 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '4000'
       LOG_LEVEL: info
-      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0010}
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0011}
       MC_VERSION: ${MC_VERSION:-teste-vps}
       MC_DB_HOST: mc360_db
       MC_DB_NAME: mc360

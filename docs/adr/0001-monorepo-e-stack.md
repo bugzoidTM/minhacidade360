@@ -1,6 +1,6 @@
 # ADR 0001 — Monorepo, linguagem e stack
 
-**Estado:** Aceita (28/11/2026) · **Requisitos:** F0-01 · **Substitui:** —
+**Estado:** Aceita (28/11/2026) · aprovada pelo dono com a Fase 0 · **Requisitos:** F0-01 · **Substitui:** —
 
 ## Contexto
 

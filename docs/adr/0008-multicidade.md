@@ -1,6 +1,6 @@
 # ADR 0008 — Multicidade desde o dia zero
 
-**Estado:** Aceita (28/11/2026) · **Requisitos:** F0-02, F5, F6, PRD §1 ("um único produto, configuração por município")
+**Estado:** Aceita (28/11/2026) · aprovada pelo dono com a Fase 0 · **Requisitos:** F0-02, F5, F6, PRD §1 ("um único produto, configuração por município")
 
 ## Decisão
 

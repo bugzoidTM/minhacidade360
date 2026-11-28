@@ -10,7 +10,7 @@ import { errorBody } from './http';
 export interface AppDeps {
   db: SqlExecutor;
   version: string;
-  /** Último id de migração exigido (ex.: "0010"); ausente = apenas informa a versão. */
+  /** Último id de migração exigido (ex.: "0011"); ausente = apenas informa a versão. */
   expectedSchema?: string;
   rateLimitMax?: number;
   logLevel?: string;

@@ -1,6 +1,6 @@
 # ADR 0002 — PostgreSQL + PostGIS, migrações SQL e RLS
 
-**Estado:** Aceita (28/11/2026) · **Requisitos:** F0-02, F0-05, §5.3 e §8 do PRD
+**Estado:** Aceita (28/11/2026) · aprovada pelo dono com a Fase 0; suíte validada em PostgreSQL 16.15 + PostGIS 3.5.7 na VPS · **Requisitos:** F0-02, F0-05, §5.3 e §8 do PRD
 
 ## Contexto
 

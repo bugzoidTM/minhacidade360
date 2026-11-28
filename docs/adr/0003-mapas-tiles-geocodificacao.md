@@ -1,6 +1,6 @@
 # ADR 0003 — Mapa-base, tiles e geocodificação
 
-**Estado:** **Proposta — aguarda decisão do dono** (gate F0: "fornecedor de mapas autorizado") · **Requisitos:** F0-06, F1-03
+**Estado:** **Decidida pelo dono em 28/11/2026: opção A (PMTiles próprio)**, com a ressalva jurídica da ODbL ainda pendente (parecer). A geração do extrato e o mapa-base entram na F1-03b · **Requisitos:** F0-06, F1-03
 
 ## Contexto
 

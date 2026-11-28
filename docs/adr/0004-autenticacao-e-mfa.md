@@ -1,6 +1,6 @@
 # ADR 0004 — Autenticação e MFA
 
-**Estado:** **Proposta — aguarda decisão do dono** · **Requisitos:** F0-02 (RBAC), F1-05/06, PRD §5.1 e §8
+**Estado:** **Decidida pelo dono em 28/11/2026: opção A (biblioteca dentro da API sobre o nosso Postgres)**. Implementação = F1-05a (ainda NÃO feita) · **Requisitos:** F0-02 (RBAC), F1-05/06, PRD §5.1 e §8
 
 ## Contexto
 
@@ -33,3 +33,14 @@ público; MFA obrigatório para administrador/financeiro e **oferecido** a moder
 ## O que preciso do dono
 
 Escolher A/B/C. Enquanto isso, **a F0 não implementa login** (não há tela de login, nem usuário real).
+
+## Decisão (28/11/2026)
+
+O dono escolheu a **opção A**. Notas de implementação para a F1-05a, antes de começar:
+
+- **Hash de senha:** `crypto.argon2` do próprio Node (disponível no Node 24.7+, o runtime da imagem) em vez de
+  dependência nativa — a conferir no Node 24 da imagem antes de adotar; plano B, `@node-rs/argon2` (binários musl).
+- **TOTP (RFC 6238)** próprio, testado com os vetores do RFC; referência de implementação no Reduto (`lib/auth/totp.ts`).
+- **Sessão** por cookie `HttpOnly; Secure; SameSite=Lax`, id aleatório de 256 bits guardado **só como hash** no
+  banco, revogável; CSRF por token duplo-envio nas rotas que alteram dado.
+- O papel de runtime continua sendo `mc_app` com `mc.user_id`/`mc.mfa` definidos pela API **depois** de validar a sessão.

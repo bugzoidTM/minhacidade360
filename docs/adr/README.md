@@ -6,10 +6,10 @@ código não presume a escolha.
 
 | # | Título | Estado | Quem decide |
 |---|---|---|---|
-| [0001](0001-monorepo-e-stack.md) | Monorepo, linguagem e stack | Aceita | engenharia (dono aprova no gate F0) |
+| [0001](0001-monorepo-e-stack.md) | Monorepo, linguagem e stack | Aceita (aprovada com a F0) | engenharia |
 | [0002](0002-banco-postgres-postgis-rls.md) | PostgreSQL + PostGIS, migrações e RLS | Aceita | engenharia |
-| [0003](0003-mapas-tiles-geocodificacao.md) | Mapa-base, tiles e geocodificação | **Proposta** | **dono** (+ parecer jurídico) |
-| [0004](0004-autenticacao-e-mfa.md) | Autenticação e MFA | **Proposta** | **dono** |
+| [0003](0003-mapas-tiles-geocodificacao.md) | Mapa-base, tiles e geocodificação | **Decidida: A (PMTiles próprio)** — parecer ODbL pendente | dono (28/11/2026) |
+| [0004](0004-autenticacao-e-mfa.md) | Autenticação e MFA | **Decidida: A (na API, Postgres próprio)** | dono (28/11/2026) |
 | [0005](0005-mapa-3d-opcional.md) | Mapa 3D opcional (CesiumJS / God's Eye View) | **Proposta** | **dono** (F4) |
 | [0006](0006-dados-privacidade-e-ia.md) | Dados, privacidade e uso de IA | Aceita (revisão jurídica pendente) | engenharia + jurídico |
 | [0007](0007-pagamentos.md) | Pagamentos e cobrança | **Proposta** | **dono** (F2) |
