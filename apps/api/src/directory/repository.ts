@@ -26,11 +26,13 @@ export const claimBadge = (status: string): ClaimBadge =>
   status === 'reivindicado' || status === 'verificado' ? status : 'nao_reivindicado';
 
 /**
- * Busca por texto em DUAS etapas, para escalar (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 RPS):
- *  1. candidatos pelos ÍNDICES de trigramas (nome e bairro) e pela tabela pequena de categorias;
- *  2. pontuação só dos candidatos (nome com tolerância a erro de digitação > categoria > bairro).
- * Pontuar linha a linha com subconsultas correlacionadas não escalava (medido no PostgreSQL real).
- * Exige `pg_trgm.word_similarity_threshold` = MIN_SCORE na transação (ver `useThreshold`).
+ * Busca por texto em DUAS fases, para escalar (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 RPS):
+ *  1. CANDIDATOS pelos índices de trigramas (nome e bairro, colunas já normalizadas) e pela tabela
+ *     pequena de categorias;
+ *  2. PONTUA e ordena só os candidatos e busca os detalhes só das linhas da página.
+ * Pontuar a cidade inteira linha a linha (e chamar `unaccent` por linha) não escalava: uma busca
+ * chegou a 53 s sob carga no PostgreSQL real. Exige `pg_trgm.word_similarity_threshold` = MIN_SCORE
+ * na transação (ver `useThreshold`).
  */
 const HITS = `
   p AS (SELECT mc.fold($2::text) AS q),
@@ -42,26 +44,40 @@ const HITS = `
     ) x WHERE s >= ${MIN_SCORE}
   ),
   name_hit AS (
-    SELECT b.id, GREATEST(word_similarity(p.q, mc.fold(b.name)), similarity(p.q, mc.fold(b.name)))::real AS s
+    SELECT b.id, GREATEST(word_similarity(p.q, b.name_fold), similarity(p.q, b.name_fold))::real AS s
       FROM p, mc.businesses b
-     WHERE b.city_id = $1 AND b.status = 'publicado' AND p.q <% mc.fold(b.name)
+     WHERE b.city_id = $1 AND b.status = 'publicado' AND p.q <% b.name_fold
   ),
   hood_hit AS (
-    SELECT l.business_id AS id, (word_similarity(p.q, mc.fold(l.neighborhood)) * 0.5)::real AS s
+    SELECT l.business_id AS id, (word_similarity(p.q, l.neighborhood_fold) * 0.5)::real AS s
       FROM p, mc.business_locations l
      WHERE l.city_id = $1 AND l.visibility = 'publica' AND l.neighborhood IS NOT NULL
-       AND p.q <% mc.fold(l.neighborhood)
+       AND p.q <% l.neighborhood_fold
+  ),
+  cand AS (
+    SELECT id FROM name_hit
+    UNION SELECT id FROM hood_hit
+    UNION SELECT bc.business_id FROM mc.business_categories bc
+            JOIN cat_hit ch ON ch.id = bc.category_id WHERE bc.is_primary
   )`;
-const HIT_JOINS = `
+
+/** Junções de pontuação (a categoria que pontua é a PRINCIPAL da empresa). */
+const SCORE_JOINS = `
   LEFT JOIN name_hit nh ON nh.id = b.id
-  LEFT JOIN cat_hit ch ON ch.id = pc.id
-  LEFT JOIN hood_hit hh ON hh.id = b.id`;
-const HIT_SCORE = 'GREATEST(COALESCE(nh.s, 0), COALESCE(ch.s, 0), COALESCE(hh.s, 0))::real';
-const HIT_WHERE = '(nh.id IS NOT NULL OR ch.id IS NOT NULL OR hh.id IS NOT NULL)';
+  LEFT JOIN hood_hit hh ON hh.id = b.id
+  LEFT JOIN mc.business_categories pbc ON pbc.business_id = b.id AND pbc.is_primary
+  LEFT JOIN cat_hit ch ON ch.id = pbc.category_id`;
+const SCORE = 'GREATEST(COALESCE(nh.s, 0), COALESCE(ch.s, 0), COALESCE(hh.s, 0))::real';
 
 /** O operador `<%` (índice GIN) compara com o limiar da sessão: fixa em MIN_SCORE só nesta transação. */
 const useThreshold = (tx: SqlExecutor) =>
   tx.query(`SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, [String(MIN_SCORE)]);
+
+const neighborhoodFilter = (b: string, param: string) =>
+  `(${param}::text IS NULL OR EXISTS (
+     SELECT 1 FROM mc.business_locations lf
+      WHERE lf.business_id = ${b}.id AND lf.visibility = 'publica'
+        AND lf.neighborhood_fold = mc.fold(${param}::text)))`;
 
 const categoryFilter = (b: string, param: string) =>
   `(${param}::text IS NULL OR EXISTS (
@@ -183,7 +199,7 @@ const toSummary = (r: SummaryRow): BusinessSummary => ({
 
 const SUMMARY_COLUMNS = `
   b.id, b.slug, b.name, b.claim_status::text AS claim_status, b.source,
-  b.updated_at::text AS updated_at, mc.fold(b.name) AS sort_name,
+  b.updated_at::text AS updated_at, b.name_fold AS sort_name,
   l.neighborhood,
   CASE WHEN l.precision IN ('exata', 'aproximada') THEN ST_Y(l.geog::geometry) END AS lat,
   CASE WHEN l.precision IN ('exata', 'aproximada') THEN ST_X(l.geog::geometry) END AS lng,
@@ -208,16 +224,16 @@ export async function searchBusinesses(
       let after = 'true';
       if (p.cursor) {
         params.push(p.cursor.sortName, p.cursor.id);
-        after = '(mc.fold(b.name), b.id) > ($5::text, $6::uuid)';
+        after = '(b.name_fold, b.id) > ($5::text, $6::uuid)';
       }
       found = await tx.query<SummaryRow>(
         `SELECT ${SUMMARY_COLUMNS}, 0::real AS score
            FROM mc.businesses b ${SUMMARY_JOINS}
           WHERE b.city_id = $1 AND b.status = 'publicado'
             AND ${categoryFilter('b', '$2')}
-            AND ($3::text IS NULL OR mc.fold(l.neighborhood) = mc.fold($3::text))
+            AND ${neighborhoodFilter('b', '$3')}
             AND ${after}
-          ORDER BY mc.fold(b.name), b.id
+          ORDER BY b.name_fold, b.id
           LIMIT $4`,
         params,
       );
@@ -230,17 +246,22 @@ export async function searchBusinesses(
         after = `(score < $6::real OR (score = $6::real AND (sort_name > $7::text OR (sort_name = $7::text AND id > $8::uuid))))`;
       }
       found = await tx.query<SummaryRow>(
-        `WITH ${HITS}
-         SELECT * FROM (
-           SELECT ${SUMMARY_COLUMNS}, ${HIT_SCORE} AS score
-             FROM mc.businesses b ${SUMMARY_JOINS} ${HIT_JOINS}
-            WHERE b.city_id = $1 AND b.status = 'publicado' AND ${HIT_WHERE}
-              AND ${categoryFilter('b', '$3')}
-              AND ($4::text IS NULL OR mc.fold(l.neighborhood) = mc.fold($4::text))
-         ) s
-         WHERE ${after}
-         ORDER BY score DESC, sort_name, id
-         LIMIT $5`,
+        `WITH ${HITS},
+         scored AS (
+           SELECT b.id, b.name_fold AS sort_name, ${SCORE} AS score
+             FROM cand
+             JOIN mc.businesses b ON b.id = cand.id AND b.city_id = $1 AND b.status = 'publicado'
+             ${SCORE_JOINS}
+            WHERE ${categoryFilter('b', '$3')} AND ${neighborhoodFilter('b', '$4')}
+         ),
+         top AS (
+           SELECT * FROM scored WHERE ${after}
+            ORDER BY score DESC, sort_name, id
+            LIMIT $5
+         )
+         SELECT ${SUMMARY_COLUMNS}, top.score AS score
+           FROM top JOIN mc.businesses b ON b.id = top.id ${SUMMARY_JOINS}
+          ORDER BY top.score DESC, top.sort_name, top.id`,
         params,
       );
     }
@@ -358,12 +379,11 @@ export async function mapPins(db: SqlExecutor, p: PinsParams): Promise<MapPinsRe
           AND l.precision IN ('exata', 'aproximada')
           AND l.geog && ST_MakeEnvelope($4::float8, $5::float8, $6::float8, $7::float8, 4326)::geography
          LEFT JOIN LATERAL (
-           SELECT c.id, c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
+           SELECT c.name FROM mc.business_categories bc JOIN mc.categories c ON c.id = bc.category_id
             WHERE bc.business_id = b.id AND bc.is_primary LIMIT 1
          ) pc ON true
-         ${text ? HIT_JOINS : ''}
         WHERE b.city_id = $1 AND b.status = 'publicado' AND ${categoryFilter('b', '$3')}
-          ${text ? `AND ${HIT_WHERE}` : 'AND $2::text IS NOT NULL'}
+          ${text ? 'AND b.id IN (SELECT id FROM cand)' : 'AND $2::text IS NOT NULL'}
         ORDER BY b.id
         LIMIT $8`,
       [p.cityId, p.q, p.category, p.bbox[0], p.bbox[1], p.bbox[2], p.bbox[3], p.limit + 1],
