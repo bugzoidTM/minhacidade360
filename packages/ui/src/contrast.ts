@@ -34,7 +34,8 @@ export const WCAG_PAIRS: readonly { fg: string; bg: string; min: number; use: st
   { fg: '--mc-success', bg: '--mc-success-soft', min: 4.5, use: 'selo verificado' },
   { fg: '--mc-danger', bg: '--mc-danger-soft', min: 4.5, use: 'mensagem de erro' },
   { fg: '--mc-danger', bg: '--mc-surface', min: 4.5, use: 'erro em campo' },
-  { fg: '--mc-text-soft', bg: '--mc-warning-soft', min: 4.5, use: 'texto sobre aviso' },
+  { fg: '--mc-on-warning', bg: '--mc-warning-soft', min: 4.5, use: 'selo Fictício (aviso)' },
+  { fg: '--mc-text-soft', bg: '--mc-neutral-soft', min: 4.5, use: 'selo neutro (categoria)' },
   {
     fg: '--mc-input-border',
     bg: '--mc-surface',

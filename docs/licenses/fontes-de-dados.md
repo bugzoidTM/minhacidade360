@@ -1,0 +1,53 @@
+# Inventário de fontes de dados (F0-04)
+
+Registro por fonte: versão, licença/termos **como lidos**, campos publicáveis, limites e retenção. Leituras de
+**28/11/2026**. Isto **não é parecer jurídico**; itens marcados ⚖️ dependem de advogado.
+
+## 1. Receita Federal — Cadastro Nacional da Pessoa Jurídica (dados abertos)
+
+| Item | Situação |
+|---|---|
+| Uso no produto | Base cadastral de empresas (candidatos a perfil) |
+| Licença citada | Páginas oficiais declaram **"Creative Commons Atribuição-SemDerivações 3.0 (CC BY-ND 3.0)"** para o conteúdo do site. ⚖️ **Não confirmado** que rege os arquivos de dados nem seu efeito sobre dados transformados. **Bloqueia a carga real.** |
+| Edição / periodicidade | **Não localizada**: a listagem de arquivos (`arquivos.receitafederal.gov.br/cnpj/dados_abertos_cnpj/`) respondeu 404 e `dadosabertos.rfb.gov.br` recusou conexão. Confirmar o servidor atual antes de baixar |
+| Tamanho | **Não localizado nas fontes lidas.** Por conhecimento prévio **(não verificado)** são dezenas de GB descompactados — mais do que cabe no disco do PC de dev (D: com ~5 GB livres): usar *streaming* |
+| Layout | **Lido do PDF oficial** `cnpj-metadados.pdf` (6 págs.): Estabelecimentos **30** campos, Empresas **7**, Simples **7**, Sócios; domínios: Países, Municípios, Qualificações, Naturezas, CNAEs. Separador `;`. Implementado em `packages/etl/src/rfb-layout.ts` |
+| A confirmar na 1ª amostra real | Codificação (ISO-8859-1?), uso de aspas, existência de cabeçalho, tabela de **Municípios da Receita** (código ≠ IBGE), códigos de natureza jurídica "pessoa física" |
+| Campos publicáveis (política) | nome fantasia; razão social **só de pessoa jurídica** (sem sufixo societário); endereço comercial **só de pessoa jurídica**; CNAE → categoria sugerida. **Nunca:** CPF, nome de pessoa física, sócios, telefone/e-mail do cadastro sem confirmação do comerciante |
+| Observação do layout | Sócios: o CPF vem descaracterizado (`***.123.456-**`) por força do art. 129 §2º da LDO 2018 — **não usamos sócios** |
+| Retenção | Arquivos brutos: não ficam no repositório nem na VPS (streaming → candidatos); candidatos: enquanto o perfil existir; `source_records.payload`: até `retention_until` |
+| Limites técnicos | Mantemos só estabelecimentos do município, ativos, com CNAE de escopo; filiais são empresas distintas; CNPJ ativo ≠ funcionando |
+
+## 2. IBGE — municípios e malha territorial
+
+| Item | Situação |
+|---|---|
+| Uso | Cadastro da cidade (nome, microrregião) e **limite oficial** (validação de coordenadas, mapa) |
+| Coletado (28/11/2026) | `GET servicodados.ibge.gov.br/api/v1/localidades/municipios/2931350` (447 bytes, SHA-256 `50099f6f…`) e `GET /api/v3/malhas/municipios/2931350?formato=application/vnd.geo+json&qualidade=maxima` (7.570 bytes, **341 pontos**, SHA-256 `5669bde0…`), versionados em `data/ibge/` |
+| Verificação | Polígono válido (`ST_IsValid`), área ≈ **1.172 km²**, contém o centro urbano e exclui Itabuna/Salvador (testado) |
+| Licença/termos | **Não lidos**: as páginas de documentação do IBGE responderam 403 ao leitor. Dado público oficial de malha; ⚖️ confirmar termos de reuso/atribuição ("Fonte: IBGE") |
+| Atribuição | Exibida no mapa: "Limite municipal: IBGE" |
+
+## 3. OpenStreetMap (ODbL 1.0)
+
+| Item | Situação |
+|---|---|
+| Uso previsto | Complemento (POIs) e, se aprovado (ADR 0003), mapa-base derivado |
+| Obrigações | Atribuição "© OpenStreetMap contributors" visível; *share-alike* ao distribuir banco derivado; Produced Work ≠ banco (⚖️ PMTiles distribuído ao cliente) |
+| Cobertura medida (retângulo de Teixeira de Freitas, Overpass público, 28/11/2026) | **2.887** elementos `building`, **74** `shop`, **31** `office`; `amenity` não obtido (servidor sem capacidade; não repetido) ⇒ **OSM não alcança a meta de 500 perfis**; CNPJ + reivindicação são essenciais |
+| Políticas | Nominatim/Overpass/tiles públicos **não** servem a operação (ver ADR 0003). Foram feitas 4 consultas de contagem (3 respondidas; `amenity` devolveu 502), espaçadas e dentro do uso justo |
+
+## 4. Fontes avaliadas e NÃO usadas
+
+| Fonte | Motivo |
+|---|---|
+| Guia Extremo Sul (concorrente) | PRD veta copiar base, textos, imagens ou identidade; "1.500 anunciantes" é autodeclaração não auditada |
+| God's Eye View (dados e camadas) | Vários datasets **não comerciais**; ver `gods-eye-view.md` |
+| Google Maps/3D/Street View, Cesium ion | Termos/custos incompatíveis com custo zero e com cache/offline; ver ADR 0005 |
+| Qualquer base comprada/raspada de terceiros | Proibido pelo PRD |
+
+## 5. Amostra real de 100 registros (gate F0)
+
+**Pendente de autorização do dono** (download em streaming do CNPJ) e do parecer ⚖️ sobre a licença. O pipeline
+está pronto e foi validado com 20.000 registros **sintéticos** no layout oficial
+(`docs/qa/amostra-100-registros.md`). Nenhum dado real foi baixado ou publicado.

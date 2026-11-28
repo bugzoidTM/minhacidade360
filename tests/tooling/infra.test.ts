@@ -56,11 +56,29 @@ describe('scripts de infraestrutura', () => {
       const block = stack.slice(stack.indexOf(`\n  ${service}:`));
       expect(block.slice(0, 2500), service).toMatch(/limits:/);
     }
+    // só /api/v1 é público (sem /healthz, /readyz) e o prefixo é removido antes de chegar à API
+    expect(stack).toContain('PathPrefix(`/api/v1`)');
+    expect(stack).not.toContain('PathPrefix(`/api`)');
+    expect(stack).toContain('stripprefix.prefixes: /api');
     // o banco NÃO é publicado fora da rede interna
     const dbBlock = stack.slice(stack.indexOf('\n  db:'), stack.indexOf('\n  api:'));
     expect(dbBlock).not.toContain('ports:');
     expect(dbBlock).not.toContain('Nutef');
   });
+});
+
+describe('YAML da infraestrutura', () => {
+  const yamls = walk(join(root, 'infra')).filter((f) => /.ya?ml$/.test(f));
+
+  it.each(yamls.map((f) => [f.slice(root.length + 1), f] as const))(
+    '%s: sintaxe YAML válida',
+    async (_name, file) => {
+      const prettier = await import('prettier');
+      await expect(
+        prettier.format(readFileSync(file, 'utf8'), { parser: 'yaml' }),
+      ).resolves.toBeTypeOf('string');
+    },
+  );
 });
 
 describe('sonda de disponibilidade (infra/monitoring/probe.mjs)', () => {

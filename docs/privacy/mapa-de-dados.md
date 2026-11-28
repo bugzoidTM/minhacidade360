@@ -1,0 +1,27 @@
+# Mapa de dados e finalidades (esboço para LGPD)
+
+Estado da **Fase 0**: nenhum dado pessoal real é tratado (apenas dados sintéticos e o limite municipal do IBGE).
+Este mapa registra o que **será** tratado, para a revisão de privacidade exigida antes de qualquer carga real.
+
+| Dado | Titular | Fonte | Finalidade | Base legal (a validar ⚖️) | Onde fica | Quem acessa | Retenção |
+|---|---|---|---|---|---|---|---|
+| CNPJ, nome empresarial/fantasia, CNAE, situação | Pessoa jurídica (e, no caso de MEI, pessoa física) | Receita Federal | Candidato a perfil público | Legítimo interesse / dados tornados públicos (a validar) | `businesses`, `source_records` | Moderação; público só o aprovado | Vida do perfil; bruto até `retention_until` |
+| Endereço comercial, coordenadas | PJ | Receita, comerciante | Mostrar onde fica | idem | `business_locations` (`visibility`) | Público só se `publica` | Vida do perfil |
+| Telefone/e-mail do **cadastro** | PJ/contador | Receita | **Não usado** | — | **Não armazenado** pelo ETL | — | — |
+| Contato **informado pelo comerciante** | Comerciante | Comerciante | Contato do consumidor | Consentimento/execução de contrato | `business_contacts` | Público só se autorizado | Até remoção/cancelamento |
+| Conta de usuário (e-mail, nome) | Comerciante/consumidor/equipe | Cadastro | Acesso ao painel | Execução de contrato / consentimento | `users` | O próprio usuário e administrador | Enquanto a conta existir |
+| Vínculos e papéis | Usuários | Administração | Autorização | Execução/legítimo interesse | `memberships` | Administrador | Enquanto vigorar + 5 anos (auditoria) — a definir |
+| Trilha de auditoria | Usuários | Sistema | Segurança e prestação de contas | Legítimo interesse/obrigação | `audit_logs` (sem PII: só colunas listadas) | Administrador (MFA) | 90 dias operacional; trilha legal a definir ⚖️ |
+| Localização do consumidor | Consumidor | Dispositivo (opcional) | Ordenar por distância | Consentimento | **Sessão apenas** (não persistida) | Ninguém | — |
+| Evidências de reivindicação (F1) | Comerciante | Comerciante | Comprovar vínculo | Execução/consentimento | Armazenamento privado | Moderação | 90 dias após a decisão (proposta) |
+| Eventos de uso (F1) | Visitantes | Navegador | Métrica norte | Legítimo interesse | Agregados, sem ID pessoal | Equipe | 12 meses agregados |
+
+## Operadores/fornecedores (previstos)
+
+VPS Nutef (infra própria); provedor de e-mail transacional e de backup externo (**a escolher**, F1); gateway de
+pagamento (F2, só comerciantes). Nenhum envia dado a serviço de IA na F0/F1.
+
+## Direitos do titular
+
+Canal de correção, remoção e denúncia no perfil (F1-06); fluxo de supressão (`suppressions`) impede republicação;
+resposta a incidentes em `docs/runbooks/incidentes.md`. **Encarregado (DPO) e política pública:** pendentes (dono).

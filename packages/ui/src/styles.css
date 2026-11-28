@@ -34,6 +34,8 @@
   --mc-info-soft: #e3eefa;
   --mc-warning-soft: #fff4cc;
   --mc-plate-meta: #d6e5f5;
+  --mc-on-warning: #5c4300;
+  --mc-neutral-soft: #e9eef2;
 
   /* tipografia */
   --mc-font-display: 'Overpass Variable', 'Overpass', system-ui, sans-serif;
@@ -310,10 +312,10 @@ a:hover {
 }
 .mc-badge--warning {
   background: var(--mc-warning-soft);
-  color: #5c4300;
+  color: var(--mc-on-warning);
 }
 .mc-badge--neutral {
-  background: #e9eef2;
+  background: var(--mc-neutral-soft);
   color: var(--mc-text-soft);
 }
 

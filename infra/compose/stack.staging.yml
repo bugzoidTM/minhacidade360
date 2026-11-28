@@ -12,7 +12,7 @@ version: '3.8'
 
 services:
   db:
-    image: ${MC_DB_IMAGE:?defina MC_DB_IMAGE (ex.: postgis/postgis:16-3.5)}
+    image: ${MC_DB_IMAGE:?defina MC_DB_IMAGE com a tag do postgis/postgis 16}
     environment:
       POSTGRES_DB: mc360
       POSTGRES_USER: postgres
@@ -52,7 +52,13 @@ services:
     secrets: [mc360_db_app]
     networks: [interna, Nutef]
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -63,7 +69,10 @@ services:
       labels:
         traefik.enable: 'true'
         traefik.docker.network: Nutef
-        traefik.http.routers.mc360-api.rule: Host(`${MC_STAGING_HOST:?defina MC_STAGING_HOST}`) && PathPrefix(`/api`)
+        # Só /api/v1/* é público; /healthz e /readyz ficam internos (o healthcheck do contêiner usa a rede interna).
+        traefik.http.routers.mc360-api.rule: Host(`${MC_STAGING_HOST:?defina MC_STAGING_HOST}`) && PathPrefix(`/api/v1`)
+        traefik.http.routers.mc360-api.middlewares: mc360-api-strip
+        traefik.http.middlewares.mc360-api-strip.stripprefix.prefixes: /api
         traefik.http.routers.mc360-api.entrypoints: websecure
         traefik.http.routers.mc360-api.tls: 'true'
         traefik.http.routers.mc360-api.tls.certresolver: letsencryptresolver
@@ -81,7 +90,13 @@ services:
       HOSTNAME: 0.0.0.0
     networks: [Nutef]
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5

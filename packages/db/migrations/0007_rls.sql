@@ -102,7 +102,8 @@ BEGIN
 END
 $$;
 
--- Quem não é moderação não altera status, reivindicação, CNPJ, cidade nem origem (mudança sensível).
+-- Quem não é moderação não altera status, reivindicação, CNPJ, cidade, origem nem slug (URL estável; mudança
+-- sensível). Renomear a empresa (name) é permitido hoje; passará por moderação na F1-06/F2-03.
 CREATE FUNCTION mc.businesses_restricted_columns_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -116,6 +117,7 @@ BEGIN
        OR NEW.cnpj IS DISTINCT FROM OLD.cnpj
        OR NEW.city_id IS DISTINCT FROM OLD.city_id
        OR NEW.source IS DISTINCT FROM OLD.source
+       OR NEW.slug IS DISTINCT FROM OLD.slug
        OR NEW.published_at IS DISTINCT FROM OLD.published_at THEN
       RAISE EXCEPTION 'campo restrito à moderação' USING ERRCODE = 'insufficient_privilege';
     END IF;

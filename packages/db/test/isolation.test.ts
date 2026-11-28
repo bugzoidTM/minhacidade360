@@ -256,6 +256,7 @@ describe('proprietário', () => {
       `claim_status = 'verificado'`,
       `cnpj = 'AAAAAAAAAAAA00'`,
       `source = 'comerciante'`,
+      `slug = 'url-trocada'`,
       `city_id = '${w.cities.neighbor}'`,
     ]) {
       await expect(
@@ -479,6 +480,22 @@ describe('worker de importação (mc_worker)', () => {
     await expect(as(worker, (tx) => tx.query('SELECT 1 FROM mc.memberships'))).rejects.toThrow(
       /permission denied/,
     );
+  });
+});
+
+describe('sessão: entradas são validadas antes de virar SQL/contexto', () => {
+  it('recusa papel fora da lista e userId que não é UUID (sem tocar no banco)', async () => {
+    await expect(runInSession(t.db, { role: 'postgres' as never }, async () => 1)).rejects.toThrow(
+      /papel de runtime inválido/,
+    );
+    await expect(
+      runInSession(t.db, { role: 'mc_app; DROP SCHEMA mc CASCADE' as never }, async () => 1),
+    ).rejects.toThrow(/papel de runtime inválido/);
+    await expect(
+      runInSession(t.db, { userId: "x'); DROP TABLE mc.users; --" }, async () => 1),
+    ).rejects.toThrow(/userId inválido/);
+    // o esquema continua intacto
+    expect((await t.db.query('SELECT 1 FROM mc.users LIMIT 1')).rows).toHaveLength(1);
   });
 });
 

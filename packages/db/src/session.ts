@@ -15,6 +15,9 @@ export interface Session {
   mfa?: boolean;
 }
 
+const ROLES: readonly RuntimeRole[] = ['mc_app', 'mc_worker'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 class RollbackSignal<T> {
   constructor(readonly value: T) {}
 }
@@ -31,6 +34,11 @@ export async function runInSession<T>(
 ): Promise<T> {
   const role: RuntimeRole | null = session.role === undefined ? 'mc_app' : session.role;
   const commit = options.commit ?? false;
+  // Validação em TEMPO DE EXECUÇÃO: o papel vai interpolado em SET LOCAL ROLE e o usuário vira o contexto
+  // de todas as políticas RLS. Nenhum dos dois pode vir de entrada não validada.
+  if (role !== null && !ROLES.includes(role)) throw new Error('papel de runtime inválido');
+  if (session.userId && !UUID.test(session.userId))
+    throw new Error('userId inválido (esperado UUID)');
   try {
     return await db.transaction(async (tx) => {
       if (role !== null) await tx.exec(`SET LOCAL ROLE ${role}`);
