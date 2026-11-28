@@ -17,16 +17,16 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-04a Perfil público com filtragem de campos e origem/atualização | ✅ | contrato Zod; testes de privacidade (contato/endereço privados, CNPJ nunca) |
 | F1-04b Página SSR do perfil + dados estruturados **só factuais** | ✅ | `apps/web/test/seo.test.ts`; verificador na VPS (`infra/monitoring/verifica-publico.mjs`) |
 | F1-05a Autenticação + MFA (ADR 0004, opção A) | ✅ | `auth.test.ts` (27) + `auth-crypto.test.ts` (13, vetores do RFC 6238); na VPS: verificador + suítes de API/banco em PostgreSQL real — ver §4 |
-| F1-05b Cadastro e **reivindicação** | 🟡 **cadastro ✅, reivindicação ⏳** | conta/sessão prontas; falta prova de vínculo, evidências privadas e decisão da moderação |
-| F1-06a/b Painel administrativo, correções e denúncias | ⏳ | desbloqueado por F1-05a; não iniciado |
+| F1-05b Cadastro e **reivindicação** | ✅ **API** (telas ⏳) | `packages/db/test/claims.test.ts` (22) + `apps/api/test/claims.test.ts` (14); na VPS: banco 119/119, API 87/87 em PostgreSQL real e fluxo ponta a ponta — ver §5 |
+| F1-06a/b Painel administrativo, correções e denúncias | 🟡 fila de reivindicações por API ✅; **telas, edição auditável, denúncias e correções ⏳** | a decisão de pedidos já existe (F1-05b); falta o painel |
 | F1-07a SEO: sitemap só de publicáveis, canonical, robots por ambiente | ✅ | API do sitemap + `sitemap.ts`/`robots.ts`; trava dupla de indexação (build + execução) |
 | F1-07b PWA / F1-07c Analytics / F1-07d WCAG manual / F1-07e CSP com nonce | ⏳ | não iniciados |
 | F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
 | F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; E2E de reivindicação/moderação depende de F1-05/06 |
 
-**A Fase 1 NÃO está concluída.** Prontas: a trilha *dados → busca → perfil → SEO* (leitura pública) e a **autenticação** (conta, sessão, 2º fator).
-Faltam: *reivindicação → moderação → denúncias*, a tela do mapa, PWA/analytics/WCAG/CSP e o onboarding.
+**A Fase 1 NÃO está concluída.** Prontas (só API, sem telas de conta): *dados → busca → perfil → SEO* (leitura pública), **autenticação** e **reivindicação** (pedido → prova → decisão da moderação).
+Faltam: **todas as telas de conta/moderação**, *denúncias e correções*, edição auditável do perfil, a tela do mapa, PWA/analytics/WCAG/CSP e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -77,3 +77,16 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **Limites assumidos** (ADR 0004, "Implementação"): sem verificação de e-mail nem "esqueci a senha" por e-mail (sem e-mail transacional); recuperação = operador
   pelo CLI (`auth.js`); sem WebAuthn, sem lista de dispositivos, sem alerta de login novo; reprocessamento de hash com parâmetros novos não implementado.
 - **Não verificado:** telas de login/cadastro/2º fator (não existem ainda: só a API); desempenho do argon2 sob muitas entradas simultâneas (o limite por IP protege, mas não foi medido).
+
+## 5. Reivindicação de perfil (F1-05b) — verificada em 28/11/2026
+
+- **Testes:** 36 novos (22 no banco, 14 de fluxo HTTP) + 1 de cifragem; total do repositório **361**. Cobrem: só autenticado pede; só empresa pública é reivindicável; limites (5 por pessoa, 3 por empresa);
+  RLS (solicitante e moderação da cidade veem; moderação de outra cidade, administrador sem 2º fator e estranhos não); escrita direta bloqueada; evidências (PDF/JPEG/PNG **pelo conteúdo**, 2 MB, 3 por pedido, gravadas **cifradas**);
+  decisão (poder na cidade, evidência obrigatória, não decide o próprio pedido, motivo obrigatório ao rejeitar); aprovar cria o vínculo e libera `mc.can('business.edit_profile')` só para aquela empresa; rivais encerrados; cancelar apaga as provas; auditoria sem texto livre nem nome de arquivo; retenção.
+- **Na VPS (PostgreSQL 16.15 real):** migração 0014; suíte de **banco 119/119** e de **API 87/87**; `verifica-reivindicacao.mjs` **18/18** (solicitante → PDF → arquivo falso recusado → estranho barrado →
+  moderador baixa o PDF idêntico, decifrado → aprova → selo "verificado" no perfil público). Tudo desfeito depois (0 usuários, pedidos e selos restantes).
+- **Defeito que SÓ o PostgreSQL real revelou:** a paginação da fila repetia pedidos — o cursor passava o horário em milissegundos (`Date` do JavaScript), o PostgreSQL guarda microssegundos e a linha seguinte ao cursor reaparecia.
+  O PGlite (relógio em ms) não mostrava. Corrigido (`cursor_at` em texto com microssegundos). Outro, no meu `REVOKE` em massa: pegava `claim_transition_allowed`, função antiga usada por gatilho — achado pelos testes de isolamento antes do commit.
+- **Limites assumidos (ADR 0010):** sem telas; sem aviso por e-mail (o solicitante consulta "meus pedidos", a moderação consulta a fila); revogar um responsável depois é manual; a limpeza de evidências (`auth.js limpar-evidencias`) ainda **não está agendada**;
+  um único responsável por empresa (disputas = suporte).
+- **Não verificado:** carga de upload (muitos documentos de 2 MB simultâneos) e o tempo de decifrar/baixar arquivos grandes; revisão com olhar jurídico do critério de aprovação (`reivindicacoes.md`).

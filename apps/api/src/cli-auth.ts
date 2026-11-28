@@ -92,7 +92,10 @@ async function main(): Promise<void> {
         await operatorAudit(tx, 'operador_criar_usuario', created.rows[0]!.id);
       });
       console.log(
-        `[auth] usuário criado (${role}). No 1º acesso ele precisará cadastrar o aplicativo autenticador.`,
+        `[auth] usuário criado (${role}).` +
+          (role === 'moderador'
+            ? ' O aplicativo autenticador é opcional para moderador (recomendado).'
+            : ' No 1º acesso ele precisará cadastrar o aplicativo autenticador.'),
       );
     } else if (command === 'redefinir-senha') {
       const id = await userId(db, need(args, '--email'));
