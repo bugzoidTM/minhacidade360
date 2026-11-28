@@ -3,7 +3,7 @@ import { runInSession, seedAll } from '@mc360/db';
 import { createTestDb, type TestDb } from '@mc360/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type BuiltApp } from '../src/app';
-import { AuthKey } from '../src/auth/secrets';
+import { AuthKey } from '../src/auth/keys';
 import type { AuthDeps } from '../src/auth/routes';
 import { codeAt, stepOf } from '../src/auth/totp';
 

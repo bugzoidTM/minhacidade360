@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AuthKey } from './auth/secrets';
+import { AuthKey } from './auth/keys';
 import type { AuthDeps } from './auth/routes';
 
 const Env = z.object({

@@ -25,7 +25,7 @@ import {
   verifyPassword,
 } from './password';
 import * as repo from './repository';
-import { hashToken, newRecoveryCodes, newSessionToken, type AuthKey } from './secrets';
+import { hashToken, newRecoveryCodes, newSessionToken, type AuthKey } from './keys';
 import { generateSecret, matchStep, otpauthUri } from './totp';
 
 export interface AuthDeps {

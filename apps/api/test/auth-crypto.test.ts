@@ -13,7 +13,7 @@ import {
   newRecoveryCodes,
   newSessionToken,
   normalizeRecovery,
-} from '../src/auth/secrets';
+} from '../src/auth/keys';
 import {
   base32Decode,
   base32Encode,

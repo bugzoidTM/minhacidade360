@@ -2,7 +2,7 @@
 // Falha (exit 1) se houver segredo versionável no repositório. Imprime arquivo:linha:regra, nunca o valor.
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanRepo } from './lib/secrets.mjs';
+import { scanRepo } from './lib/varredura-segredos.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const { scanned, findings } = scanRepo(root);

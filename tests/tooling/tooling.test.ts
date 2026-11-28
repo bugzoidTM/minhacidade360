@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error — módulos .mjs sem tipos
 import { evaluate, satisfies } from '../../scripts/lib/licenses.mjs';
 // @ts-expect-error — módulos .mjs sem tipos
-import { scanEnvExample, scanRepo, scanText } from '../../scripts/lib/secrets.mjs';
+import { scanEnvExample, scanRepo, scanText } from '../../scripts/lib/varredura-segredos.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 // Valores montados em tempo de execução para este arquivo não ser detectado como segredo.
