@@ -16,17 +16,17 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-03b Mapa-base PMTiles próprio (ADR 0003, opção A) | ⏳ | decidido; falta gerar o extrato e hospedar; depende do parecer da ODbL |
 | F1-04a Perfil público com filtragem de campos e origem/atualização | ✅ | contrato Zod; testes de privacidade (contato/endereço privados, CNPJ nunca) |
 | F1-04b Página SSR do perfil + dados estruturados **só factuais** | ✅ | `apps/web/test/seo.test.ts`; verificador na VPS (`infra/monitoring/verifica-publico.mjs`) |
-| F1-05a Autenticação + MFA (ADR 0004, opção A) | ⏳ **não iniciada** | decidida; implementação é a próxima etapa |
-| F1-05b Cadastro e reivindicação | ⏳ | depende de F1-05a |
-| F1-06a/b Painel administrativo, correções e denúncias | ⏳ | depende de F1-05a |
+| F1-05a Autenticação + MFA (ADR 0004, opção A) | ✅ | `auth.test.ts` (27) + `auth-crypto.test.ts` (13, vetores do RFC 6238); na VPS: verificador + suítes de API/banco em PostgreSQL real — ver §4 |
+| F1-05b Cadastro e **reivindicação** | 🟡 **cadastro ✅, reivindicação ⏳** | conta/sessão prontas; falta prova de vínculo, evidências privadas e decisão da moderação |
+| F1-06a/b Painel administrativo, correções e denúncias | ⏳ | desbloqueado por F1-05a; não iniciado |
 | F1-07a SEO: sitemap só de publicáveis, canonical, robots por ambiente | ✅ | API do sitemap + `sitemap.ts`/`robots.ts`; trava dupla de indexação (build + execução) |
 | F1-07b PWA / F1-07c Analytics / F1-07d WCAG manual / F1-07e CSP com nonce | ⏳ | não iniciados |
 | F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
 | F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; E2E de reivindicação/moderação depende de F1-05/06 |
 
-**A Fase 1 NÃO está concluída.** Está pronta a trilha *dados → busca → perfil → SEO* (somente leitura pública); falta
-a trilha *identidade → reivindicação → moderação* e o front do mapa.
+**A Fase 1 NÃO está concluída.** Prontas: a trilha *dados → busca → perfil → SEO* (leitura pública) e a **autenticação** (conta, sessão, 2º fator).
+Faltam: *reivindicação → moderação → denúncias*, a tela do mapa, PWA/analytics/WCAG/CSP e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -61,3 +61,19 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **Autenticação, reivindicação, moderação, denúncia, PWA, analytics**: não implementados (ver §1). Os botões
   "Sugerir correção", "Denunciar" e "Sou o dono" **não existem** nas páginas reais até haver funcionalidade por trás.
 - **Medição de 24–72 h** de recursos no stack e **CI no GitHub** (sem repositório remoto).
+
+## 4. Autenticação (F1-05a) — verificada em 28/11/2026
+
+- **Testes:** 40 novos (27 de fluxo HTTP, 13 de criptografia) + 1 de ferramentaria; total do repositório **324**. O fluxo cobre cadastro, login, bloqueio
+  progressivo (5ª falha: 1, 2, 4… 60 min), resposta idêntica para e-mail inexistente × senha errada, CSRF, origem, expiração absoluta/ociosa (equipe 4 h),
+  revogação, limite de 10 sessões, TOTP (cadastro, verificação, **anti-replay**), códigos de recuperação de uso único, 2º fator **obrigatório** para
+  administrador (e o RLS só reconhece o poder com a sessão verificada), troca de senha derrubando as outras sessões, limite por IP e negação de acesso
+  às tabelas de credenciais ao papel da API.
+- **Na VPS (PostgreSQL 16.15 real):** migração 0013 aplicada; `verifica-auth.mjs` 16/16 (tempo de resposta "senha errada" × "e-mail inexistente" = 105 × 98 ms);
+  suíte de **banco 97/97** e de **API 72/72** executadas contra o servidor real. Node 24.22.3 da imagem tem `crypto.argon2`.
+- **Defeitos que a verificação pegou (corrigidos):** (1) o bloqueio progressivo estourava o `integer` a partir da ~36ª falha (login viraria erro 500) — expoente limitado;
+  (2) **`auth/secrets.ts` e `scripts/lib/secrets.mjs` nunca foram versionados**: o `.gitignore` da raiz do El-OS tem `secrets.*`. O gate local passou porque os arquivos estavam no disco;
+  o build limpo na VPS acusou. O segundo vinha da Fase 0 (o `check-secrets` não funcionaria num checkout limpo). Renomeados e coberto por teste novo (`fontes-versionadas.test.ts`).
+- **Limites assumidos** (ADR 0004, "Implementação"): sem verificação de e-mail nem "esqueci a senha" por e-mail (sem e-mail transacional); recuperação = operador
+  pelo CLI (`auth.js`); sem WebAuthn, sem lista de dispositivos, sem alerta de login novo; reprocessamento de hash com parâmetros novos não implementado.
+- **Não verificado:** telas de login/cadastro/2º fator (não existem ainda: só a API); desempenho do argon2 sob muitas entradas simultâneas (o limite por IP protege, mas não foi medido).

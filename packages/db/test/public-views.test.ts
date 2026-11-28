@@ -129,13 +129,17 @@ describe('as views públicas = a política pública do RLS (visitante anônimo)'
 
 describe('a visão pública não depende de quem pergunta', () => {
   const viewsSql = PAIRS.map(([, view]) => view);
+  // um cliente `pg` não aceita consultas concorrentes dentro da mesma transação
+  const sequential = async (tx: SqlExecutor) => {
+    const out: string[][] = [];
+    for (const q of viewsSql) out.push(await keys(tx, q));
+    return out;
+  };
   it('admin, moderador da cidade e consumidor veem as MESMAS linhas que o anônimo', async () => {
-    const anon = await as({}, async (tx) => Promise.all(viewsSql.map((q) => keys(tx, q))));
+    const anon = await as({}, async (tx) => sequential(tx));
     for (const user of [w.users.admin, w.users.modTdf, w.users.consumer, w.users.ownerA1]) {
       const mfa = user === w.users.admin;
-      const seen = await as({ userId: user, mfa }, async (tx) =>
-        Promise.all(viewsSql.map((q) => keys(tx, q))),
-      );
+      const seen = await as({ userId: user, mfa }, async (tx) => sequential(tx));
       expect(seen).toEqual(anon);
     }
   });

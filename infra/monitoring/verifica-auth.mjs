@@ -2,6 +2,8 @@
 /**
  * Verificação ponta a ponta da autenticação contra uma API em execução (staging/teste interno), sem dependências.
  *   API=http://mc360_api:4000 node verifica-auth.mjs        [EXPECT_SECURE=true para HTTPS]
+ * Atenção: a conta de teste leva no máximo 4 senhas erradas (a 5ª bloquearia a conta, de propósito) e a
+ * verificação usa 9 pedidos às rotas de entrada (limite padrão: 10 por IP por minuto). Rode no máximo 1× por minuto.
  * Cria UMA conta de teste (`verifica-<hora>@exemplo.test`, com senha aleatória); ao final, o operador apaga com:
  *   DELETE FROM mc.users WHERE email LIKE 'verifica-%@exemplo.test';
  * Não imprime senha, token nem cookie.
@@ -93,10 +95,11 @@ check(
     wrong.json.error?.message === ghost.json.error?.message,
   'as duas respostas são idênticas (não revela quais e-mails existem)',
 );
-const timeOf = async (b) => {
+// 2 amostras por caso: o limite por IP é de 10 pedidos/min nas rotas de entrada (esta verificação usa 9).
+const timeOf = async (body) => {
   const t = [];
-  for (let i = 0; i < 4; i += 1) t.push((await call('POST', '/v1/auth/login', { body: b })).ms);
-  return t.sort((a, b2) => a - b2)[1];
+  for (let i = 0; i < 2; i += 1) t.push((await call('POST', '/v1/auth/login', { body })).ms);
+  return (t[0] + t[1]) / 2;
 };
 const tWrong = await timeOf({ email, password: 'senha errada de propósito' });
 const tGhost = await timeOf({

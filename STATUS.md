@@ -7,10 +7,10 @@
 | Fase | Estado |
 |---|---|
 | **Fase 0 — Fundação** | ✅ **Aprovada pelo dono em 28/11/2026.** Lacunas "PostgreSQL real / Docker / Swarm" fechadas num **teste interno na VPS** (ver abaixo) |
-| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Pronta a trilha de **leitura pública** (importação idempotente → busca → perfil → SEO). **Não iniciadas:** autenticação, reivindicação, painel de moderação, tela do mapa com dados reais, PWA, analytics, onboarding |
+| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Prontas: **leitura pública** (importação idempotente → busca → perfil → SEO) e **autenticação** (conta, sessão, TOTP; só a API, sem telas). **Não iniciadas:** reivindicação, painel de moderação, denúncias, tela do mapa com dados reais, telas de login, PWA, analytics, onboarding |
 | Fases 2–7 | Não iniciadas |
 
-Verificação local: `pnpm verify` ✔ — **283 testes**, build, smoke do bundle, segredos, licenças.
+Verificação local: `pnpm verify` ✔ — **324 testes**, build, smoke do bundle, segredos, licenças.
 Estado por ticket, medições e lacunas: [`docs/qa/f1-evidencias.md`](docs/qa/f1-evidencias.md) · F0: [`docs/qa/f0-evidencias.md`](docs/qa/f0-evidencias.md) (§7 = VPS).
 
 ## O que roda na VPS agora (teste interno, autorizado em 28/11/2026)
@@ -26,7 +26,7 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 |---|---|
 | Arquitetura e protótipo da F0 | ✅ **Aprovada** → F1 liberada |
 | Mapa-base (ADR 0003) | ✅ **A — PMTiles próprio** (parecer jurídico da ODbL ainda pendente) |
-| Autenticação (ADR 0004) | ✅ **A — biblioteca dentro da API sobre o nosso Postgres** |
+| Autenticação (ADR 0004) | ✅ **A — biblioteca dentro da API sobre o nosso Postgres** — **implementada** (F1-05a) |
 | Teste na VPS | ✅ **Autorizado como teste interno** (sem domínio, DNS, exposição pública nem gasto) |
 
 ## Pendências do dono
@@ -38,11 +38,12 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 | 3 | **Domínio, marca/INPI** e **repositório remoto** privado (`bugzoidTM/minhacidade360`) | Verificar marca/domínio antes de investir em identidade; sem repositório remoto o CI nunca roda |
 | 4 | **Staging público** (subdomínio + TLS) e **abrir uma cidade ao público** | Só depois de F1-05/06 (moderação) e do item 1 |
 | 5 | **Orçamento mensal** (backup externo, e-mail transacional) | R$ 0 em serviços novos, exceto backup externo |
-| 6 | **O stack de teste continua ligado na VPS?** | Manter durante a F1 (custa ~140 MB); remover se preferir |
+| 6 | **O stack de teste continua ligado na VPS?** | Manter durante a F1 (custa ~160 MB); remover se preferir |
+| 7 | **E-mail transacional** (verificar e-mail, "esqueci a senha", avisos) | Decidir junto com o orçamento; sem ele a recuperação de conta é pelo operador |
 
 ## Próximos passos (em ordem de dependência)
 
-1. **F1-05a** autenticação (argon2id nativo do Node, sessão por cookie, TOTP para administrador) → **F1-05b** reivindicação → **F1-06** painel e denúncias.
+1. **F1-05b** reivindicação (prova de vínculo, evidências privadas, decisão da moderação) → **F1-06** painel de moderação, correções e denúncias → telas de login/cadastro/2º fator.
 2. **F1-03** tela do mapa consumindo `/map/pins` (agrupamento no cliente) e **F1-03b** extrato PMTiles (após o parecer).
 3. **F1-07b–e** PWA, analytics sem dado pessoal, auditoria WCAG manual, CSP com *nonce*; **F1-T1** OpenAPI; **F1-08** landing/onboarding.
 4. Medição de 24–72 h de recursos no stack; CI real (depende do repositório remoto).
@@ -66,3 +67,4 @@ registros do El-OS: `00-core/estado/minhacidade360/` e `10-inbox/pendencias/minh
 | 28/11/2026 | Dono aprova a F0, escolhe PMTiles e auth na API, autoriza teste na VPS |
 | 28/11/2026 | VPS: imagens construídas, suíte de banco 87/87 em PostgreSQL real, backup/restauração real, stack interno no ar |
 | 28/11/2026 | F1 (leitura pública): ETL idempotente, busca/perfil/pins/sitemap, páginas SSR; busca p95 61 ms a 20 req/s com 12 mil perfis; ADR 0009 (views públicas) |
+| 28/11/2026 | F1-05a autenticação: argon2id, sessão por cookie + CSRF, bloqueio progressivo, TOTP + recuperação, 2º fator obrigatório para administrador; CLI do operador; verificada em PostgreSQL real na VPS (banco 97/97, API 72/72) |
