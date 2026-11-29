@@ -49,6 +49,9 @@ Registro por fonte: versão, licença/termos **como lidos**, campos publicáveis
 
 ## 5. Amostra real de 100 registros (gate F0)
 
-**Pendente de autorização do dono** (download em streaming do CNPJ) e do parecer ⚖️ sobre a licença. O pipeline
-está pronto e foi validado com 20.000 registros **sintéticos** no layout oficial
-(`docs/qa/amostra-100-registros.md`). Nenhum dado real foi baixado ou publicado.
+**Feita em 29/11/2026** com autorização do dono ("sim, com atribuição à Receita"; MEI só quando o próprio dono
+pedir): edição **2026-11** da Receita, recorte de Teixeira de Freitas, amostra de 100 auditada e **1.545 candidatos**
+gravados para a moderação — nada publicado (a cidade segue em preparação). Detalhes, funil e achados:
+`docs/qa/f1-evidencias.md` §13. Atribuição exibida: "Cadastro público de CNPJ (Receita Federal)"; a proveniência de
+cada registro guarda a edição e a licença. Antes disso o pipeline foi validado com 20.000 registros **sintéticos**
+(`docs/qa/amostra-100-registros.md`).

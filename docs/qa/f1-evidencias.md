@@ -181,3 +181,28 @@ CNPJ com atribuição à Receita; MEI só quando o dono pedir; nome MinhaCidade3
 - **Na VPS (`mc360-api:f16`, `mc360-web:f10`, esquema 0019):** "2 migrações aplicadas"; API inicia com `mail: smtp email-stalwart:587`; `verifica-publico.mjs` **49/49** (telas novas noindex; rota de "esqueci a senha" ligada sem enviar nada). Conta `nao-responda@nutef.com` (Stalwart, conta `u`) criada com senha gerada na VPS e guardada só no secret `mc360_smtp_pass`; `copia-dono.py mostrar` = todas as 8 caixas copiando. **Envio real** (`enviar-confirmacao` para a conta do dono): Stalwart → `mta5.am0.yahoodns.net`, STARTTLS TLS 1.3, **`250 ok dirdel`**.
 - **Backup local:** `backup-diario.sh` (04:15): dump cifrado de 6,2 MB em `/root/backups/mc360`; chave em `/root/minhacidade360-segredos/backup.key` (0600). Cópia externa: falta o dono habilitar o R2 (camada gratuita).
 - **Limites:** o `enviar-confirmacao` da imagem f16 precisa do login da API (`mc360_db_app`) — o código já corrige (`as: 'operador'`) para a próxima imagem; entrega a Hotmail/Outlook depende da ponte `hostgator-ms` (até 22/01/2027); "ok dirdel" do Yahoo não garante caixa de entrada (conferir o spam na primeira mensagem).
+
+## 13. Carga real do CNPJ de Teixeira de Freitas como candidatos (F1-01c) — 29/11/2026
+
+Autorização do dono: "1. a) sim, com atribuição à Receita e b) só quando o dono reivindicar" (29/11/2026).
+
+- **Fonte:** Receita Federal, pasta mensal **2026-11** (publicada em 16/11/2026), WebDAV público
+  (`arquivos.receitafederal.gov.br`, endereço conferido ao vivo). Código do município na Receita: **3993** (IBGE 2931350).
+- **Recorte** (`infra/etl/recortar-cnpj.sh`, VPS, 5 conexões, ~30 min para ~7,3 GB; cada arquivo apagado depois de
+  usado): 28.236 estabelecimentos, 27.937 empresas e 21.692 linhas do Simples (SHA-256 no relatório do job).
+- **Funil do pipeline:** 28.236 lidos → baixadas 12.686, inaptas 4.874, suspensas 63, sem situação 18, no exterior 211,
+  CNAE fora das categorias do piloto 4.686 → 5.698 → **4.153 na quarentena** (MEI e possível pessoa física) e
+  **1.545 candidatos** (todos com endereço publicável e CEP; 162 filiais; 7 duplicidades prováveis no pipeline, 13
+  suspeitas marcadas na gravação). Maiores categorias: farmácias e saúde 366, construção 294, alimentação 207,
+  comércio geral 207, oficinas 151.
+- **Auditoria da amostra de 100** (37 candidatos, 63 quarentena): nenhum CPF em nome de candidato; as 63 da quarentena
+  são todas MEI/pessoa física (inclusive a única com nome fantasia — regra "MEI só com o dono" funcionando).
+  Achados para a moderação: um nome com "Falida" (situação ativa na Receita), duas categorias duvidosas
+  ("Universo da Saude" em vestuário, "Talher Talher" em serviços domésticos) e nomes sem acento (a Receita grava em
+  maiúsculas sem acento).
+- **Gravação** (`etl.js importar`, `MC_CNPJ_CARGA_REAL=autorizada`, login `mc_etl`): 1.545 inseridos, 0 colisões de
+  slug, 0 sem categoria, 4.153 na quarentena; todos `importado` (candidatos). Cidade continua **em preparação**.
+- **Nada público:** verificador 49/49; por fora, `/teixeira-de-freitas`, `/api/v1/cities/teixeira-de-freitas` e a
+  busca da cidade devolvem 404. Revisão dos candidatos: fila da moderação (o dono modera).
+- **Arquivos na VPS:** recorte em `/root/minhacidade360-cnpj/2026-11-3993/` (CSV + `recorte.json`) e ensaio com a
+  amostra em `auditoria/` (pasta 0700) — dados de empresas, nunca publicar em massa.

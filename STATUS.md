@@ -30,7 +30,7 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 | Teste na VPS | ✅ **Autorizado como teste interno** (28/11) e, em 29/11, **staging público** em `minhacidade360.nutef.com` |
 | ODbL do mapa-base (29/11) | ✅ **A — leitura técnica aceita** sem parecer formal: recorte do OSM sem alteração, separado das empresas, atribuição e recorte para baixar — **implementado (F1-03b)** |
 | Abertura da cidade (29/11) | ✅ **a — ação única do administrador** que publica os aprovados com relatório — **implementada (F1-06d)**; abrir continua exigindo pedido expresso |
-| Dados do CNPJ (29/11) | ✅ **Usar, com atribuição à Receita Federal**; **MEI só vai ao ar quando o próprio dono pedir** (a importação nunca o torna candidato) — regra implementada; recorte real de Teixeira de Freitas (mês 2026-11) em andamento como **candidatos, nunca públicos** |
+| Dados do CNPJ (29/11) | ✅ **Usar, com atribuição à Receita Federal**; **MEI só vai ao ar quando o próprio dono pedir** (a importação nunca o torna candidato) — regra implementada; **1.545 candidatos reais de Teixeira de Freitas** (edição 2026-11) gravados para a moderação — **nada público** |
 | Nome e domínio (29/11) | ✅ **MinhaCidade360**, no domínio da Nutef (`minhacidade360.nutef.com`) |
 | Orçamento (29/11) | ✅ **R$ 0**: e-mail pelo servidor próprio da Nutef; backup externo só em camada gratuita |
 | E-mail do sistema (29/11) | ✅ **Ligar agora** — **implementado (migração 0019)**: confirmar e-mail, "esqueci a senha" e aviso das decisões, remetente `nao-responda@nutef.com` |
@@ -47,7 +47,7 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 
 ## Próximos passos (em ordem de dependência)
 
-1. Carga real do CNPJ de Teixeira de Freitas como candidatos (recorte em andamento na VPS) e auditoria da amostra de 100; depois, revisão dos candidatos pelo dono na fila da moderação.
+1. Revisão dos 1.545 candidatos reais de Teixeira de Freitas pelo dono na fila da moderação (achados da auditoria: nomes com "Falida", categorias duvidosas, nomes sem acento — `docs/qa/f1-evidencias.md` §13); regra automática para sinalizar "falida/em liquidação" no nome.
 2. Pendências pequenas: copiar campos entre perfis duplicados (hoje a pessoa copia no editor), varredura de duplicidade como job quando a cidade crescer (10 s com 7,4 mil perfis), QR code e "desativar 2º fator" na segurança, E2E automatizado (Playwright).
 3. Mapa na edição da moderação: marcar o pin clicando no mapa com ruas (hoje a coordenada é colada); recortes das próximas cidades com `infra/tiles/gerar-recorte.sh`.
 4. **F1-07b–d** PWA, analytics sem dado pessoal, auditoria WCAG manual; **F1-T1** OpenAPI; **F1-T2** E2E; **F1-08** landing/onboarding; fixar as ações do GitHub por SHA (ADR 0001).
@@ -80,4 +80,4 @@ registros do El-OS: `00-core/estado/minhacidade360/` e `10-inbox/pendencias/minh
 | 29/11/2026 | CI do GitHub verde (restauração com cliente 16 da imagem do servidor); F1-03a mapa público da cidade (pins da janela visível + lista acessível, contorno do IBGE); 556 testes; VPS: verificador 42/42 |
 | 29/11/2026 | F1-07e CSP com nonce por requisição (ADR 0013): scripts sem `'unsafe-inline'`, todas as páginas dinâmicas; 564 testes; HTML injetado com `onerror` bloqueado no build de produção; VPS: verificador 45/45; CI verde |
 | 29/11/2026 | Decisões do dono (ODbL "A", abertura "a", staging). Staging público em minhacidade360.nutef.com; F1-06d abertura da cidade (migração 0017); F1-03b mapa com ruas (recorte OSM de 3,7 MB servido em /tiles); 576 testes |
-| 29/11/2026 | Respostas do dono (CNPJ com atribuição, MEI só com o dono, R$ 0, e-mail "ligar agora", 12 meses, dono modera): retenção (0018) e e-mail do sistema (0019) no ar com `nao-responda@nutef.com`; backup local diário; recorte real do CNPJ de Teixeira de Freitas iniciado; 610 testes |
+| 29/11/2026 | Respostas do dono (CNPJ com atribuição, MEI só com o dono, R$ 0, e-mail "ligar agora", 12 meses, dono modera): retenção (0018) e e-mail do sistema (0019) no ar com `nao-responda@nutef.com`; backup local diário; **carga real do CNPJ**: 1.545 candidatos de Teixeira de Freitas (cidade segue fechada); 610 testes |
