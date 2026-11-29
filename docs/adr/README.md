@@ -17,5 +17,6 @@ código não presume a escolha.
 | [0009](0009-superficie-publica-por-views.md) | Superfície pública de leitura por views (RLS nas tabelas) | Aceita | engenharia |
 | [0010](0010-reivindicacao-de-perfil.md) | Reivindicação de perfil: decisão no banco, evidência cifrada | Aceita | engenharia |
 | [0011](0011-moderacao-edicao-correcoes-denuncias.md) | Moderação: edição auditável, correções, denúncias e despublicação imediata | Aceita | engenharia |
+| [0012](0012-revisao-candidatos-duplicidades-cadastro.md) | Revisão de candidatos, duplicidades (com redirecionamento) e dados cadastrais pela moderação | Aceita | engenharia |
 
 Mudança de decisão = nova ADR que **substitui** a anterior (não se reescreve ADR aceita).

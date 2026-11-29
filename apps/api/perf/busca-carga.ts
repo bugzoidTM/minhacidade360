@@ -12,7 +12,7 @@
  *   (sem TEST_DATABASE_URL usa o PostgreSQL embutido: serve só para conferir o script, não os tempos)
  */
 import { randomBytes } from 'node:crypto';
-import { createPgExecutor, seedAll, type SqlExecutor } from '@mc360/db';
+import { createPgExecutor, runInSession, seedAll, type SqlExecutor } from '@mc360/db';
 import { createTestDb } from '@mc360/db/testing';
 import { bufferSource, generateSynthetic, persistPipelineResult, runPipeline } from '@mc360/etl';
 import { foldText } from '@mc360/domain';
@@ -135,7 +135,7 @@ async function main(): Promise<void> {
     const cityId = city.rows[0]!.id;
 
     const t0 = performance.now();
-    let report: { inserted: number; quarantined: number };
+    let report: { inserted: number; quarantined: number; duplicateSuspects?: number };
     if (ORIGEM === 'etl') {
       // Caminho completo do ETL (lento: uma transação de ~12 consultas por empresa).
       const set = generateSynthetic({
@@ -165,6 +165,18 @@ async function main(): Promise<void> {
         batchSize: 500,
       });
       log(`ETL: ${report.inserted} empresas gravadas`);
+      // Duplicidade (F1-06c): a carga já rodou a varredura; mede uma varredura completa de novo (nada novo a gravar,
+      // mas compara todos os blocos da cidade) como o worker faz ao fim de cada importação.
+      const dupStart = performance.now();
+      const dup = await runInSession(
+        db,
+        { role: 'mc_worker' },
+        (tx) => tx.query<{ n: number }>('SELECT mc.duplicates_detect($1) AS n', [cityId]),
+        { commit: true },
+      );
+      log(
+        `duplicidade: ${report.duplicateSuspects ?? 0} suspeita(s) na carga; nova varredura em ${Math.round(performance.now() - dupStart)} ms (${dup.rows[0]?.n ?? 0} nova(s))`,
+      );
       await db.query(`UPDATE mc.businesses SET status = 'em_revisao' WHERE city_id = $1`, [cityId]);
       await db.query(`UPDATE mc.businesses SET status = 'publicado' WHERE city_id = $1`, [cityId]);
       await db.query(

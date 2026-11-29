@@ -1,13 +1,38 @@
-# Moderação — correções, denúncias e perfis fora do ar (F1-06)
+# Moderação — candidatos, duplicidades, correções, denúncias e perfis fora do ar (F1-06/F1-06c)
 
 **Quem decide:** moderador da cidade (ou administrador com 2º fator, ou operador regional). O vínculo é concedido pelo operador (`contas-e-acesso.md`). **Toda decisão é de uma pessoa; nada acontece sozinho** — nem a quantidade de denúncias tira um perfil do ar.
-Painel: `/moderacao/<cidade>` (atalho em `/conta`), uma aba por fila: **Pedidos de posse** (ver `reivindicacoes.md`), **Correções**, **Denúncias** e **Perfis fora do ar**.
+Painel: `/moderacao/<cidade>` (atalho em `/conta`), uma aba por fila: **Pedidos de posse** (ver `reivindicacoes.md`), **Correções**, **Denúncias**, **Candidatos**, **Duplicidades** e **Perfis fora do ar**. Cidade **em preparação** mostra só Candidatos e Duplicidades (as outras filas dependem de perfil público).
+
+## Candidatos (cadastros importados)
+
+Nada importado vai ao ar sozinho. Para cada candidato:
+
+1. Confira **categoria**, **endereço** e **contatos** e os **sinais do importador** (ex.: "Pode ser pessoa física", "Filial", "Sem CEP"). Faltou ou está errado → **Editar dados** (nome, categoria, endereço, pin; motivo obrigatório).
+2. **Aprovar** decide se o **endereço comercial fica público** (vem marcado, exceto quando pode ser pessoa física). Só publique endereço de possível pessoa física se conferiu que é ponto comercial (placa, fachada, o próprio dono) e escreva o que conferiu.
+3. Sem endereço público **e** sem contato público o perfil não vai ao ar: publique o endereço ou cadastre um contato antes.
+4. Em **cidade aberta**, aprovar publica na hora. Em **cidade em preparação**, o perfil fica "Aprovado, aguardando a cidade" e só entra no ar quando a cidade for aberta (decisão da NUTEF; a publicação em massa na abertura ainda não existe).
+5. **Arquivar** (fechou, não atende o público): motivo obrigatório; a importação seguinte pode trazer de volta. **Suprimir** (residência, fora de escopo, pedido do titular): arquiva **e impede a volta** pela importação. Na dúvida sobre dado pessoal, suprima.
+
+## Duplicidades
+
+O sistema só **aponta** suspeitas (mesmo telefone, mesmo CEP e número, nome parecido, até 150 m no mapa), com a semelhança em palavras e os motivos. Roda sozinho ao fim de cada importação; o botão "Procurar duplicidades agora" refaz a busca (por exemplo, depois de corrigir endereços).
+
+1. Compare os dois lados (CNPJ, endereço, telefones, quem tem responsável). **CNPJs diferentes** = em regra estabelecimentos distintos (matriz e filial): só marque "mesma empresa" se for o mesmo ponto com cadastro repetido.
+2. **São a mesma empresa**: escolha qual **fica** (o sistema não deixa arquivar o que tem responsável ou pedido de posse, nem o que está no ar mantendo um que não está) e explique (≥ 10). O outro é arquivado, suprimido e o **endereço antigo da página redireciona** para o que ficou. **Nada é copiado sozinho**: antes de confirmar, copie no editor contatos/horários que só o outro tinha.
+3. **São empresas diferentes**: observação opcional. O par não volta a aparecer.
+
+## Dados cadastrais (nome, categoria, endereço, pin)
+
+Editor do perfil → seção **Dados cadastrais (moderação)**. O endereço da página (URL) não muda quando o nome muda.
+- **Pin**: não há busca automática de coordenadas. Confira o ponto num mapa e cole "latitude, longitude" (ex.: `-17.5393, -39.7437`); escolha *exata* (a porta) ou *aproximada* (o quarteirão). Ponto fora do município é recusado.
+- Mudou o endereço de quem já tem pin: **marque o novo ponto**, **remova o pin** ou marque "conferi no mapa: o pin continua no lugar certo". Sem isso o sistema recusa (o mapa mentiria).
+- Motivo obrigatório (10–500); fica no histórico com antes/depois.
 
 ## Correções sugeridas
 
 1. Leia o que a pessoa propõe e **confira por outro caminho** (visita, telefone do estabelecimento, página oficial). Nome de quem sugeriu e e-mail aparecem só para você; não os repasse.
 2. Para **descrição, contato e horário**: abra "Editar o perfil", aplique a mudança (fica no histórico como "Moderação", com antes/depois) e só então **Aceitar**. Aceitar significa "já apliquei": o sistema não aplica o texto sozinho.
-3. Para **nome, endereço e categoria**: ainda **não há tela** (precisa de geocodificação e conferência no mapa, F1-06c). Hoje: rejeite com "ainda não conseguimos alterar este dado pelo site" *ou* deixe em análise e peça ao operador; **não aceite sem aplicar**.
+3. Para **nome, endereço e categoria**: aplique em "Editar o perfil" → **Dados cadastrais** (endereço com pin: confira o ponto no mapa) e só então aceite. **Não aceite sem aplicar**.
 4. Rejeitar exige motivo de 10 a 500 caracteres e a pessoa **lê o texto**: seja específico e amigável ("Não conseguimos confirmar este telefone; se for seu, envie…" — nunca acusação).
 5. Dono e moderação não sugerem correção: editam direto.
 
@@ -39,4 +64,4 @@ Cada mudança de perfil e cada suspensão/reabertura fica em `mc.business_histor
 
 ## Limites desta etapa
 
-Sem aviso por e-mail ao autor (ele consulta `/conta/pedidos`); sem edição de nome/endereço/categoria pela moderação; sem duplicidades e sem fila de revisão de candidatos (F1-06c); correções e denúncias decididas ainda **não têm prazo de retenção implementado** (proposta: 12 meses; decisão do dono); sem SLA nem alerta de fila parada (acompanhe `Em análise`).
+Sem aviso por e-mail ao autor (ele consulta `/conta/pedidos`); sem publicação em massa dos aprovados na abertura da cidade; sem geocodificação automática (pin à mão); duplicidade não copia campos (a pessoa copia no editor); correções e denúncias decididas ainda **não têm prazo de retenção implementado** (proposta: 12 meses; decisão do dono); sem SLA nem alerta de fila parada (acompanhe `Em análise`).

@@ -303,3 +303,43 @@ a.mc-chip[aria-current='true'] {
   padding: var(--mc-s3);
   border-bottom: 1px solid var(--mc-line);
 }
+
+/* revisão de candidatos e duplicidades (F1-06c) */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--mc-s1) var(--mc-s3);
+  margin: 0;
+}
+.facts dt {
+  font-weight: 700;
+  color: var(--mc-text-soft);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.flag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dup-sides {
+  display: grid;
+  gap: var(--mc-s3);
+}
+@media (min-width: 48rem) {
+  .dup-sides {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dup-side {
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-radius);
+  padding: var(--mc-s3);
+  min-inline-size: 0;
+}
+.pin-options {
+  display: grid;
+  gap: var(--mc-s2);
+}

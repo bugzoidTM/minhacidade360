@@ -41,6 +41,8 @@ export interface PersistReport {
   slugCollisions: number;
   categoryMissing: number;
   quarantined: number;
+  /** Suspeitas de duplicidade NOVAS na cidade depois da carga (só sinaliza; quem decide é a moderação). */
+  duplicateSuspects: number;
 }
 
 const PROVENANCE_CONFIDENCE = {
@@ -81,6 +83,8 @@ async function persistCandidate(
   report: PersistReport,
 ): Promise<void> {
   const hash = candidateHash(c);
+  // Sinais do pipeline para a fila de revisão (nunca públicos).
+  const flags = [...new Set(c.flags)].sort();
 
   const suppressed = await tx.query(`SELECT 1 FROM mc.suppressions WHERE cnpj = $1`, [c.cnpj]);
   if (suppressed.rows.length > 0) {
@@ -127,13 +131,11 @@ async function persistCandidate(
   let businessId: string;
   if (existing) {
     businessId = existing.id;
-    if (existing.name !== c.name) {
-      await tx.query(`UPDATE mc.businesses SET name = $2, source_updated_at = $3 WHERE id = $1`, [
-        businessId,
-        c.name,
-        c.provenance.collectedAt,
-      ]);
-    }
+    await tx.query(
+      `UPDATE mc.businesses SET name = $2, source_updated_at = $3, import_flags = $4::text[]
+        WHERE id = $1 AND (name IS DISTINCT FROM $2 OR import_flags IS DISTINCT FROM $4::text[])`,
+      [businessId, c.name, c.provenance.collectedAt, flags],
+    );
     report.updated += 1;
   } else {
     const like = `${c.slug}-%`;
@@ -144,9 +146,9 @@ async function persistCandidate(
     const slug = uniqueSlug(c.slug, new Set(taken.rows.map((r) => r.slug)));
     if (slug !== c.slug) report.slugCollisions += 1;
     const created = await tx.query<{ id: string }>(
-      `INSERT INTO mc.businesses (city_id, cnpj, name, slug, status, source, source_updated_at)
-       VALUES ($1, $2, $3, $4, 'importado', $6, $5) RETURNING id`,
-      [cityId, c.cnpj, c.name, slug, c.provenance.collectedAt, source],
+      `INSERT INTO mc.businesses (city_id, cnpj, name, slug, status, source, source_updated_at, import_flags)
+       VALUES ($1, $2, $3, $4, 'importado', $6, $5, $7::text[]) RETURNING id`,
+      [cityId, c.cnpj, c.name, slug, c.provenance.collectedAt, source, flags],
     );
     businessId = created.rows[0]!.id;
     report.inserted += 1;
@@ -261,6 +263,7 @@ export async function persistPipelineResult(
     slugCollisions: 0,
     categoryMissing: 0,
     quarantined: result.quarantine.length,
+    duplicateSuspects: 0,
   };
   const worker = { role: 'mc_worker' as const };
 
@@ -297,6 +300,10 @@ export async function persistPipelineResult(
       db,
       worker,
       async (tx) => {
+        // Duplicidade: compara a cidade inteira (não só esta carga) e grava SUSPEITAS para a moderação.
+        // Par já decidido não reabre; nada é mesclado nem arquivado aqui.
+        const dup = await tx.query<{ n: number }>('SELECT mc.duplicates_detect($1) AS n', [cityId]);
+        report.duplicateSuspects = Number(dup.rows[0]?.n ?? 0);
         await tx.query(`DELETE FROM mc.ingestion_quarantine WHERE job_id = $1`, [jobId]);
         // A execução mais recente da MESMA versão da fonte substitui a quarentena das anteriores
         // (o id do job muda a cada coleta; sem isto, reexecutar duplicaria a fila de revisão).

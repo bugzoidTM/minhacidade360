@@ -936,7 +936,10 @@ describe('integridade geral da 0015', () => {
       const { loadMigrations, migrateUp, migrateDown } = await import('../src');
       const all = loadMigrations();
       await migrateUp(fresh.db, all);
-      await migrateDown(fresh.db, all, { steps: 1 });
+      // Desfaz a 0015 e tudo o que veio depois dela (as migrações seguintes dependem das tabelas da 0015).
+      await migrateDown(fresh.db, all, {
+        steps: all.length - all.findIndex((m) => m.id === '0015'),
+      });
       const left = (
         await fresh.db.query<{ n: string }>(
           `SELECT count(*)::text n FROM pg_class WHERE relnamespace = 'mc'::regnamespace AND relname IN ('business_history', 'corrections', 'reports')`,

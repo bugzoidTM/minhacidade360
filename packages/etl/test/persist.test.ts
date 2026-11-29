@@ -274,6 +274,43 @@ describe('persistência idempotente do ETL (F1-01a)', () => {
     expect(await slugOf(second.cnpj)).toBe('padaria-colisao-2');
   }, 120_000);
 
+  it('grava os sinais do pipeline para a revisão e sinaliza duplicidade ao fim da carga (sem decidir nada)', async () => {
+    const address = {
+      street: 'Rua Teste Duplicidade',
+      number: '77',
+      complement: null,
+      neighborhood: 'Centro',
+      postalCode: '45999077',
+    };
+    const a = fake(5, {
+      name: 'Quitanda Gêmea',
+      slug: 'quitanda-gemea',
+      address,
+      flags: ['sem_cep', 'filial', 'filial'],
+    });
+    const b = fake(6, { name: 'Quitanda Gemea', slug: 'quitanda-gemea', address });
+    const report = await persist(withCandidates([a, b], '2'));
+    expect(report.inserted).toBe(2);
+    expect(report.duplicateSuspects).toBeGreaterThanOrEqual(1);
+    const flags = (
+      await t.db.query<{ import_flags: string[] }>(
+        `SELECT import_flags FROM mc.businesses WHERE cnpj = $1`,
+        [a.cnpj],
+      )
+    ).rows[0]!.import_flags;
+    expect(flags).toEqual(['filial', 'sem_cep']);
+    const pair = await count(
+      `SELECT count(*) n FROM mc.duplicate_suspects d
+         JOIN mc.businesses x ON x.id = d.business_a JOIN mc.businesses y ON y.id = d.business_b
+        WHERE ARRAY[x.cnpj, y.cnpj] @> ARRAY[$1, $2]::text[] AND d.status = 'aberta'`,
+      [a.cnpj, b.cnpj],
+    );
+    expect(pair).toBe(1);
+    // Nada foi arquivado nem mesclado; reexecutar não cria suspeita nova.
+    expect(await count(`SELECT count(*) n FROM mc.businesses WHERE status = 'arquivado'`)).toBe(0);
+    expect((await persist(withCandidates([a, b], '2'))).duplicateSuspects).toBe(0);
+  }, 120_000);
+
   it('o worker NÃO consegue publicar nada, nem por engano na importação', async () => {
     await expect(
       runInSession(

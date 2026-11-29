@@ -10,6 +10,7 @@ import type { AuthApi } from '../auth/routes';
 import { findPublicBusinessId } from '../claims/repository';
 import { findCity } from '../directory/repository';
 import { errorBody } from '../http';
+import { readCore } from '../review/repository';
 import * as repo from './repository';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -244,6 +245,8 @@ export async function registerModerationRoutes(
       const b = await managed(req, reply, ctx);
       if (!b) return reply;
       const p = await repo.readProfile(db, ctx, b.id);
+      // Dados cadastrais (nome, categoria, endereço, pin, sinais do importador): só para a moderação.
+      const core = b.can_moderate ? await readCore(db, ctx, b.id) : null;
       return reply.send({
         business: {
           slug: b.slug,
@@ -253,6 +256,7 @@ export async function registerModerationRoutes(
           city: { slug: b.city_slug, name: b.city_name },
         },
         access: b.can_moderate ? 'moderacao' : 'proprietario',
+        ...(core ? { core } : {}),
         description: p.description,
         contacts: p.contacts,
         hours: p.hours,

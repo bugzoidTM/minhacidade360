@@ -1,7 +1,7 @@
 import { AddressPlate, Badge, LinkButton, StateBlock } from '@mc360/ui';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { getProfile } from '../../../../lib/api';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { getProfile, getRedirect } from '../../../../lib/api';
 import { CHANNEL_LABEL, contactHref } from '../../../../lib/contacts';
 import { CLAIM_TEXT, SOURCE_TEXT, formatDate, weekdayName } from '../../../../lib/format';
 import { isIndexableProfile, jsonLdScript, localBusinessJsonLd } from '../../../../lib/jsonld';
@@ -52,7 +52,12 @@ export default async function ProfilePage({ params }: Props) {
       </main>
     );
   }
-  if (!profile) notFound();
+  if (!profile) {
+    // Perfil arquivado como duplicata: o endereço antigo leva, permanentemente, ao perfil que ficou.
+    const target = await getRedirect(cidade, slug).catch(() => null);
+    if (target && target !== slug) permanentRedirect(`/${cidade}/empresas/${target}`);
+    notFound();
+  }
 
   const jsonLd =
     indexingAllowed() && isIndexableProfile(profile)

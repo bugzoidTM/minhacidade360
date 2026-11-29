@@ -1,0 +1,386 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- respostas JSON de teste sem esquema */
+/**
+ * Rotas da F1-06c: fila de candidatos, duplicidades, dados cadastrais pela moderação e redirecionamento público.
+ * A regra é do banco (review.test.ts no pacote db); aqui se prova o contrato HTTP: sessão, CSRF, validação, 404 para
+ * quem não modera, tradução dos erros e o que cada resposta expõe.
+ */
+import { seedAll } from '@mc360/db';
+import { createTestDb, type TestDb } from '@mc360/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp, type BuiltApp } from '../src/app';
+import { AuthKey } from '../src/auth/keys';
+import { Browser, authDeps, signUp } from './helpers';
+
+let t: TestDb;
+let app: BuiltApp;
+let openCity: string;
+let prepCity: string;
+const key = AuthKey.random();
+const target = () => app;
+
+const sql = async (q: string, p: unknown[] = []) =>
+  (await t.db.query<Record<string, any>>(q, p)).rows;
+
+let seq = 0;
+async function candidate(
+  city: string,
+  name: string,
+  o: { street?: string; cep?: string; number?: string; phone?: string; publish?: boolean } = {},
+): Promise<{ id: string; slug: string }> {
+  const slug = `rev-${++seq}`;
+  const id = (
+    await sql(
+      `INSERT INTO mc.businesses (city_id, name, slug, status, source, import_flags) VALUES ($1, $2, $3, 'importado', 'sintetico', '{sem_cep}') RETURNING id`,
+      [city, name, slug],
+    )
+  )[0]!.id as string;
+  await sql(
+    `INSERT INTO mc.business_categories (business_id, city_id, category_id, is_primary) SELECT $1, $2, id, true FROM mc.categories WHERE slug = 'alimentacao'`,
+    [id, city],
+  );
+  if (o.street)
+    await sql(
+      `INSERT INTO mc.business_locations (business_id, city_id, street, number, postal_code, precision, source, visibility)
+       VALUES ($1, $2, $3, $4, $5, 'desconhecida', 'sintetico', 'privada')`,
+      [id, city, o.street, o.number ?? null, o.cep ?? null],
+    );
+  if (o.phone)
+    await sql(
+      `INSERT INTO mc.business_contacts (business_id, city_id, channel, value, visibility, source) VALUES ($1, $2, 'telefone', $3, 'publica', 'sintetico')`,
+      [id, city, o.phone],
+    );
+  if (o.publish) {
+    await sql(`UPDATE mc.businesses SET status = 'em_revisao' WHERE id = $1`, [id]);
+    await sql(`UPDATE mc.businesses SET status = 'publicado' WHERE id = $1`, [id]);
+  }
+  return { id, slug };
+}
+async function moderator(city: string, label = 'Moderadora Revisão') {
+  const u = await signUp(target, label);
+  await sql(`INSERT INTO mc.memberships (user_id, role, city_id) VALUES ($1, 'moderador', $2)`, [
+    u.userId,
+    city,
+  ]);
+  return u;
+}
+const anon = async () => new Browser(target);
+
+beforeAll(async () => {
+  t = await createTestDb();
+  await seedAll(t.db, { env: 'test', includeTestCity: true });
+  // Quadrado em território brasileiro (a coordenada passa pela faixa do Brasil e pelo limite do município).
+  const box = (h: number) =>
+    `MULTIPOLYGON(((${-39.5 - h} ${-17 - h}, ${-39.5 + h} ${-17 - h}, ${-39.5 + h} ${-17 + h}, ${-39.5 - h} ${-17 + h}, ${-39.5 - h} ${-17 - h})))`;
+  openCity = (
+    await sql(
+      `INSERT INTO mc.cities (ibge_code, uf, slug, name, boundary, status, is_test) VALUES ('8800401', 'XX', 'cidade-rev', 'Cidade Rev', ST_GeomFromText($1, 4326), 'publica', false) RETURNING id`,
+      [box(0.5)],
+    )
+  )[0]!.id;
+  prepCity = (
+    await sql(
+      `INSERT INTO mc.cities (ibge_code, uf, slug, name, boundary, status, is_test) VALUES ('8800402', 'XX', 'cidade-prep', 'Cidade Preparo', ST_GeomFromText($1, 4326), 'preparacao', false) RETURNING id`,
+      [box(0.5)],
+    )
+  )[0]!.id;
+  app = await buildApp({ db: t.db, version: 't', logLevel: 'silent', auth: authDeps(key) });
+}, 180_000);
+afterAll(async () => {
+  await app.close();
+  await t.close();
+});
+
+describe('fila de candidatos', () => {
+  it('exige sessão; quem não modera a cidade recebe 404 (sem revelar se ela existe)', async () => {
+    expect((await (await anon()).get('/v1/cities/cidade-rev/candidates')).status).toBe(401);
+    const stranger = await signUp(target, 'Pessoa Qualquer');
+    expect((await stranger.b.get('/v1/cities/cidade-rev/candidates')).status).toBe(404);
+    expect((await stranger.b.get('/v1/cities/cidade-prep/moderation/overview')).status).toBe(404);
+    const foreign = await moderator(prepCity, 'Moderadora de Fora');
+    expect((await foreign.b.get('/v1/cities/cidade-rev/candidates')).status).toBe(404);
+  });
+
+  it('a moderação da cidade EM PREPARAÇÃO vê a fila e os contadores; aprovar não publica', async () => {
+    const mod = await moderator(prepCity);
+    const c = await candidate(prepCity, 'Padaria Preparada', { street: 'Rua P', number: '1' });
+    const overview = await mod.b.get('/v1/cities/cidade-prep/moderation/overview');
+    expect(overview.status).toBe(200);
+    expect(overview.headers['cache-control']).toBe('no-store');
+    expect(overview.body).toMatchObject({
+      city: {
+        slug: 'cidade-prep',
+        name: 'Cidade Preparo',
+        uf: 'XX',
+        status: 'preparacao',
+        public: false,
+      },
+      counts: { toReview: 1, approved: 0, published: 0, duplicates: 0 },
+    });
+    expect(overview.body.categories).toContainEqual({
+      slug: 'alimentacao',
+      name: expect.any(String),
+    });
+    const list = await mod.b.get('/v1/cities/cidade-prep/candidates');
+    expect(list.status).toBe(200);
+    expect(list.body.items).toHaveLength(1);
+    expect(list.body.items[0]).toMatchObject({
+      slug: c.slug,
+      name: 'Padaria Preparada',
+      status: 'importado',
+      flags: ['sem_cep'],
+      category: { slug: 'alimentacao' },
+      address: { street: 'Rua P', number: '1', visibility: 'privada' },
+      hasPin: false,
+      publicContacts: 0,
+      openDuplicates: 0,
+      suppressed: false,
+    });
+    const url = `/v1/cities/cidade-prep/businesses/${c.slug}/review`;
+    // CSRF obrigatório.
+    expect(
+      (
+        await mod.b.post(
+          url,
+          { decision: 'aprovar', publishAddress: true },
+          { 'x-csrf-token': 'x' },
+        )
+      ).status,
+    ).toBe(403);
+    const ok = await mod.b.post(url, { decision: 'aprovar', publishAddress: true });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({ status: 'em_revisao' });
+    const again = await mod.b.post(url, { decision: 'aprovar', publishAddress: true });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('revisao_ja_aprovado');
+    const approved = await mod.b.get('/v1/cities/cidade-prep/candidates?filter=aprovados');
+    expect(approved.body.items.map((i: any) => i.slug)).toEqual([c.slug]);
+    expect(approved.body.items[0].approvedAt).toEqual(expect.any(String));
+  });
+
+  it('cidade aberta: aprovar publica; erros de regra viram mensagem para a pessoa', async () => {
+    const mod = await moderator(openCity);
+    const c = await candidate(openCity, 'Mercado Aberto', { street: 'Rua A', number: '2' });
+    const empty = await candidate(openCity, 'Sem Conteúdo');
+    const url = (s: string) => `/v1/cities/cidade-rev/businesses/${s}/review`;
+    const none = await mod.b.post(url(empty.slug), { decision: 'aprovar', publishAddress: false });
+    expect(none.status).toBe(409);
+    expect(none.body.error.code).toBe('revisao_sem_conteudo');
+    expect(none.body.error.message).toMatch(/contato público/);
+    expect((await mod.b.post(url(c.slug), { decision: 'aprovar' })).body.error.code).toBe(
+      'revisao_endereco_indefinido',
+    );
+    expect((await mod.b.post(url(c.slug), { decision: 'publicar' })).status).toBe(400);
+    const ok = await mod.b.post(url(c.slug), { decision: 'aprovar', publishAddress: true });
+    expect(ok.body).toEqual({ status: 'publicado' });
+    const profile = await (await anon()).get(`/v1/cities/cidade-rev/businesses/${c.slug}`);
+    expect(profile.status).toBe(200);
+    expect(profile.body.address).toMatchObject({ street: 'Rua A', number: '2' });
+    // Já publicado: não é mais candidato.
+    expect(
+      (await mod.b.post(url(c.slug), { decision: 'arquivar', reason: 'Fechou há muito tempo.' }))
+        .body.error.code,
+    ).toBe('revisao_nao_candidato');
+  });
+
+  it('suprimir exige motivo e o código; o perfil sai da fila', async () => {
+    const mod = await moderator(openCity, 'Moderadora Supressão');
+    const c = await candidate(openCity, 'Casa Residencial', { street: 'Rua R' });
+    const url = `/v1/cities/cidade-rev/businesses/${c.slug}/review`;
+    expect((await mod.b.post(url, { decision: 'suprimir', reason: 'curto' })).body.error.code).toBe(
+      'revisao_motivo_obrigatorio',
+    );
+    expect(
+      (await mod.b.post(url, { decision: 'suprimir', reason: 'É uma residência.' })).body.error
+        .code,
+    ).toBe('revisao_supressao_invalida');
+    const ok = await mod.b.post(url, {
+      decision: 'suprimir',
+      reason: 'É uma residência.',
+      suppression: 'residencial',
+    });
+    expect(ok.body).toEqual({ status: 'arquivado' });
+    const list = await mod.b.get('/v1/cities/cidade-rev/candidates?q=residencial');
+    expect(list.body.items).toEqual([]);
+  });
+
+  it('pagina por cursor; cursor adulterado é recusado', async () => {
+    const mod = await moderator(openCity, 'Moderadora Página');
+    for (let i = 0; i < 3; i++)
+      await candidate(openCity, `Página Cursor ${i}`, { street: 'Rua C' });
+    const first = await mod.b.get('/v1/cities/cidade-rev/candidates?q=cursor&limit=2');
+    expect(first.body.items).toHaveLength(2);
+    expect(first.body.nextCursor).toEqual(expect.any(String));
+    const second = await mod.b.get(
+      `/v1/cities/cidade-rev/candidates?q=cursor&limit=2&cursor=${first.body.nextCursor}`,
+    );
+    expect(second.body.items).toHaveLength(1);
+    expect(second.body.nextCursor).toBeNull();
+    expect((await mod.b.get('/v1/cities/cidade-rev/candidates?cursor=bGl4bw')).status).toBe(400);
+  });
+});
+
+describe('duplicidades', () => {
+  it('procura, lista os dois lados e decide; "mesma empresa" redireciona o endereço antigo', async () => {
+    const mod = await moderator(openCity, 'Moderadora Duplicidade');
+    const keep = await candidate(openCity, 'Açaí do Porto', {
+      phone: '(73) 99111-0001',
+      publish: true,
+    });
+    const drop = await candidate(openCity, 'Acai do Porto Ltda', { phone: '73 99111-0001' });
+    expect((await (await anon()).post('/v1/cities/cidade-rev/duplicates/scan')).status).toBe(401);
+    const scan = await mod.b.post('/v1/cities/cidade-rev/duplicates/scan');
+    expect(scan.status).toBe(200);
+    expect(scan.body.found).toBeGreaterThanOrEqual(1);
+    const list = await mod.b.get('/v1/cities/cidade-rev/duplicates');
+    const item = list.body.items.find(
+      (i: any) => [i.a.id, i.b.id].sort().join() === [keep.id, drop.id].sort().join(),
+    );
+    expect(item).toMatchObject({ status: 'aberta', reasons: ['mesmo_telefone', 'nome_parecido'] });
+    expect(item.score).toBeGreaterThan(0.5);
+    expect(Object.keys(item.a).sort()).toEqual(
+      [
+        'address',
+        'category',
+        'claim',
+        'cnpj',
+        'createdAt',
+        'hasPin',
+        'id',
+        'name',
+        'phones',
+        'responsible',
+        'slug',
+        'source',
+        'status',
+      ].sort(),
+    );
+
+    const url = `/v1/duplicates/${item.id}/decision`;
+    expect(
+      (await mod.b.post(url, { decision: 'mesma_empresa', keep: keep.id })).body.error.code,
+    ).toBe('duplicidade_motivo_obrigatorio');
+    expect((await mod.b.post(url, { decision: 'juntar' })).status).toBe(400);
+    expect(
+      (await mod.b.post('/v1/duplicates/nao-e-uuid/decision', { decision: 'distintas' })).status,
+    ).toBe(404);
+    const ok = await mod.b.post(url, {
+      decision: 'mesma_empresa',
+      keep: keep.id,
+      reason: 'Mesmo telefone e mesma fachada.',
+    });
+    expect(ok.status).toBe(204);
+    expect(
+      (await mod.b.get('/v1/cities/cidade-rev/duplicates?status=mesma_empresa')).body.items[0],
+    ).toMatchObject({
+      status: 'mesma_empresa',
+      keptId: keep.id,
+      decisionReason: 'Mesmo telefone e mesma fachada.',
+    });
+
+    const visitor = await anon();
+    expect((await visitor.get(`/v1/cities/cidade-rev/businesses/${drop.slug}`)).status).toBe(404);
+    const redirect = await visitor.get(`/v1/cities/cidade-rev/redirects/${drop.slug}`);
+    expect(redirect.status).toBe(200);
+    expect(redirect.body).toEqual({ slug: keep.slug });
+    expect((await visitor.get(`/v1/cities/cidade-rev/redirects/${keep.slug}`)).status).toBe(404);
+    expect((await visitor.get('/v1/cities/cidade-rev/redirects/Nao_Slug')).status).toBe(404);
+  });
+
+  it('cursor de pontuação adulterado é recusado; quem não modera não lista', async () => {
+    const mod = await moderator(openCity, 'Moderadora Cursor Dup');
+    const bad = Buffer.from(JSON.stringify([2, 'x'])).toString('base64url');
+    expect((await mod.b.get(`/v1/cities/cidade-rev/duplicates?cursor=${bad}`)).status).toBe(400);
+    const stranger = await signUp(target, 'Curiosa');
+    expect((await stranger.b.get('/v1/cities/cidade-rev/duplicates')).status).toBe(404);
+  });
+});
+
+describe('dados cadastrais pela moderação', () => {
+  it('a tela de edição traz os dados cadastrais só para a moderação; salvar exige motivo e registra o histórico', async () => {
+    const mod = await moderator(openCity, 'Moderadora Cadastro');
+    const c = await candidate(openCity, 'Nome Velho', {
+      street: 'Rua Velha',
+      number: '3',
+      publish: true,
+    });
+    const base = `/v1/cities/cidade-rev/businesses/${c.slug}`;
+    const manage = await mod.b.get(`${base}/manage`);
+    expect(manage.body.access).toBe('moderacao');
+    expect(manage.body.core).toMatchObject({
+      name: 'Nome Velho',
+      category: 'alimentacao',
+      importFlags: ['sem_cep'],
+      address: { street: 'Rua Velha', number: '3', visibility: 'privada' },
+      location: null,
+    });
+    expect(manage.body.core.categoryOptions.map((c: any) => c.slug)).toContain('farmacias-e-saude');
+    const dono = await signUp(target, 'Dono Cadastro');
+    await sql(
+      `INSERT INTO mc.memberships (user_id, role, city_id, business_id) VALUES ($1, 'proprietario', $2, $3)`,
+      [dono.userId, openCity, c.id],
+    );
+    const own = await dono.b.get(`${base}/manage`);
+    expect(own.body.access).toBe('proprietario');
+    expect(own.body.core).toBeUndefined();
+    expect(
+      (await dono.b.post(`${base}/core`, { name: 'Outro', reason: 'Quero trocar o nome.' })).status,
+    ).toBe(404);
+
+    expect((await mod.b.post(`${base}/core`, { name: 'Nome Novo' })).status).toBe(400);
+    expect(
+      (await mod.b.post(`${base}/core`, { name: 'Nome Novo', reason: 'curto' })).body.error.code,
+    ).toBe('perfil_motivo_obrigatorio');
+    const saved = await mod.b.post(`${base}/core`, {
+      name: 'Nome Novo',
+      category: 'farmacias-e-saude',
+      address: {
+        street: 'Rua Nova',
+        number: '30',
+        complement: null,
+        neighborhood: 'Centro',
+        postalCode: '45900-000',
+        visibility: 'publica',
+      },
+      location: { mode: 'ponto', lat: -17.01, lng: -39.51, precision: 'exata' },
+      reason: 'Conferido com a correção aceita.',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.changed).toEqual(['nome', 'categoria', 'endereco', 'localizacao']);
+    const after = await mod.b.get(`${base}/manage`);
+    expect(after.body.core).toMatchObject({
+      name: 'Nome Novo',
+      category: 'farmacias-e-saude',
+      address: { street: 'Rua Nova', postalCode: '45900000', visibility: 'publica' },
+      location: { lat: -17.01, lng: -39.51, precision: 'exata' },
+    });
+    expect(
+      after.body.history
+        .slice(0, 4)
+        .map((h: any) => h.field)
+        .sort(),
+    ).toEqual(['categoria', 'endereco', 'localizacao', 'nome']);
+    const pub = await (await anon()).get(base);
+    expect(pub.body.name).toBe('Nome Novo');
+    expect(pub.body.slug).toBe(c.slug);
+
+    const moved = await mod.b.post(`${base}/core`, {
+      address: { street: 'Rua Trocada', number: '1', visibility: 'publica' },
+      reason: 'Mudou de endereço em dezembro.',
+    });
+    expect(moved.status).toBe(409);
+    expect(moved.body.error.code).toBe('perfil_pin_desatualizado');
+    const outside = await mod.b.post(`${base}/core`, {
+      location: { mode: 'ponto', lat: -5, lng: -40, precision: 'exata' },
+      reason: 'Ponto marcado no mapa.',
+    });
+    expect(outside.body.error.code).toBe('perfil_fora_da_cidade');
+    expect(
+      (
+        await mod.b.post(`${base}/core`, {
+          location: { mode: 'ponto', lat: 'x', lng: 0, precision: 'exata' },
+          reason: 'Ponto marcado no mapa.',
+        })
+      ).status,
+    ).toBe(400);
+  });
+});

@@ -6,18 +6,22 @@ import { getCity } from '../../../../lib/api';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Moderação' };
 
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 export default async function ModeracaoPage({ params }: { params: Promise<{ cidade: string }> }) {
   const { cidade } = await params;
+  if (!SLUG.test(cidade) || cidade.length > 80) notFound();
+  // Cidade pública: o servidor já sabe o nome. Cidade em preparação não é pública: quem decide se a pessoa
+  // modera (e mostra o nome) é a API, depois do login — a página não revela se a cidade existe.
   const city = await getCity(cidade).catch(() => null);
-  if (!city) notFound();
   return (
     <>
-      <h1>Moderação · {city.name}</h1>
+      <h1>Moderação{city ? ` · ${city.name}` : ''}</h1>
       <p className="lead">
-        Pedidos para assumir o perfil de empresas. Confira os documentos antes de aprovar; o
-        solicitante lê o motivo de uma rejeição.
+        Filas da cidade: candidatos a publicar, duplicidades e, com a cidade aberta, pedidos de
+        posse, correções e denúncias. Toda decisão é de uma pessoa e fica registrada.
       </p>
-      <ModerationScreen city={city.slug} cityName={city.name} />
+      <ModerationScreen city={cidade} cityName={city?.name} cityPublic={city !== null} />
     </>
   );
 }

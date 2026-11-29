@@ -1,7 +1,7 @@
 'use client';
 
-import { Alert, Badge, Button, Chip, LoadingList, StateBlock, TextAreaField } from '@mc360/ui';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Alert, Badge, Button, Chip, LoadingList, StateBlock } from '@mc360/ui';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/browser-api';
 import { formatDateTime } from '../lib/claims';
 import {
@@ -16,8 +16,8 @@ import {
   type SuspendedItem,
 } from '../lib/moderation';
 import { ModerationQueue } from './Moderation';
-
-const MIN_REASON = 10;
+import { ReasonForm } from './ReasonForm';
+import { CandidatesQueue, DuplicatesQueue } from './ReviewQueues';
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -112,54 +112,6 @@ function Shell<T>({
   );
 }
 
-/** Motivo obrigatório (≥ 10) antes de confirmar uma ação da moderação. */
-function ReasonForm({
-  label,
-  hint,
-  submitLabel,
-  busy,
-  onSubmit,
-  onCancel,
-}: {
-  label: string;
-  hint: string;
-  submitLabel: string;
-  busy: boolean;
-  onSubmit: (reason: string) => void;
-  onCancel: () => void;
-}) {
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  function go(e: FormEvent) {
-    e.preventDefault();
-    if (reason.trim().length < MIN_REASON)
-      return setError(`Explique o motivo em pelo menos ${MIN_REASON} caracteres.`);
-    setError(undefined);
-    onSubmit(reason.trim());
-  }
-  return (
-    <form onSubmit={go} className="mc-stack" aria-busy={busy}>
-      <TextAreaField
-        label={label}
-        hint={hint}
-        maxLength={500}
-        required
-        error={error}
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-      />
-      <div className="mc-cluster">
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Salvando…' : submitLabel}
-        </Button>
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          Voltar
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 const CORRECTION_TABS: { status: CorrectionStatus; label: string }[] = [
   { status: 'aberta', label: 'Em análise' },
   { status: 'aceita', label: 'Aceitas' },
@@ -226,9 +178,9 @@ function CorrectionCard({ item, onDecided }: { item: CorrectionItem; onDecided: 
       )}
       {open && mode === 'accept' && (
         <Alert kind="aviso" title="Aceitar significa que o perfil JÁ foi atualizado">
-          Aplique a mudança antes: descrição, contatos e horário em “Editar o perfil”. Nome,
-          endereço e categoria ainda não têm tela de edição: peça ao operador para aplicar antes de
-          aceitar, ou rejeite explicando. O sistema não aplica o texto sozinho.
+          Aplique a mudança antes em “Editar o perfil”: descrição, contatos e horário no formulário;
+          nome, endereço, categoria e pin em “Dados cadastrais”. O sistema não aplica o texto
+          sozinho.
           <div className="mc-cluster">
             <Button disabled={busy} onClick={() => void decide('aceitar')}>
               {busy ? 'Salvando…' : 'Já apliquei: aceitar'}
@@ -478,21 +430,35 @@ export function SuspendedList({ city }: { city: string }) {
   );
 }
 
-type Tab = 'posse' | 'correcoes' | 'denuncias' | 'fora';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'posse', label: 'Pedidos de posse' },
-  { id: 'correcoes', label: 'Correções' },
-  { id: 'denuncias', label: 'Denúncias' },
-  { id: 'fora', label: 'Perfis fora do ar' },
+type Tab = 'posse' | 'correcoes' | 'denuncias' | 'candidatos' | 'duplicidades' | 'fora';
+const TABS: { id: Tab; label: string; publicOnly: boolean }[] = [
+  { id: 'posse', label: 'Pedidos de posse', publicOnly: true },
+  { id: 'correcoes', label: 'Correções', publicOnly: true },
+  { id: 'denuncias', label: 'Denúncias', publicOnly: true },
+  { id: 'candidatos', label: 'Candidatos', publicOnly: false },
+  { id: 'duplicidades', label: 'Duplicidades', publicOnly: false },
+  { id: 'fora', label: 'Perfis fora do ar', publicOnly: true },
 ];
 
-/** Painel da moderação da cidade: uma aba por fila. */
-export function ModerationPanel({ city, cityName }: { city: string; cityName: string }) {
-  const [tab, setTab] = useState<Tab>('posse');
+/**
+ * Painel da moderação da cidade: uma aba por fila. Cidade em PREPARAÇÃO só tem candidatos e duplicidades (posse,
+ * correções e denúncias dependem de perfil público).
+ */
+export function ModerationPanel({
+  city,
+  cityName,
+  cityPublic = true,
+}: {
+  city: string;
+  cityName?: string;
+  cityPublic?: boolean;
+}) {
+  const tabs = TABS.filter((t) => cityPublic || !t.publicOnly);
+  const [tab, setTab] = useState<Tab>(cityPublic ? 'posse' : 'candidatos');
   return (
     <div className="mc-stack">
       <nav className="mc-cluster" aria-label="Filas da moderação">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <Chip key={t.id} pressed={tab === t.id} onClick={() => setTab(t.id)}>
             {t.label}
           </Chip>
@@ -501,6 +467,8 @@ export function ModerationPanel({ city, cityName }: { city: string; cityName: st
       {tab === 'posse' && <ModerationQueue city={city} cityName={cityName} />}
       {tab === 'correcoes' && <CorrectionsQueue city={city} cityName={cityName} />}
       {tab === 'denuncias' && <ReportsQueue city={city} cityName={cityName} />}
+      {tab === 'candidatos' && <CandidatesQueue city={city} cityName={cityName} />}
+      {tab === 'duplicidades' && <DuplicatesQueue city={city} cityName={cityName} />}
       {tab === 'fora' && <SuspendedList city={city} />}
     </div>
   );

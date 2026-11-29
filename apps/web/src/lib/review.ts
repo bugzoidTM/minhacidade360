@@ -1,0 +1,165 @@
+/** Tipos, rótulos e utilitários da revisão de candidatos, duplicidades e dados cadastrais (espelham a API, F1-06c). */
+
+export interface CategoryOption {
+  slug: string;
+  name: string;
+}
+export interface Overview {
+  city: { slug: string; name: string; uf: string; status: string; public: boolean };
+  counts: { toReview: number; approved: number; published: number; duplicates: number };
+  categories: CategoryOption[];
+}
+
+export type CandidateFilter = 'revisar' | 'aprovados';
+export interface CandidateAddress {
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  neighborhood: string | null;
+  postalCode: string | null;
+  visibility: 'publica' | 'privada';
+}
+export interface CandidateItem {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  cnpj: string | null;
+  source: string;
+  flags: string[];
+  approvedAt: string | null;
+  category: { slug: string; name: string | null } | null;
+  address: CandidateAddress | null;
+  hasPin: boolean;
+  publicContacts: number;
+  privateContacts: number;
+  openDuplicates: number;
+  suppressed: boolean;
+  createdAt: string;
+}
+
+export type DuplicateStatus = 'aberta' | 'mesma_empresa' | 'distintas';
+export interface DuplicateSide {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  claim: string;
+  cnpj: string | null;
+  source: string;
+  category: string | null;
+  address: CandidateAddress | null;
+  hasPin: boolean;
+  phones: string[];
+  responsible: boolean;
+  createdAt: string;
+}
+export interface DuplicateItem {
+  id: string;
+  status: DuplicateStatus;
+  score: number;
+  reasons: string[];
+  decisionReason: string | null;
+  keptId: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+  a: DuplicateSide;
+  b: DuplicateSide;
+}
+
+export interface CoreData {
+  name: string;
+  cnpj: string | null;
+  source: string;
+  importFlags: string[];
+  approvedAt: string | null;
+  category: string | null;
+  address: CandidateAddress | null;
+  location: { lat: number; lng: number; precision: string } | null;
+  categoryOptions: CategoryOption[];
+}
+
+/** Sinais que o importador deixou para a revisão (nunca aparecem ao visitante). */
+export const FLAG_LABEL: Record<string, string> = {
+  possivel_pessoa_fisica: 'Pode ser pessoa física: o endereço pode ser uma residência',
+  cpf_na_razao_social: 'Razão social com CPF',
+  filial: 'Filial (CNPJ de estabelecimento secundário)',
+  sem_cep: 'Sem CEP no cadastro',
+  possivel_duplicidade: 'O importador achou outro cadastro parecido',
+};
+export const flagLabel = (f: string) => FLAG_LABEL[f] ?? f.replace(/_/g, ' ');
+/** Sinal que pede atenção antes de publicar endereço. */
+export const SENSITIVE_FLAGS = new Set(['possivel_pessoa_fisica', 'cpf_na_razao_social']);
+
+export const REASON_LABEL: Record<string, string> = {
+  mesmo_telefone: 'Mesmo telefone',
+  mesmo_endereco: 'Mesmo endereço (CEP e número)',
+  mesmo_nome: 'Mesmo nome',
+  nome_parecido: 'Nome parecido',
+  perto_no_mapa: 'A menos de 150 m no mapa',
+  mesma_raiz_cnpj: 'Mesma empresa, CNPJs de estabelecimentos diferentes (filial?)',
+  cnpj_diferentes: 'CNPJs diferentes',
+};
+export const reasonLabel = (r: string) => REASON_LABEL[r] ?? r.replace(/_/g, ' ');
+
+/** Semelhança em palavras (o número exato não ajuda a decidir; os motivos, sim). */
+export const scoreLabel = (score: number) =>
+  score >= 0.75 ? 'Semelhança alta' : score >= 0.5 ? 'Semelhança média' : 'Semelhança baixa';
+
+export const SUPPRESSIONS: { value: string; label: string }[] = [
+  { value: 'residencial', label: 'Endereço residencial / pessoa física' },
+  { value: 'fora_de_escopo', label: 'Não é comércio ou serviço aberto ao público' },
+  { value: 'solicitacao_titular', label: 'O titular pediu a remoção' },
+  { value: 'outro', label: 'Outro motivo (explique)' },
+];
+
+export const DUPLICATE_STATUS_LABEL: Record<DuplicateStatus, string> = {
+  aberta: 'Em análise',
+  mesma_empresa: 'Mesma empresa',
+  distintas: 'Empresas diferentes',
+};
+
+export const BUSINESS_STATUS_LABEL: Record<string, string> = {
+  importado: 'Importado',
+  em_revisao: 'Em revisão',
+  publicado: 'No ar',
+  suspenso: 'Fora do ar',
+  arquivado: 'Arquivado',
+};
+
+/** CNPJ com máscara (o formato alfanumérico novo também cabe). */
+export const formatCnpj = (c: string) =>
+  c.length === 14
+    ? `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`
+    : c;
+
+/** Endereço numa linha, só com o que existe. */
+export function addressLine(a: CandidateAddress | null): string {
+  if (!a) return 'Sem endereço cadastrado';
+  const street = [a.street, a.number].filter(Boolean).join(', ');
+  const parts = [
+    street,
+    a.complement,
+    a.neighborhood,
+    a.postalCode ? `CEP ${a.postalCode.replace(/^(\d{5})(\d{3})$/, '$1-$2')}` : null,
+  ];
+  const line = parts.filter(Boolean).join(' · ');
+  return line || 'Sem endereço cadastrado';
+}
+
+/** Tem endereço que dá para publicar (rua, bairro ou CEP)? */
+export const hasAddress = (a: CandidateAddress | null) =>
+  Boolean(a && (a.street || a.neighborhood || a.postalCode));
+
+/**
+ * Lê "lat, lng" colado de um mapa ou celular (ponto ou vírgula decimal). Devolve null se não for um par válido.
+ * Ex.: "-17.5393, -39.7437" ou "-17,5393 -39,7437".
+ */
+export function parseLatLng(raw: string): { lat: number; lng: number } | null {
+  const nums = raw.trim().match(/-?\d+(?:[.,]\d+)?/g);
+  if (!nums || nums.length !== 2) return null;
+  const [lat, lng] = nums.map((n) => Number(n.replace(',', '.'))) as [number, number];
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+    return null;
+  return { lat, lng };
+}

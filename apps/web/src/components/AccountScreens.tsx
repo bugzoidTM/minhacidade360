@@ -87,10 +87,18 @@ export function ProfileEditorScreen({ city, slug }: { city: string; slug: string
   );
 }
 
-export function ModerationScreen({ city, cityName }: { city: string; cityName: string }) {
+export function ModerationScreen({
+  city,
+  cityName,
+  cityPublic,
+}: {
+  city: string;
+  cityName?: string;
+  cityPublic: boolean;
+}) {
   return (
     <AccountGate here={`/moderacao/${city}`}>
-      {() => <ModerationPanel city={city} cityName={cityName} />}
+      {() => <ModerationPanel city={city} cityName={cityName} cityPublic={cityPublic} />}
     </AccountGate>
   );
 }

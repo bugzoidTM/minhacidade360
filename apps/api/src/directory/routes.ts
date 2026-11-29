@@ -2,6 +2,7 @@ import type { SqlExecutor } from '@mc360/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { errorBody } from '../http';
+import { findRedirect } from '../review/repository';
 import {
   decodeCursor,
   findCity,
@@ -115,6 +116,17 @@ export async function registerDirectoryRoutes(
     const profile = await getProfile(deps.db, city, slug.data);
     if (!profile) return notFound(req, reply, 'Empresa');
     return reply.header('cache-control', PUBLIC_CACHE).send(profile);
+  });
+
+  // Endereço antigo de um perfil arquivado como duplicata: a página faz o redirecionamento permanente.
+  app.get('/v1/cities/:city/redirects/:slug', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    const slug = slugParam.safeParse((req.params as { slug?: string }).slug);
+    if (!slug.success) return notFound(req, reply, 'Página');
+    const target = await findRedirect(deps.db, city.id, slug.data);
+    if (!target) return notFound(req, reply, 'Página');
+    return reply.header('cache-control', PUBLIC_CACHE).send({ slug: target });
   });
 
   app.get('/v1/cities/:city/sitemap', async (req, reply) => {

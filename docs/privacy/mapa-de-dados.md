@@ -57,3 +57,17 @@ resposta a incidentes em `docs/runbooks/incidentes.md`. **Encarregado (DPO) e po
 | Correção sugerida (campo, texto proposto de até 500 caracteres, nota de até 500, decisão e motivo) | `corrections` | Texto livre de terceiro: pode citar dado pessoal por engano. Visível ao autor e à moderação da cidade; **fora da auditoria** (a trilha guarda só status, campo e quem decidiu) |
 | Denúncia (motivo da lista, detalhes de até 500 caracteres, decisão e motivo) | `reports` | Visível à moderação; o autor vê só a situação. **Fora da auditoria**. Nome e e-mail de quem denunciou ficam só para a moderação |
 | Retenção | — | **Pendente (decisão do dono):** proposta de 12 meses após a decisão para correções, denúncias e histórico; hoje ficam enquanto existirem |
+
+## Revisão de candidatos, duplicidades e dados cadastrais (F1-06c, 28/11/2026)
+
+| Dado | Onde | Regra |
+|---|---|---|
+| **Sinais do importador** (ex.: possível pessoa física, filial, sem CEP) | `businesses.import_flags` | Nunca públicos (fora das views `v_public_*`). Servem para a moderação decidir se o endereço pode ser publicado |
+| **Aprovação** (quem e quando) | `businesses.approved_at/approved_by` | Interno. A decisão também vai para `business_history` (tipo aprovação/publicação, com "endereço público sim/não") |
+| **Visibilidade do endereço** | `business_locations.visibility` | Importado entra privado; **uma pessoa decide** ao aprovar. Possível pessoa física exige justificativa para publicar |
+| **Suspeitas de duplicidade** (pares, pontuação, motivos, decisão) | `duplicate_suspects` | Só a moderação da cidade lê. Os lados mostram telefones (inclusive privados) apenas para quem modera |
+| **Redirecionamentos** (endereço antigo → perfil mantido) | `business_redirects` → `v_public_redirects` | Público só o par de *slugs*, e só se o destino estiver no ar |
+| **Supressões** novas (`duplicidade`, `residencial`, `fora_de_escopo`, `solicitacao_titular`, `outro`) | `suppressions` | Impedem a republicação pela importação. Sem prazo de expiração (é a garantia do titular) |
+| **Coordenada do pin** marcada à mão | `business_locations.geog` + histórico `localizacao` | Validada contra o limite do município. Antes/depois no histórico (lê quem edita ou modera) |
+
+Retenção: `duplicate_suspects` decididos e o histórico seguem a pendência de retenção do dono (`10-inbox/pendencias/minhacidade360--retencao-e-moderacao-humana.md`).

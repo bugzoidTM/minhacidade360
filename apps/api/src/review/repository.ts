@@ -1,0 +1,448 @@
+/**
+ * Revisão de candidatos, duplicidades e dados cadastrais (F1-06c) — acesso ao banco. A regra vive nas funções
+ * `mc.candidate_*`, `mc.duplicate_*`/`mc.duplicates_scan` e `mc.business_core_update` (migração 0016); aqui só se chama a
+ * função com a identidade da sessão (papel `mc_app` + usuário + 2º fator) e se traduz o erro.
+ */
+import { runInSession, type SqlExecutor } from '@mc360/db';
+
+export interface Actor {
+  userId: string;
+  mfa: boolean;
+}
+
+const asUser = <T>(db: SqlExecutor, who: Actor, fn: (tx: SqlExecutor) => Promise<T>) =>
+  runInSession(db, { role: 'mc_app', userId: who.userId, mfa: who.mfa }, fn, { commit: true });
+
+// ---------------------------------------------------------------------------------------------------
+// Cidade vista pela moderação: inclui cidade em PREPARAÇÃO (é nela que a revisão acontece antes de abrir).
+// ---------------------------------------------------------------------------------------------------
+export interface StaffCity {
+  id: string;
+  slug: string;
+  name: string;
+  uf: string;
+  status: string;
+  public: boolean;
+}
+
+export const findStaffCity = (db: SqlExecutor, who: Actor, slug: string) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<StaffCity & { can: boolean }>(
+      `SELECT id, slug, name, uf, status::text AS status, (status = 'publica' AND NOT is_test) AS public,
+              mc.can('business.moderate', id) AS can
+         FROM mc.cities WHERE slug = $1
+        ORDER BY mc.can('business.moderate', id) DESC, uf LIMIT 1`,
+      [slug],
+    );
+    const c = r.rows[0];
+    return c && c.can
+      ? { id: c.id, slug: c.slug, name: c.name, uf: c.uf, status: c.status, public: c.public }
+      : null;
+  });
+
+export interface CategoryOption {
+  slug: string;
+  name: string;
+}
+/** Categorias ativas (a lista da moderação; a pública só conta o que está no ar). */
+const activeCategories = async (tx: SqlExecutor) =>
+  (
+    await tx.query<CategoryOption>(
+      `SELECT slug, name FROM mc.categories WHERE status = 'ativa' ORDER BY sort_order, name`,
+    )
+  ).rows;
+
+export interface Counts {
+  revisar: number;
+  aprovados: number;
+  publicados: number;
+  duplicidades: number;
+}
+export const candidateCounts = (db: SqlExecutor, who: Actor, cityId: string) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<Counts>('SELECT * FROM mc.candidate_counts($1)', [cityId]);
+    return { counts: r.rows[0]!, categories: await activeCategories(tx) };
+  });
+
+// ---------------------------------------------------------------------------------------------------
+// Candidatos
+// ---------------------------------------------------------------------------------------------------
+export interface CandidateRow {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  cnpj: string | null;
+  source: string;
+  import_flags: string[];
+  approved_at: string | null;
+  category_slug: string | null;
+  category_name: string | null;
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  neighborhood: string | null;
+  postal_code: string | null;
+  address_visibility: string | null;
+  has_pin: boolean;
+  public_contacts: number;
+  private_contacts: number;
+  open_duplicates: number;
+  suppressed: boolean;
+  created_at: string;
+  cursor_at: string;
+}
+
+export interface CandidateParams {
+  cityId: string;
+  filter: 'revisar' | 'aprovados';
+  category: string | null;
+  q: string | null;
+  limit: number;
+  afterAt: string | null;
+  afterId: string | null;
+}
+
+export const listCandidates = (db: SqlExecutor, who: Actor, p: CandidateParams) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<CandidateRow>(
+      'SELECT * FROM mc.candidate_list($1, $2, $3, $4, $5, $6::timestamptz, $7::uuid)',
+      [p.cityId, p.filter, p.category, p.q, p.limit, p.afterAt, p.afterId],
+    );
+    return r.rows;
+  });
+
+export const decideCandidate = (
+  db: SqlExecutor,
+  who: Actor,
+  businessId: string,
+  d: {
+    decision: string;
+    publishAddress: boolean | null;
+    reason: string | null;
+    suppression: string | null;
+  },
+) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<{ s: string }>('SELECT mc.candidate_decide($1, $2, $3, $4, $5) AS s', [
+      businessId,
+      d.decision,
+      d.publishAddress,
+      d.reason,
+      d.suppression,
+    ]);
+    return r.rows[0]!.s;
+  });
+
+// ---------------------------------------------------------------------------------------------------
+// Duplicidades
+// ---------------------------------------------------------------------------------------------------
+export interface DuplicateSide {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  claim: string;
+  cnpj: string | null;
+  source: string;
+  category: string | null;
+  address: {
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string | null;
+    postal_code: string | null;
+    visibility: string;
+  } | null;
+  has_pin: boolean;
+  phones: string[];
+  responsible: boolean;
+  created_at: string;
+}
+export interface DuplicateRow {
+  id: string;
+  status: 'aberta' | 'mesma_empresa' | 'distintas';
+  score: string | number;
+  reasons: string[];
+  decision_reason: string | null;
+  kept_id: string | null;
+  created_at: string;
+  decided_at: string | null;
+  side_a: DuplicateSide;
+  side_b: DuplicateSide;
+}
+
+export const scanDuplicates = (db: SqlExecutor, who: Actor, cityId: string) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<{ n: number }>('SELECT mc.duplicates_scan($1) AS n', [cityId]);
+    return Number(r.rows[0]?.n ?? 0);
+  });
+
+export const listDuplicates = (
+  db: SqlExecutor,
+  who: Actor,
+  p: {
+    cityId: string;
+    status: string;
+    limit: number;
+    afterScore: number | null;
+    afterId: string | null;
+  },
+) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<DuplicateRow>(
+      'SELECT * FROM mc.duplicate_list($1, $2, $3, $4::numeric, $5::uuid)',
+      [p.cityId, p.status, p.limit, p.afterScore, p.afterId],
+    );
+    return r.rows;
+  });
+
+export const decideDuplicate = (
+  db: SqlExecutor,
+  who: Actor,
+  id: string,
+  same: boolean,
+  keep: string | null,
+  reason: string | null,
+) =>
+  asUser(db, who, async (tx) => {
+    await tx.query('SELECT mc.duplicate_decide($1, $2, $3, $4)', [id, same, keep, reason]);
+  });
+
+// ---------------------------------------------------------------------------------------------------
+// Dados cadastrais (moderação)
+// ---------------------------------------------------------------------------------------------------
+export interface CoreData {
+  name: string;
+  cnpj: string | null;
+  source: string;
+  importFlags: string[];
+  approvedAt: string | null;
+  category: string | null;
+  address: {
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string | null;
+    postalCode: string | null;
+    visibility: 'publica' | 'privada';
+  } | null;
+  location: { lat: number; lng: number; precision: string } | null;
+  categoryOptions: CategoryOption[];
+}
+
+export const readCore = (db: SqlExecutor, who: Actor, businessId: string) =>
+  asUser(db, who, async (tx): Promise<CoreData | null> => {
+    const r = await tx.query<{
+      name: string;
+      cnpj: string | null;
+      source: string;
+      import_flags: string[];
+      approved_at: string | null;
+      category: string | null;
+      has_loc: boolean;
+      street: string | null;
+      number: string | null;
+      complement: string | null;
+      neighborhood: string | null;
+      postal_code: string | null;
+      visibility: 'publica' | 'privada' | null;
+      lat: number | null;
+      lng: number | null;
+      precision: string | null;
+    }>(
+      `SELECT b.name, b.cnpj, b.source, b.import_flags,
+              to_char(b.approved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS approved_at,
+              cat.slug AS category, l.business_id IS NOT NULL AS has_loc,
+              l.street, l.number, l.complement, l.neighborhood, l.postal_code, l.visibility::text AS visibility,
+              round(ST_Y(l.geog::geometry)::numeric, 6)::float8 AS lat,
+              round(ST_X(l.geog::geometry)::numeric, 6)::float8 AS lng,
+              CASE WHEN l.geog IS NULL THEN NULL ELSE l.precision::text END AS precision
+         FROM mc.businesses b
+         LEFT JOIN mc.business_categories bc ON bc.business_id = b.id AND bc.is_primary
+         LEFT JOIN mc.categories cat ON cat.id = bc.category_id
+         LEFT JOIN mc.business_locations l ON l.business_id = b.id
+        WHERE b.id = $1 AND mc.can('business.moderate', b.city_id, b.id)`,
+      [businessId],
+    );
+    const x = r.rows[0];
+    if (!x) return null;
+    return {
+      name: x.name,
+      cnpj: x.cnpj,
+      source: x.source,
+      importFlags: x.import_flags ?? [],
+      approvedAt: x.approved_at,
+      category: x.category,
+      address: x.has_loc
+        ? {
+            street: x.street,
+            number: x.number,
+            complement: x.complement,
+            neighborhood: x.neighborhood,
+            postalCode: x.postal_code,
+            visibility: x.visibility ?? 'privada',
+          }
+        : null,
+      location:
+        x.lat !== null && x.lng !== null && x.precision
+          ? { lat: Number(x.lat), lng: Number(x.lng), precision: x.precision }
+          : null,
+      categoryOptions: await activeCategories(tx),
+    };
+  });
+
+export interface CoreInput {
+  name?: string;
+  category?: string;
+  address?: {
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string | null;
+    postalCode: string | null;
+    visibility: 'publica' | 'privada';
+  };
+  location?:
+    | { mode: 'manter'; pinChecked?: boolean }
+    | { mode: 'remover' }
+    | { mode: 'ponto'; lat: number; lng: number; precision: 'exata' | 'aproximada' };
+  reason: string;
+}
+
+export const updateCore = (db: SqlExecutor, who: Actor, businessId: string, input: CoreInput) =>
+  asUser(db, who, async (tx) => {
+    const address = input.address
+      ? {
+          street: input.address.street,
+          number: input.address.number,
+          complement: input.address.complement,
+          neighborhood: input.address.neighborhood,
+          postal_code: input.address.postalCode,
+          visibility: input.address.visibility,
+        }
+      : null;
+    const loc = input.location;
+    const location = !loc
+      ? null
+      : loc.mode === 'manter'
+        ? { mode: 'manter', pin_conferido: loc.pinChecked === true }
+        : loc.mode === 'remover'
+          ? { mode: 'remover' }
+          : { mode: 'ponto', lat: loc.lat, lng: loc.lng, precision: loc.precision };
+    const r = await tx.query<{ r: string[] }>(
+      'SELECT mc.business_core_update($1, $2, $3, $4::jsonb, $5::jsonb, $6) AS r',
+      [
+        businessId,
+        input.name ?? null,
+        input.category ?? null,
+        address ? JSON.stringify(address) : null,
+        location ? JSON.stringify(location) : null,
+        input.reason,
+      ],
+    );
+    return r.rows[0]!.r;
+  });
+
+// ---------------------------------------------------------------------------------------------------
+// Redirecionamento público (endereço antigo de um perfil arquivado como duplicata)
+// ---------------------------------------------------------------------------------------------------
+export const findRedirect = (db: SqlExecutor, cityId: string, slug: string) =>
+  runInSession(db, { role: 'mc_app' }, async (tx) => {
+    const r = await tx.query<{ new_slug: string }>(
+      'SELECT new_slug FROM mc.v_public_redirects WHERE city_id = $1 AND old_slug = $2',
+      [cityId, slug],
+    );
+    return r.rows[0]?.new_slug ?? null;
+  });
+
+// ---------------------------------------------------------------------------------------------------
+// Erros de negócio `<área>:<motivo>` → HTTP + texto para a pessoa
+// ---------------------------------------------------------------------------------------------------
+const ERRORS: Record<string, [status: number, message: string]> = {
+  'revisao:nao_autenticado': [401, 'Entre na sua conta para continuar.'],
+  'revisao:nao_encontrado': [404, 'Empresa não encontrada.'],
+  'revisao:sem_permissao': [403, 'Você não tem permissão de moderação nesta cidade.'],
+  'revisao:consulta_invalida': [400, 'Consulta inválida.'],
+  'revisao:nao_candidato': [
+    409,
+    'Esta empresa não está mais na fila de revisão (já foi publicada ou arquivada).',
+  ],
+  'revisao:ja_aprovado': [
+    409,
+    'Este perfil já foi aprovado e entra no ar quando a cidade for aberta.',
+  ],
+  'revisao:suprimida': [
+    409,
+    'Este cadastro foi suprimido (pedido de remoção, duplicidade ou outro motivo) e não pode ir ao ar.',
+  ],
+  'revisao:sem_categoria': [409, 'Escolha a categoria da empresa antes de aprovar.'],
+  'revisao:endereco_indefinido': [400, 'Diga se o endereço comercial fica público ou não.'],
+  'revisao:sem_endereco': [
+    400,
+    'Esta empresa não tem endereço cadastrado para publicar. Cadastre o endereço ou aprove sem ele.',
+  ],
+  'revisao:justificar_endereco': [
+    400,
+    'O cadastro pode ser de pessoa física: para publicar o endereço, explique o que foi conferido (pelo menos 10 caracteres).',
+  ],
+  'revisao:sem_conteudo': [
+    409,
+    'Sem endereço público nem contato público, o perfil não ajuda ninguém. Publique o endereço ou cadastre um contato antes de aprovar.',
+  ],
+  'revisao:motivo_obrigatorio': [400, 'Explique o motivo (de 10 a 500 caracteres).'],
+  'revisao:supressao_invalida': [400, 'Escolha o motivo da supressão.'],
+  'revisao:decisao_invalida': [400, 'Decisão inválida.'],
+
+  'duplicidade:nao_autenticado': [401, 'Entre na sua conta para continuar.'],
+  'duplicidade:nao_encontrada': [404, 'Suspeita de duplicidade não encontrada.'],
+  'duplicidade:sem_permissao': [403, 'Você não tem permissão de moderação nesta cidade.'],
+  'duplicidade:consulta_invalida': [400, 'Consulta inválida.'],
+  'duplicidade:ja_decidida': [409, 'Esta suspeita já foi decidida.'],
+  'duplicidade:indisponivel': [
+    409,
+    'Um dos perfis já foi arquivado por outra decisão: não há mais o que decidir aqui.',
+  ],
+  'duplicidade:motivo_obrigatorio': [
+    400,
+    'Explique por que são a mesma empresa (de 10 a 500 caracteres).',
+  ],
+  'duplicidade:manter_invalido': [400, 'Escolha qual dos dois perfis fica.'],
+  'duplicidade:arquivada_tem_dono': [
+    409,
+    'O perfil que seria arquivado tem responsável ou pedido de posse. Mantenha esse e arquive o outro.',
+  ],
+  'duplicidade:manter_publicado': [
+    409,
+    'O perfil que seria arquivado está no ar e o outro não. Mantenha o que está no ar e copie para ele o que faltar.',
+  ],
+
+  'perfil:motivo_obrigatorio': [
+    400,
+    'Explique o motivo da mudança (de 10 a 500 caracteres). Fica no histórico do perfil.',
+  ],
+  'perfil:nome_invalido': [400, 'O nome precisa ter de 2 a 120 caracteres.'],
+  'perfil:categoria_invalida': [400, 'Escolha uma categoria da lista.'],
+  'perfil:endereco_invalido': [
+    400,
+    'Confira o endereço: CEP com 8 dígitos e, para publicar, pelo menos a rua ou o bairro.',
+  ],
+  'perfil:coordenada_invalida': [
+    400,
+    'Confira a coordenada: latitude e longitude em graus decimais (ex.: -17.5393, -39.7437).',
+  ],
+  'perfil:fora_da_cidade': [400, 'Esse ponto fica fora do limite do município.'],
+  'perfil:pin_desatualizado': [
+    409,
+    'O endereço mudou e o pin no mapa ficou o mesmo. Marque o novo ponto, remova o pin ou confirme que conferiu que ele continua certo.',
+  ],
+};
+
+export function reviewError(
+  error: unknown,
+): { status: number; code: string; message: string } | null {
+  const e = error as { message?: string };
+  const m = /^((?:revisao|duplicidade|perfil):[a-z_]+)$/.exec(e.message ?? '');
+  const hit = m ? ERRORS[m[1]!] : undefined;
+  return m && hit ? { status: hit[0], code: m[1]!.replace(':', '_'), message: hit[1] } : null;
+}

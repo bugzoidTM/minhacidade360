@@ -7,13 +7,14 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { registerAuthRoutes, type AuthApi, type AuthDeps } from './auth/routes';
 import { registerClaimRoutes } from './claims/routes';
 import { registerModerationRoutes } from './moderation/routes';
+import { registerReviewRoutes } from './review/routes';
 import { registerDirectoryRoutes } from './directory/routes';
 import { errorBody } from './http';
 
 export interface AppDeps {
   db: SqlExecutor;
   version: string;
-  /** Último id de migração exigido (ex.: "0015"); ausente = apenas informa a versão. */
+  /** Último id de migração exigido (ex.: "0016"); ausente = apenas informa a versão. */
   expectedSchema?: string;
   rateLimitMax?: number;
   logLevel?: string;
@@ -146,6 +147,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       rateMax: deps.auth.entryRateMax,
     });
     await registerModerationRoutes(app, { db: deps.db, authApi, rateMax: deps.auth.entryRateMax });
+    await registerReviewRoutes(app, { db: deps.db, authApi, rateMax: deps.auth.entryRateMax });
   }
   return Object.assign(app, { authApi }) as unknown as BuiltApp;
 }

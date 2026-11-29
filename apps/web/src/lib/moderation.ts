@@ -1,3 +1,5 @@
+import type { CoreData } from './review';
+
 /** Tipos, rótulos e utilitários das telas de perfil, correção, denúncia e moderação (espelham a API, sem dado inventado). */
 
 export type ContactChannel = 'telefone' | 'whatsapp' | 'email' | 'site' | 'instagram' | 'facebook';
@@ -15,8 +17,23 @@ export interface HourRow {
 }
 export interface HistoryItem {
   at: string;
-  kind: 'edicao' | 'suspensao' | 'reabertura';
-  field: 'descricao' | 'contatos' | 'horarios' | null;
+  kind:
+    | 'edicao'
+    | 'suspensao'
+    | 'reabertura'
+    | 'aprovacao'
+    | 'publicacao'
+    | 'arquivamento'
+    | 'duplicidade';
+  field:
+    | 'descricao'
+    | 'contatos'
+    | 'horarios'
+    | 'nome'
+    | 'categoria'
+    | 'endereco'
+    | 'localizacao'
+    | null;
   actor: 'proprietario' | 'moderacao';
   old: unknown;
   new: unknown;
@@ -31,6 +48,8 @@ export interface ManageData {
     city: { slug: string; name: string };
   };
   access: 'proprietario' | 'moderacao';
+  /** Dados cadastrais e sinais do importador: só chegam para a moderação. */
+  core?: CoreData;
   description: string | null;
   contacts: ContactRow[];
   hours: HourRow[];
@@ -159,19 +178,48 @@ export function describeHistory(h: HistoryItem): string {
   const who = h.actor === 'moderacao' ? 'Moderação' : 'Responsável pelo perfil';
   if (h.kind === 'suspensao') return `${who} tirou o perfil do ar`;
   if (h.kind === 'reabertura') return `${who} devolveu o perfil ao ar`;
-  const what =
-    h.field === 'descricao'
-      ? 'a descrição'
-      : h.field === 'contatos'
-        ? 'os contatos'
-        : 'os horários';
-  return `${who} alterou ${what}`;
+  if (h.kind === 'publicacao') return `${who} aprovou e publicou o perfil`;
+  if (h.kind === 'aprovacao') return `${who} aprovou o perfil (entra no ar quando a cidade abrir)`;
+  if (h.kind === 'arquivamento') {
+    const n = h.new as { duplicata_de?: string; supressao?: string } | null;
+    if (n?.duplicata_de) return `${who} arquivou o perfil como repetido de outro`;
+    if (n?.supressao) return `${who} arquivou e suprimiu o cadastro`;
+    return `${who} arquivou o perfil`;
+  }
+  if (h.kind === 'duplicidade') return `${who} arquivou um perfil repetido deste`;
+  return `${who} alterou ${FIELD_WORDS[h.field ?? 'horarios'] ?? 'o perfil'}`;
 }
+
+const FIELD_WORDS: Record<string, string> = {
+  descricao: 'a descrição',
+  contatos: 'os contatos',
+  horarios: 'os horários',
+  nome: 'o nome',
+  categoria: 'a categoria',
+  endereco: 'o endereço',
+  localizacao: 'o pin no mapa',
+};
 
 /** Valor antigo/novo de um campo do histórico em texto simples (nunca HTML). */
 export function describeValue(field: HistoryItem['field'], value: unknown): string {
   if (value === null || value === undefined) return '(vazio)';
-  if (field === 'descricao') return String(value);
+  if (field === 'descricao' || field === 'nome' || field === 'categoria') return String(value);
+  if (field === 'endereco') {
+    const a = value as Record<string, string | null>;
+    const line = [
+      [a.street, a.number].filter(Boolean).join(', '),
+      a.complement,
+      a.neighborhood,
+      a.postal_code ? `CEP ${a.postal_code}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return `${line || '(sem endereço)'}${a.visibility === 'publica' ? '' : ' (privado)'}`;
+  }
+  if (field === 'localizacao') {
+    const l = value as { lat?: number; lng?: number; precision?: string };
+    return `${l.lat}, ${l.lng}${l.precision === 'aproximada' ? ' (aproximado)' : ''}`;
+  }
   if (!Array.isArray(value) || value.length === 0) return '(nenhum)';
   if (field === 'contatos') {
     return (value as ContactRow[])

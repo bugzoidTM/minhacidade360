@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../lib/browser-api';
 import { formatDateTime } from '../lib/claims';
+import { CoreEditor } from './CoreEditor';
 import {
   CHANNELS,
   MAX_CONTACTS,
@@ -41,6 +42,7 @@ function ModerationPanel({
   onChanged: () => void;
 }) {
   const suspended = data.business.status === 'suspenso';
+  const candidate = data.business.status === 'importado' || data.business.status === 'em_revisao';
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -63,6 +65,28 @@ function ModerationPanel({
     setBusy(false);
   }
 
+  if (candidate)
+    return (
+      <section className="mc-stack panel" aria-labelledby="mod-acao">
+        <h2 id="mod-acao">Candidato a publicação</h2>
+        <p className="mc-muted">
+          Este perfil ainda não está no ar. Ajuste os dados aqui e decida (aprovar, arquivar ou
+          suprimir) na fila de candidatos.
+        </p>
+        <div>
+          <a className="mc-btn mc-btn--secondary" href={`/moderacao/${data.business.city.slug}`}>
+            Abrir a fila de candidatos
+          </a>
+        </div>
+      </section>
+    );
+  if (data.business.status === 'arquivado')
+    return (
+      <section className="mc-stack panel" aria-labelledby="mod-acao">
+        <h2 id="mod-acao">Perfil arquivado</h2>
+        <p className="mc-muted">Este perfil foi arquivado e não aparece em lugar nenhum do guia.</p>
+      </section>
+    );
   return (
     <section className="mc-stack panel" aria-labelledby="mod-acao">
       <h2 id="mod-acao">{suspended ? 'Perfil fora do ar' : 'Moderação'}</h2>
@@ -185,11 +209,16 @@ export function ProfileEditor({ city, slug }: { city: string; slug: string }) {
     <div className="mc-stack">
       <p className="lead">
         Você edita <strong>{data.business.name}</strong> como{' '}
-        {data.access === 'moderacao' ? 'moderação da cidade' : 'responsável pelo perfil'}. Endereço,
-        nome e categoria mudam por pedido de correção, para a moderação conferir o mapa.
+        {data.access === 'moderacao' ? 'moderação da cidade' : 'responsável pelo perfil'}.{' '}
+        {data.access === 'moderacao'
+          ? 'Nome, categoria, endereço e pin ficam em “Dados cadastrais”, abaixo.'
+          : 'Endereço, nome e categoria mudam por pedido de correção, para a moderação conferir o mapa.'}
       </p>
       {data.access === 'moderacao' && (
         <ModerationPanel data={data} base={base} onChanged={() => void load()} />
+      )}
+      {data.access === 'moderacao' && data.core && (
+        <CoreEditor core={data.core} base={base} onSaved={() => void load()} />
       )}
       {locked && (
         <Alert kind="aviso" title="Perfil fora do ar">

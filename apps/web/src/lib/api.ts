@@ -57,6 +57,22 @@ export const getProfile = (city: string, slug: string) =>
     `/v1/cities/${encodeURIComponent(city)}/businesses/${encodeURIComponent(slug)}`,
   );
 
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/**
+ * Endereço antigo de um perfil arquivado como duplicata → endereço do perfil que ficou (null = não há).
+ * Só aceita um slug válido: o valor vira um redirecionamento, nunca uma URL arbitrária.
+ */
+export const getRedirect = (city: string, slug: string) =>
+  get(
+    (d) => {
+      const target = (d as { slug?: unknown } | null)?.slug;
+      if (typeof target !== 'string' || target.length > 80 || !SLUG.test(target))
+        throw new Error('redirecionamento inválido');
+      return target;
+    },
+    `/v1/cities/${encodeURIComponent(city)}/redirects/${encodeURIComponent(slug)}`,
+  );
+
 export const getSitemapPage = (city: string, cursor: string | null) =>
   get(
     (d) => SitemapResponse.parse(d),
