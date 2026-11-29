@@ -7,10 +7,10 @@
 | Fase | Estado |
 |---|---|
 | **Fase 0 — Fundação** | ✅ **Aprovada pelo dono em 28/11/2026.** Lacunas "PostgreSQL real / Docker / Swarm" fechadas num **teste interno na VPS** (ver abaixo) |
-| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Prontas: **leitura pública** (importação idempotente → busca → perfil → SEO), **autenticação**, **reivindicação de perfil** (pedido → prova cifrada → decisão da moderação) as telas de entrar, cadastrar, 2º fator, conta, "Sou o dono", meus pedidos e fila da moderação , desde a **F1-06**, **edição auditável do perfil pelo dono, correções sugeridas, denúncias, despublicação imediata e o painel da moderação** e, desde a **F1-06c**, **fila de revisão de candidatos (nada importado vai ao ar sem pessoa), duplicidades com pontuação e redirecionamento, e nome/categoria/endereço/pin pela moderação**. **Não iniciadas:** publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), tela do mapa com dados reais, PWA, analytics, onboarding |
+| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Prontas: **leitura pública** (importação idempotente → busca → perfil → SEO), **autenticação**, **reivindicação de perfil** (pedido → prova cifrada → decisão da moderação) as telas de entrar, cadastrar, 2º fator, conta, "Sou o dono", meus pedidos e fila da moderação , desde a **F1-06**, **edição auditável do perfil pelo dono, correções sugeridas, denúncias, despublicação imediata e o painel da moderação** e, desde a **F1-06c**, **fila de revisão de candidatos (nada importado vai ao ar sem pessoa), duplicidades com pontuação e redirecionamento, e nome/categoria/endereço/pin pela moderação**. e, desde a **F1-03a**, o **mapa público da cidade** (pins da área visível + lista acessível, sem serviço de terceiros). **Não iniciadas:** mapa-base com ruas (F1-03b, depende do parecer), publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), PWA, analytics, onboarding |
 | Fases 2–7 | Não iniciadas |
 
-Verificação local: `pnpm verify` ✔ — **548 testes**, build, smoke do bundle, segredos, licenças. Na VPS (stack interno, `mc360-api:f13` / `mc360-web:f6`, esquema **0016**): banco 176/176, ETL 23/23 e API 110/110 em PostgreSQL real, verificador público 39/39.
+Verificação local: `pnpm verify` ✔ — **556 testes**, build, smoke do bundle, segredos, licenças. Na VPS (stack interno, `mc360-api:f14` / `mc360-web:f7`, esquema **0016**): banco 176/176, ETL 23/23 e API 110/110 em PostgreSQL real (F1-06c), verificador público 42/42. **CI no GitHub verde** desde 29/11/2026.
 Estado por ticket, medições e lacunas: [`docs/qa/f1-evidencias.md`](docs/qa/f1-evidencias.md) · F0: [`docs/qa/f0-evidencias.md`](docs/qa/f0-evidencias.md) (§7 = VPS).
 
 ## O que roda na VPS agora (teste interno, autorizado em 28/11/2026)
@@ -46,7 +46,7 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 ## Próximos passos (em ordem de dependência)
 
 1. **F1-06d** publicar os aprovados na abertura da cidade (depende da decisão 9). Pendências pequenas: copiar campos entre perfis duplicados (hoje a pessoa copia no editor), varredura de duplicidade como job quando a cidade crescer (10 s com 7,4 mil perfis), QR code e "desativar 2º fator" na segurança, aviso por e-mail das decisões (depende do e-mail transacional), E2E automatizado (Playwright), agendar `limpar-evidencias` e implementar o expurgo de correções/denúncias/histórico (prazo é decisão do dono: `10-inbox/pendencias/minhacidade360--retencao-e-moderacao-humana.md`).
-2. **F1-03** tela do mapa consumindo `/map/pins` (agrupamento no cliente) e **F1-03b** extrato PMTiles (após o parecer).
+2. **F1-03b** extrato PMTiles (mapa-base com ruas; após o parecer da ODbL). A tela do mapa (F1-03a) já existe.
 3. **F1-07b–e** PWA, analytics sem dado pessoal, auditoria WCAG manual, CSP com *nonce*; **F1-T1** OpenAPI; **F1-08** landing/onboarding.
 4. Medição de 24–72 h de recursos no stack; CI real (depende do repositório remoto).
 
@@ -74,3 +74,4 @@ registros do El-OS: `00-core/estado/minhacidade360/` e `10-inbox/pendencias/minh
 | 28/11/2026 | F1-05c telas: entrar, cadastrar, 2º fator, conta, segurança, "Sou o dono", meus pedidos e fila da moderação; 74 testes novos (435 no total); fluxo completo no navegador; VPS: API 88/88 em PostgreSQL real e verificador público 29/29; proxy `/api/v1` corrigido (`..`, CSP) |
 | 28/11/2026 | F1-06 moderação (ADR 0011, migração 0015): edição auditável do perfil (antes/depois), correções, denúncias e despublicação imediata, painel com 4 filas; nada suspende sozinho; 68 testes novos (503); VPS: banco 154/154, API 102/102 em PostgreSQL real, verificador 35/35; migração aplicada ao banco interno |
 | 28/11/2026 | F1-06c revisão de candidatos, duplicidades e dados cadastrais (ADR 0012, migração 0016); 45 testes novos (548); VPS: banco 176/176, ETL 23/23, API 110/110 em PostgreSQL real, verificador 39/39; repositório privado criado |
+| 29/11/2026 | CI do GitHub verde (restauração com cliente 16 da imagem do servidor); F1-03a mapa público da cidade (pins da janela visível + lista acessível, contorno do IBGE); 556 testes; VPS: verificador 42/42 |

@@ -12,7 +12,7 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-01c Carga real autorizada + amostra de 100 auditada | ⏳ | exige parecer jurídico (CC BY-ND) + autorização do dono |
 | F1-02a Busca (trigramas + unaccent), `GET /v1/cities/{id}/businesses` com cursor e filtros | ✅ | `apps/api/test/directory.test.ts` (20 testes) |
 | F1-02b 50 consultas locais ≥ 85% | 🟡 **mecanismo ✅, dados reais ⏳** | 50/50 com resultado relevante no top 5, **mas em dados sintéticos** (os nomes sintéticos já contêm o termo): vale como teste de regressão, **não** como prova de relevância real |
-| F1-03a Mapa com dados reais: pins por *viewport*, filtros, precisão | 🟡 **API ✅, tela ⏳** | `GET .../map/pins?bbox=` (só endereço público e precisão exata/aproximada); **falta a tela do mapa consumindo a API** |
+| F1-03a Mapa com dados reais: pins por *viewport*, filtros, precisão | ✅ | `GET .../map/pins?bbox=` + `GET .../boundary`; tela `/<cidade>/mapa` com lista da área (`apps/web/test/mapa.test.tsx`) — ver §9. Sem mapa-base (F1-03b) |
 | F1-03b Mapa-base PMTiles próprio (ADR 0003, opção A) | ⏳ | decidido; falta gerar o extrato e hospedar; depende do parecer da ODbL |
 | F1-04a Perfil público com filtragem de campos e origem/atualização | ✅ | contrato Zod; testes de privacidade (contato/endereço privados, CNPJ nunca) |
 | F1-04b Página SSR do perfil + dados estruturados **só factuais** | ✅ | `apps/web/test/seo.test.ts`; verificador na VPS (`infra/monitoring/verifica-publico.mjs`) |
@@ -29,7 +29,7 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; fluxo de reivindicação/moderação **feito à mão no navegador** (§6), ainda sem E2E automatizado (Playwright) |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: a tela do mapa (F1-03) e o extrato PMTiles (F1-03b), a publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), PWA/analytics/WCAG manual/CSP com *nonce*, OpenAPI e o onboarding.
+Faltam: o extrato PMTiles (F1-03b, mapa-base com ruas), a publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), PWA/analytics/WCAG manual/CSP com *nonce*, OpenAPI e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -133,3 +133,16 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **No navegador (API local com PGlite + Next, cidade fictícia em preparação):** fila mostra os sinais (inclusive "Pode ser pessoa física"); aprovar → "aprovado e entra no ar quando a cidade abrir" e os contadores se atualizam; duplicidade (mesmo telefone + endereço + nome parecido) decidida como "mesma empresa" → o outro arquivado e a decisão aparece na aba "Mesma empresa"; editor salva endereço novo + pin colado ("-20,0012 -31,0005") e o histórico mostra antes/depois com o motivo.
 - **Limites assumidos (ADR 0012):** sem publicação em massa dos aprovados na abertura da cidade (F1-06d); sem geocodificação (pin à mão, conferido por pessoa); duplicidade não copia campos (a pessoa copia no editor); revisão um a um; filas de posse/correção/denúncia só existem em cidade pública.
 - **Não verificado:** duplicidades com dados reais (CEPs genéricos de cidade pequena, telefones de contador); revisão de centenas de candidatos por uma pessoa (ergonomia); leitor de tela, teclado e zoom 200% nas telas novas.
+
+## 9. Mapa público da cidade (F1-03a) — verificado em 29/11/2026
+
+- **O que existe:** página `/<cidade>/mapa` (link "Ver no mapa" na página da cidade, levando os filtros) com MapLibre GL JS **sem nenhum serviço de terceiros** (fundo liso + limite oficial do IBGE pelo novo `GET /v1/cities/<cidade>/boundary`, simplificado e só para cidade pública);
+  os pins vêm de `/map/pins` **só da janela visível** (consulta 250 ms depois do mapa parar, janela arredondada para fora; resposta antiga descartada), agrupados no navegador; pin amarelo = endereço exato, branco = aproximado.
+  Ao lado, a **lista da área** (alternativa acessível): link para o perfil, "Mostrar no mapa" (seleciona e aproxima; clicar no pin destaca o item), aviso quando há mais de 500 pins na janela, e o lembrete de que empresa sem endereço confirmado está na lista da cidade. Sem WebGL: aviso e a lista mostra a cidade inteira. A página fica **fora do índice** (`noindex, follow`): quem vai para o índice é a página da cidade.
+- **Testes:** 8 novos — 1 de API (contorno, cache, 404 para cidade em preparação/teste) e 7 de tela (janela → consulta com filtros, só a última janela consulta, lista ↔ mapa, sem WebGL, erro com nova tentativa, axe); total **556**, `pnpm verify` ✔.
+- **CI no GitHub (`bugzoidTM/minhacidade360`):** 1ª execução verde em 29/11/2026 — portão de qualidade, suíte de banco e API em PostgreSQL+PostGIS 16 real (inclui o teste do contorno) com teste de restauração, e auditoria de dependências.
+- **Na VPS (stack interno, `mc360-api:f14` e `mc360-web:f7`):** `verifica-publico.mjs` **42/42** (3 novas: página do mapa abre e é `noindex`; contorno com atribuição IBGE; cidade em preparação sem contorno).
+- **No navegador (API local + Next):** o mapa carrega (`data-ready`), 4 empresas na área; "Mostrar no mapa" aproxima e a nova consulta traz só 1; nenhuma requisição sai da própria origem (`localhost:3360`); atribuição "Limite municipal: IBGE".
+- **Limites assumidos:** sem mapa-base com ruas (F1-03b depende do parecer da ODbL); número escrito no grupo de pins exigiria servidor de fontes (o tamanho do círculo indica a quantidade); mapa não é operável por teclado além do pan/zoom do MapLibre (tudo existe na lista).
+- **Não verificado:** celular de entrada (desempenho do WebGL), leitor de tela sobre o canvas, cidade real com milhares de pins.
+
