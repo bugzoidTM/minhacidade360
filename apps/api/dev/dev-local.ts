@@ -91,6 +91,60 @@ await sql(`INSERT INTO mc.memberships (user_id, role, city_id) VALUES ($1, 'mode
   cityId,
 ]);
 
+// Cidade FICTÍCIA em preparação (F1-06c): candidatos importados para a fila de revisão e um par repetido para a fila
+// de duplicidades. Quadradinho em alto-mar (Atlântico, 20° S 31° O): dentro da faixa de coordenadas do Brasil que o
+// banco aceita para o pin, longe de qualquer cidade real.
+const prepBox = 'MULTIPOLYGON(((-31.1 -20.1, -30.9 -20.1, -30.9 -19.9, -31.1 -19.9, -31.1 -20.1)))';
+const prepId = (
+  await sql(
+    `INSERT INTO mc.cities (ibge_code, uf, slug, name, boundary, status, is_test)
+     VALUES ('8800298', 'XX', 'cidade-preparo', 'Cidade Preparo (fictícia)', ST_GeomFromText($1, 4326), 'preparacao', false) RETURNING id`,
+    [prepBox],
+  )
+)[0]!.id;
+const CANDIDATES: [
+  name: string,
+  street: string,
+  number: string,
+  flags: string[],
+  phone: string | null,
+][] = [
+  ['Mercearia Boa Vista', 'Rua das Palmeiras', '120', ['sem_cep'], null],
+  ['Maria Doces Caseiros', 'Rua do Sol', '45', ['possivel_pessoa_fisica'], null],
+  ['Auto Peças Avenida', 'Avenida Central', '900', ['filial'], '(73) 3000-0101'],
+  ['Auto Pecas Avenida Ltda', 'Avenida Central', '900', [], '73 3000-0101'],
+];
+for (const [i, [name, street, number, flags, phone]] of CANDIDATES.entries()) {
+  const id = (
+    await sql(
+      `INSERT INTO mc.businesses (city_id, name, slug, status, source, import_flags)
+       VALUES ($1, $2, $3, 'importado', 'sintetico', $4::text[]) RETURNING id`,
+      [prepId, name, `candidato-${i + 1}`, flags],
+    )
+  )[0]!.id;
+  await sql(
+    `INSERT INTO mc.business_categories (business_id, city_id, category_id, is_primary)
+     SELECT $1, $2, id, true FROM mc.categories WHERE slug = 'alimentacao'`,
+    [id, prepId],
+  );
+  await sql(
+    `INSERT INTO mc.business_locations (business_id, city_id, street, number, neighborhood, postal_code, precision, source, visibility)
+     VALUES ($1, $2, $3, $4, 'Centro', '45990000', 'desconhecida', 'sintetico', 'privada')`,
+    [id, prepId, street, number],
+  );
+  if (phone)
+    await sql(
+      `INSERT INTO mc.business_contacts (business_id, city_id, channel, value, visibility, source)
+       VALUES ($1, $2, 'telefone', $3, 'publica', 'sintetico')`,
+      [id, prepId, phone],
+    );
+}
+await sql(`SELECT mc.duplicates_detect($1)`, [prepId]);
+await sql(`INSERT INTO mc.memberships (user_id, role, city_id) VALUES ($1, 'moderador', $2)`, [
+  userId,
+  prepId,
+]);
+
 await app.listen({ host: '127.0.0.1', port: PORT });
 console.log(
   `API local pronta em http://127.0.0.1:${PORT} — cidade-demo com ${BUSINESSES.length} empresas sintéticas.`,
