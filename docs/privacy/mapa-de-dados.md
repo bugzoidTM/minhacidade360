@@ -46,3 +46,14 @@ resposta a incidentes em `docs/runbooks/incidentes.md`. **Encarregado (DPO) e po
 | Nome do arquivo | `claim_evidence.filename` | Só para exibição (sem caminho); **fora da auditoria** |
 | Retenção | — | Cancelado: apagado na hora. Decidido: apagado após **90 dias** (`auth.js limpar-evidencias`, a agendar). Pendente: mantido enquanto o pedido existir |
 | Backups | — | Os documentos continuam cifrados nos backups; a chave mestra NÃO vai junto (cofre) |
+
+## Edição do perfil, correções e denúncias (F1-06, 28/11/2026)
+
+| Dado | Onde | Observação |
+|---|---|---|
+| Descrição, contatos (públicos ou **privados**) e horários da empresa | `businesses.description`, `business_contacts`, `business_hours` | Editados pelo responsável; só o que é `publica` sai nas páginas e na API pública. Contato privado: visível ao responsável e à moderação |
+| **Histórico de mudanças** (antes/depois: descrição, lista de contatos, horários; suspensão/reabertura com motivo) | `business_history` | Append-only. Lê quem edita ou modera a empresa. **Contém valores** (inclusive contatos privados antigos) — por isso é separado da trilha geral. Sem prazo de retenção implementado |
+| Trilha geral da edição | `audit_logs` | Só **quais campos** mudaram e se foi o responsável ou a moderação; nunca valores |
+| Correção sugerida (campo, texto proposto de até 500 caracteres, nota de até 500, decisão e motivo) | `corrections` | Texto livre de terceiro: pode citar dado pessoal por engano. Visível ao autor e à moderação da cidade; **fora da auditoria** (a trilha guarda só status, campo e quem decidiu) |
+| Denúncia (motivo da lista, detalhes de até 500 caracteres, decisão e motivo) | `reports` | Visível à moderação; o autor vê só a situação. **Fora da auditoria**. Nome e e-mail de quem denunciou ficam só para a moderação |
+| Retenção | — | **Pendente (decisão do dono):** proposta de 12 meses após a decisão para correções, denúncias e histórico; hoje ficam enquanto existirem |

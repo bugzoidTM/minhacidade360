@@ -19,15 +19,16 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-05a Autenticação + MFA (ADR 0004, opção A) | ✅ | `auth.test.ts` (27) + `auth-crypto.test.ts` (13, vetores do RFC 6238); na VPS: verificador + suítes de API/banco em PostgreSQL real — ver §4 |
 | F1-05b Cadastro e **reivindicação** | ✅ **API** | `packages/db/test/claims.test.ts` (22) + `apps/api/test/claims.test.ts` (15); na VPS: banco 119/119, API 87/87 em PostgreSQL real e fluxo ponta a ponta — ver §5 |
 | F1-05c **Telas** de entrar, cadastrar, 2º fator, conta, segurança, "Sou o dono", meus pedidos e fila da moderação | ✅ local · 🟡 VPS | 74 testes novos (unidade, componente com axe, proxy, API); VPS: verificador 29/29 e API 88/88 em PostgreSQL real; fluxo completo no navegador — ver §6 |
-| F1-06a/b Painel administrativo, correções e denúncias | 🟡 fila de reivindicações por API e **tela** ✅; **edição auditável, denúncias e correções ⏳** | a decisão de pedidos já tem tela (F1-05c); falta o resto do painel |
+| F1-06a Painel da moderação: filas de posse, correções, denúncias e perfis fora do ar; **despublicação imediata** | ✅ | `packages/db/test/moderation.test.ts`, `apps/api/test/moderation.test.ts`, `apps/web/test/perfil-moderacao.test.tsx` — ver §7. **Duplicidades e fila de revisão de candidatos ⏳ (F1-06c)** |
+| F1-06b Edição **auditável** do perfil + correções/denúncias públicas com antiabuso | ✅ | histórico antes/depois, limites por pessoa/empresa, nada suspende sozinho (ADR 0011) — ver §7. Edição de nome/endereço/categoria pela moderação ⏳ (F1-06c) |
 | F1-07a SEO: sitemap só de publicáveis, canonical, robots por ambiente | ✅ | API do sitemap + `sitemap.ts`/`robots.ts`; trava dupla de indexação (build + execução) |
 | F1-07b PWA / F1-07c Analytics / F1-07d WCAG manual / F1-07e CSP com nonce | ⏳ | não iniciados |
 | F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
 | F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; fluxo de reivindicação/moderação **feito à mão no navegador** (§6), ainda sem E2E automatizado (Playwright) |
 
-**A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação** (pedido → prova → decisão da moderação) e **as telas** desses dois fluxos.
-Faltam: *denúncias e correções*, edição auditável do perfil, a tela do mapa, PWA/analytics/WCAG manual/CSP com *nonce* e o onboarding.
+**A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
+Faltam: a tela do mapa (F1-03) e o extrato PMTiles (F1-03b), duplicidades e fila de revisão de candidatos (F1-06c), PWA/analytics/WCAG manual/CSP com *nonce*, OpenAPI e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -59,8 +60,7 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **Relevância com dados reais** (nomes e categorias de Teixeira de Freitas): depende da carga real autorizada.
 - **LCP/INP/CLS, tempo de página em celular fraco**: só medida a latência de servidor (web SSR ≈ 20–100 ms na rede interna).
 - **Acessibilidade das páginas novas** (leitor de tela, teclado, zoom 200%): só automação; auditoria manual (F1-07d) não feita.
-- **Denúncia, correção sugerida, PWA, analytics**: não implementados (ver §1). Os botões
-  "Sugerir correção" e "Denunciar" **não existem** nas páginas reais até haver funcionalidade por trás. "Sou o dono desta empresa" **existe** desde a F1-05c (§6) e só aparece em perfil ainda não verificado.
+- **PWA e analytics**: não implementados (ver §1). Os botões "Sou o dono desta empresa" (F1-05c, §6), "Sugerir uma correção" e "Denunciar" (F1-06, §7) **só existem porque a funcionalidade por trás existe e foi verificada**; nenhum botão ilustrativo.
 - **Medição de 24–72 h** de recursos no stack e **CI no GitHub** (sem repositório remoto).
 
 ## 4. Autenticação (F1-05a) — verificada em 28/11/2026
@@ -106,3 +106,17 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **Defeitos que a verificação pegou (corrigidos):** (1) o proxy aceitava o segmento `..` e o `fetch` o normaliza, saindo do prefixo `/v1` (teste de unidade achou); (2) o CSP do site sobrescrevia o CSP `sandbox` do download das provas quando passava pelo proxy (achado no navegador, conferindo os cabeçalhos); (3) o verificador público afirmava que "Sou o dono" não existe — certo na F1-05b, errado agora.
 - **Limites assumidos:** sem QR code no 2º fator (chave digitável ou link `otpauth://`); sem tela para desativar o 2º fator nem "esqueci a senha" (operador, `contas-e-acesso.md`); sem aviso por e-mail da decisão; sem E2E automatizado (Playwright) — o fluxo acima foi feito à mão; cada tela consulta `/v1/auth/me` ao abrir (o visitante anônimo gera um 401 por página, inofensivo).
 - **Não verificado:** leitor de tela, teclado e zoom 200% nas telas novas (F1-07d); celular real (só o painel estreito do navegador integrado); envio de arquivos grandes pelo proxy do Next (em produção o Traefik leva direto à API).
+
+## 7. Moderação, edição auditável, correções e denúncias (F1-06) — verificadas em 28/11/2026
+
+- **O que existe:** migração **0015** (`business_history` append-only, `corrections`, `reports`) e funções do banco `profile_update`, `business_suspend/reopen`, `correction_*`, `report_*` (ADR 0011); API `manage`, `profile`, `suspend`, `reopen`, `corrections`, `reports`, filas por cidade com cursor e perfis fora do ar;
+  telas: editor do perfil (`/conta/empresas/<cidade>/<slug>`), "Sugerir uma correção" e "Denunciar" (`noindex`), situação em `/conta/pedidos` e painel `/moderacao/<cidade>` com 4 abas (posse, correções, denúncias, perfis fora do ar). Runbook: `docs/runbooks/moderacao.md`.
+- **Testes:** **68 novos** — 35 de banco (RLS, regras, auditoria sem texto livre, atomicidade, append-only, limites antiabuso, paginação, migração desfaz e refaz), 14 de API (HTTP, CSRF, 404 que não revela empresa, validação de contato, fluxo real posse → edição), 19 de componente com axe; total do repositório **503**, `pnpm verify` ✔.
+- **Na VPS (PostgreSQL 16 real, stack interno, `mc360-api:f12` e `mc360-web:f5`):** migração 0015 aplicada ao banco vivo ("1 migração aplicada"; `/readyz` com `schemaVersion 0015`); suíte de **banco 154/154** e de **API 102/102** contra o servidor real; `verifica-publico.mjs` ampliado **35/35** (links e telas de correção/denúncia/edição, todas `noindex`).
+- **No navegador (API local com PGlite + Next):** dono aprovado pelo fluxo real edita descrição, WhatsApp e horário → histórico "De/Para" → o perfil público mostra tudo (WhatsApp vira link seguro `wa.me`) em até 30 s; visitante envia correção e denúncia (golpe) e as vê em "Meus pedidos";
+  moderação: correção com motivo curto recusado e rejeitada com motivo; denúncia procedente com "tirar do ar" → **a API e a busca respondem 404/sem o perfil na hora**; aba "Perfis fora do ar" leva ao editor, que mostra o aviso; devolver ao ar com motivo restaura; o histórico registra as duas decisões.
+- **Defeitos que a verificação pegou (corrigidos):** (1) `text[] || 'literal'` no PL/pgSQL lia o literal como array (`array_append`); (2) a validação de site aceitava `ftp://x` (virava host `ftp` depois de prefixar `https://`) — agora recusa esquema que não seja http(s) e exige ponto no domínio; (3) o cliente do navegador trocava a mensagem das regras de limite de correção/denúncia pelo texto genérico de "muitas tentativas"; (4) textos que prometiam "direto no cadastro" para nome/endereço, que não têm tela.
+- **Limites assumidos (ADR 0011):** a moderação **não edita nome, endereço nem categoria** (precisa de geocodificação; F1-06c) — esses pedidos só podem ser rejeitados com explicação ou aplicados pelo operador; **sem duplicidades e sem fila de revisão** de candidatos; aceitar correção é regra de processo ("já apliquei"), não garantia do banco; sem aviso por e-mail; **sem expurgo** de correções, denúncias e histórico (prazo a decidir, pendência do dono `minhacidade360--retencao-e-moderacao-humana`);
+  página do site leva até 30 s para refletir uma suspensão (a API e a busca são imediatas); um E2E automatizado ainda não existe.
+- **Intermitência registrada:** o `bundle-smoke` caiu uma vez na SAÍDA no Windows (assertiva do libuv, código 3221226505) com todas as verificações ✔; passou nas duas repetições (ARMADILHAS).
+- **Não verificado:** carga de muitas denúncias simultâneas; desempenho da fila com milhares de itens (há índices por cidade/status/data, sem medição); leitor de tela, teclado e zoom 200% nas telas novas; comportamento com moderadores reais e SLA.
