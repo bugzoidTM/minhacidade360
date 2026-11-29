@@ -45,10 +45,9 @@ desenvolvimento **não tem Docker nem PostgreSQL** e o disco do projeto tem ~5 G
 
 ## Pendências de segurança (registradas, não esquecidas)
 
-- **CSP com `script-src 'unsafe-inline'`:** o Next injeta scripts de inicialização inline e CSP com *nonce*
-  exige renderização dinâmica de todas as páginas. Aceito na F0 (nenhuma página pública); **migrar para
-  nonce antes do gate F1**.
-- Ações do GitHub referenciadas por tag major; fixar por SHA ao criar o repositório (F1).
+- ~~**CSP com `script-src 'unsafe-inline'`**~~ — **resolvida em 29/11/2026 (F1-07e, ADR 0013):** nonce por
+  requisição + `'strict-dynamic'`, sem `'unsafe-inline'` em scripts; estilos seguem com `'unsafe-inline'` (risco aceito na ADR 0013).
+- Ações do GitHub referenciadas por tag major; fixar por SHA (o repositório privado existe desde 28/11/2026; ainda pendente).
 
 ## Alternativas descartadas
 

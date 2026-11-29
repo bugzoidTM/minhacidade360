@@ -136,10 +136,12 @@ describe('robots.txt com as telas de conta', () => {
 
 describe('cabeçalhos do site × respostas do proxy da API', () => {
   it('o CSP do site não se aplica a /api/* (senão apagaria o CSP `sandbox` do download das provas)', async () => {
+    // A CSP das páginas vem do proxy do Next (src/proxy.ts, com nonce): o alcance dele é o que importa aqui.
     const { default: nextConfig } = await import('../next.config');
+    const { config } = await import('../src/proxy');
+    const { unstable_doesMiddlewareMatch } = await import('next/experimental/testing/server');
     const rules = await nextConfig.headers!();
-    const withCsp = rules.find((r) => r.headers.some((h) => h.key === 'Content-Security-Policy'))!;
-    const applies = (path: string) => new RegExp(`^${withCsp.source}$`).test(path);
+    const applies = (path: string) => unstable_doesMiddlewareMatch({ config, url: path });
     expect(applies('/')).toBe(true);
     expect(applies('/entrar')).toBe(true);
     expect(applies('/cidade-demo/empresas/padaria-estrela')).toBe(true);

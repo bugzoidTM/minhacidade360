@@ -5,6 +5,7 @@ import '@mc360/ui/styles.css';
 import './site.css';
 import { Logo, SkipLink } from '@mc360/ui';
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { AccountNav } from '../components/session';
 import { indexingAllowed } from '../lib/site';
@@ -24,7 +25,9 @@ export const viewport: Viewport = {
   themeColor: '#0a4c8c',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // CSP com nonce (src/proxy.ts): o nonce é de cada requisição, então nenhuma página pode ser pré-gerada no build.
+  await connection();
   return (
     <html lang="pt-BR">
       <body>

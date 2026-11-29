@@ -59,6 +59,30 @@ check(
   'cabeçalhos de segurança (CSP, nosniff)',
 );
 
+// F1-07e: CSP com nonce por requisição — scripts SÓ com o nonce (sem 'unsafe-inline') e todo <script> da página com ele.
+const cspOf = (r) => r.headers.get('content-security-policy') ?? '';
+const scriptSrc = /script-src ([^;]*)/.exec(cspOf(home))?.[1] ?? '';
+const nonce = /'nonce-([A-Za-z0-9+/=]+)'/.exec(scriptSrc)?.[1] ?? '';
+check(
+  nonce !== '' &&
+    /'strict-dynamic'/.test(scriptSrc) &&
+    !/unsafe-inline|unsafe-eval/.test(scriptSrc),
+  "CSP: scripts só com nonce + 'strict-dynamic' (sem unsafe-inline/eval)",
+  scriptSrc.replace(nonce, '…'),
+);
+const tags = [...home.text.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+const executable = tags.filter((t) => !/type="application\/ld\+json"/.test(t));
+check(
+  executable.length > 0 && executable.every((t) => t.includes(`nonce="${nonce}"`)),
+  'todo <script> da página leva o nonce do cabeçalho',
+  `${executable.length} scripts`,
+);
+const again = await get(`${web}/${city}`);
+check(
+  (/'nonce-([^']+)'/.exec(cspOf(again))?.[1] ?? nonce) !== nonce,
+  'nonce muda a cada requisição',
+);
+
 const profileLinks = (html) =>
   [...html.matchAll(new RegExp(`href="(/${city}/empresas/[a-z0-9-]+)"`, 'g'))].map((m) => m[1]);
 const search = await get(`${web}/${city}?q=padaria`);

@@ -1,5 +1,6 @@
 import { AddressPlate, Badge, LinkButton, StateBlock } from '@mc360/ui';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { getProfile, getRedirect } from '../../../../lib/api';
 import { CHANNEL_LABEL, contactHref } from '../../../../lib/contacts';
@@ -63,6 +64,8 @@ export default async function ProfilePage({ params }: Props) {
     indexingAllowed() && isIndexableProfile(profile)
       ? localBusinessJsonLd(profile, `${siteUrl()}/${profile.city.slug}/empresas/${profile.slug}`)
       : null;
+  // Nonce da CSP desta requisição (src/proxy.ts): o JSON-LD é dado, mas sem nonce o navegador ainda o acusa.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   const pin = profile.location;
   const hasContent =
     profile.address !== null ||
@@ -74,6 +77,7 @@ export default async function ProfilePage({ params }: Props) {
     <main className="mc-container page">
       {jsonLd && (
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }}
         />
