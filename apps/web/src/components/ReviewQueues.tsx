@@ -32,6 +32,7 @@ import {
   type DuplicateStatus,
   type Overview,
 } from '../lib/review';
+import { CityOpening } from './CityOpening';
 import { MIN_REASON, ReasonForm } from './ReasonForm';
 
 type Page<T> = { items: T[]; nextCursor: string | null };
@@ -323,6 +324,16 @@ export function CandidatesQueue({ city, cityName }: { city: string; cityName?: s
           Nada vai ao ar agora. Aprovar deixa o perfil pronto; ele só aparece quando a cidade for
           aberta ao público (decisão da NUTEF).
         </Alert>
+      )}
+      {overview?.city.canManage && (
+        <CityOpening
+          city={city}
+          overview={overview}
+          onChanged={() => {
+            void reload();
+            void load();
+          }}
+        />
       )}
       <p className="mc-muted">
         Cadastros importados só vão ao ar por decisão de uma pessoa. Confira categoria, endereço e

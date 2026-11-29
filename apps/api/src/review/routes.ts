@@ -249,6 +249,7 @@ export async function registerReviewRoutes(
           uf: city.uf,
           status: city.status,
           public: city.public,
+          canManage: city.canManage,
         },
         counts: {
           toReview: counts.revisar,
@@ -259,6 +260,59 @@ export async function registerReviewRoutes(
         categories,
       });
     });
+
+    // ------------------------------------------------------------------ abertura da cidade (F1-06d) -----------
+    scope.get('/v1/cities/:city/opening', async (req, reply) => {
+      const ctx = await session(req, reply, false);
+      if (!ctx) return reply;
+      const city = await staffCity(req, reply, ctx);
+      if (!city) return reply;
+      try {
+        const p = await repo.cityOpeningPreview(db, ctx, city.id);
+        return reply.send({
+          status: p.status,
+          approved: Number(p.aprovados),
+          ready: Number(p.prontos),
+          published: Number(p.ja_publicados),
+          toReview: Number(p.a_revisar),
+          problems: p.problemas.map((x) => ({ slug: x.slug, name: x.name, reason: x.motivo })),
+        });
+      } catch (error) {
+        return failFrom(req, reply, error);
+      }
+    });
+
+    for (const action of ['open', 'close'] as const) {
+      scope.post(`/v1/cities/:city/${action}`, limit(6), async (req, reply) => {
+        const ctx = await session(req, reply, true);
+        if (!ctx) return reply;
+        const body = z.object({ reason: z.string().trim().min(1).max(500) }).safeParse(req.body);
+        if (!body.success)
+          return fail(
+            req,
+            reply,
+            400,
+            'cidade_motivo_obrigatorio',
+            'Explique o motivo (de 10 a 500 caracteres).',
+          );
+        const city = await staffCity(req, reply, ctx);
+        if (!city) return reply;
+        try {
+          if (action === 'close') {
+            await repo.suspendCity(db, ctx, city.id, body.data.reason);
+            return reply.code(204).send();
+          }
+          const r = await repo.openCity(db, ctx, city.id, body.data.reason);
+          return reply.send({
+            status: r.status,
+            published: r.publicados,
+            refused: r.recusados.map((x) => ({ slug: x.slug, name: x.name, reason: x.motivo })),
+          });
+        } catch (error) {
+          return failFrom(req, reply, error);
+        }
+      });
+    }
 
     // ------------------------------------------------------------------ candidatos ----------------------------
     scope.get('/v1/cities/:city/candidates', async (req, reply) => {

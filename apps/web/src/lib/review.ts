@@ -5,7 +5,15 @@ export interface CategoryOption {
   name: string;
 }
 export interface Overview {
-  city: { slug: string; name: string; uf: string; status: string; public: boolean };
+  city: {
+    slug: string;
+    name: string;
+    uf: string;
+    status: string;
+    public: boolean;
+    /** Administrador: pode abrir e tirar a cidade do ar (F1-06d). */
+    canManage: boolean;
+  };
   counts: { toReview: number; approved: number; published: number; duplicates: number };
   categories: CategoryOption[];
 }
@@ -78,6 +86,27 @@ export interface CoreData {
   location: { lat: number; lng: number; precision: string } | null;
   categoryOptions: CategoryOption[];
 }
+
+export interface OpeningPreview {
+  status: string;
+  approved: number;
+  ready: number;
+  published: number;
+  toReview: number;
+  problems: { slug: string; name: string; reason: string }[];
+}
+export interface OpeningResult {
+  status: string;
+  published: number;
+  refused: { slug: string; name: string; reason: string }[];
+}
+/** Por que um perfil aprovado fica de fora na abertura da cidade. */
+export const OPEN_PROBLEM_LABEL: Record<string, string> = {
+  suprimido: 'Cadastro suprimido (não pode ir ao ar)',
+  sem_categoria: 'Sem categoria',
+  sem_conteudo: 'Sem endereço nem contato público',
+  recusado_pela_guarda: 'Recusado pelas regras de publicação',
+};
 
 /** Sinais que o importador deixou para a revisão (nunca aparecem ao visitante). */
 export const FLAG_LABEL: Record<string, string> = {

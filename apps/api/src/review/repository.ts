@@ -23,20 +23,30 @@ export interface StaffCity {
   uf: string;
   status: string;
   public: boolean;
+  /** Administrador da cidade (abre e tira a cidade do ar — F1-06d). */
+  canManage: boolean;
 }
 
 export const findStaffCity = (db: SqlExecutor, who: Actor, slug: string) =>
   asUser(db, who, async (tx) => {
-    const r = await tx.query<StaffCity & { can: boolean }>(
+    const r = await tx.query<Omit<StaffCity, 'canManage'> & { can: boolean; manage: boolean }>(
       `SELECT id, slug, name, uf, status::text AS status, (status = 'publica' AND NOT is_test) AS public,
-              mc.can('business.moderate', id) AS can
+              mc.can('business.moderate', id) AS can, mc.can('city.manage', id) AS manage
          FROM mc.cities WHERE slug = $1
         ORDER BY mc.can('business.moderate', id) DESC, uf LIMIT 1`,
       [slug],
     );
     const c = r.rows[0];
     return c && c.can
-      ? { id: c.id, slug: c.slug, name: c.name, uf: c.uf, status: c.status, public: c.public }
+      ? {
+          id: c.id,
+          slug: c.slug,
+          name: c.name,
+          uf: c.uf,
+          status: c.status,
+          public: c.public,
+          canManage: c.manage,
+        }
       : null;
   });
 
@@ -345,6 +355,46 @@ export const updateCore = (db: SqlExecutor, who: Actor, businessId: string, inpu
   });
 
 // ---------------------------------------------------------------------------------------------------
+// Abertura da cidade (F1-06d): prévia, abrir e tirar do ar — só administrador com 2º fator (o banco decide)
+// ---------------------------------------------------------------------------------------------------
+export interface OpeningPreview {
+  status: string;
+  is_test: boolean;
+  aprovados: number;
+  prontos: number;
+  ja_publicados: number;
+  a_revisar: number;
+  problemas: { slug: string; name: string; motivo: string }[];
+}
+export interface OpeningResult {
+  status: string;
+  publicados: number;
+  recusados: { slug: string; name: string; motivo: string }[];
+}
+
+export const cityOpeningPreview = (db: SqlExecutor, who: Actor, cityId: string) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<{ r: OpeningPreview }>('SELECT mc.city_open_preview($1) AS r', [
+      cityId,
+    ]);
+    return r.rows[0]!.r;
+  });
+
+export const openCity = (db: SqlExecutor, who: Actor, cityId: string, reason: string) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<{ r: OpeningResult }>('SELECT mc.city_open($1, $2) AS r', [
+      cityId,
+      reason,
+    ]);
+    return r.rows[0]!.r;
+  });
+
+export const suspendCity = (db: SqlExecutor, who: Actor, cityId: string, reason: string) =>
+  asUser(db, who, async (tx) => {
+    await tx.query('SELECT mc.city_suspend($1, $2)', [cityId, reason]);
+  });
+
+// ---------------------------------------------------------------------------------------------------
 // Redirecionamento público (endereço antigo de um perfil arquivado como duplicata)
 // ---------------------------------------------------------------------------------------------------
 export const findRedirect = (db: SqlExecutor, cityId: string, slug: string) =>
@@ -417,6 +467,21 @@ const ERRORS: Record<string, [status: number, message: string]> = {
     'O perfil que seria arquivado está no ar e o outro não. Mantenha o que está no ar e copie para ele o que faltar.',
   ],
 
+  'cidade:nao_autenticado': [401, 'Entre na sua conta para continuar.'],
+  'cidade:sem_permissao': [
+    403,
+    'Só o administrador (com o 2º fator ativo) abre ou tira uma cidade do ar.',
+  ],
+  'cidade:nao_pode_abrir': [
+    409,
+    'Esta cidade não pode ser aberta agora (já está no ar ou é de teste).',
+  ],
+  'cidade:nao_publica': [409, 'Esta cidade não está no ar.'],
+  'cidade:motivo_obrigatorio': [
+    400,
+    'Explique o motivo (de 10 a 500 caracteres). Fica na trilha de auditoria.',
+  ],
+
   'perfil:motivo_obrigatorio': [
     400,
     'Explique o motivo da mudança (de 10 a 500 caracteres). Fica no histórico do perfil.',
@@ -442,7 +507,7 @@ export function reviewError(
   error: unknown,
 ): { status: number; code: string; message: string } | null {
   const e = error as { message?: string };
-  const m = /^((?:revisao|duplicidade|perfil):[a-z_]+)$/.exec(e.message ?? '');
+  const m = /^((?:revisao|duplicidade|perfil|cidade):[a-z_]+)$/.exec(e.message ?? '');
   const hit = m ? ERRORS[m[1]!] : undefined;
   return m && hit ? { status: hit[0], code: m[1]!.replace(':', '_'), message: hit[1] } : null;
 }

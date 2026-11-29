@@ -34,6 +34,7 @@ const overview = (over: Partial<Overview['city']> = {}): Overview => ({
     uf: 'BA',
     status: 'preparacao',
     public: false,
+    canManage: false,
     ...over,
   },
   counts: { toReview: 7, approved: 2, published: 0, duplicates: 1 },
@@ -547,5 +548,79 @@ describe('dados cadastrais no editor (moderação)', () => {
     const owner = render(<ProfileEditor city="cidade-demo" slug="padaria-estrela" />);
     await within(owner.container).findByText(/mudam por pedido de correção/);
     expect(within(owner.container).queryByRole('heading', { name: /Dados cadastrais/ })).toBeNull();
+  });
+});
+
+describe('abertura da cidade (só administração)', () => {
+  it('moderação comum não vê o bloco; o administrador vê a prévia, confirma com motivo e recebe o relatório', async () => {
+    const calls = mockApi({
+      'GET /v1/cities/cidade-demo/moderation/overview': () =>
+        json(200, overview({ canManage: true })),
+      'GET /v1/cities/cidade-demo/candidates': page([]),
+      'GET /v1/cities/cidade-demo/opening': () =>
+        json(200, {
+          status: 'preparacao',
+          approved: 3,
+          ready: 2,
+          published: 0,
+          toReview: 5,
+          problems: [{ slug: 'sem-nada', name: 'Sem Nada', reason: 'sem_conteudo' }],
+        }),
+      'POST /v1/cities/cidade-demo/open': () =>
+        json(200, {
+          status: 'publica',
+          published: 2,
+          refused: [{ slug: 'sem-nada', name: 'Sem Nada', reason: 'sem_conteudo' }],
+        }),
+    });
+    const { container } = render(<CandidatesQueue city="cidade-demo" />);
+    expect(await screen.findByRole('heading', { name: 'Abertura da cidade' })).toBeInTheDocument();
+    click('Ver o que acontece ao abrir…');
+    expect(await screen.findByText('Isto torna a cidade pública agora')).toBeInTheDocument();
+    expect(screen.getByText('Sem endereço nem contato público')).toBeInTheDocument();
+    expect(screen.getByText('5 (não vão ao ar)')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+    type('Motivo da abertura', 'curto');
+    click('Abrir a cidade e publicar 2 perfis');
+    expect(await screen.findByText(/pelo menos 10 caracteres/)).toBeInTheDocument();
+    expect(calls.some((c) => c.key.startsWith('POST'))).toBe(false);
+    type('Motivo da abertura', 'Abertura do piloto autorizada.');
+    click('Abrir a cidade e publicar 2 perfis');
+    expect(await screen.findByText('Cidade aberta')).toBeInTheDocument();
+    expect(screen.getByText(/2 perfis foram ao ar/)).toBeInTheDocument();
+    expect(calls.find((c) => c.key.startsWith('POST'))!.body).toEqual({
+      reason: 'Abertura do piloto autorizada.',
+    });
+    // Recarrega a visão geral (a cidade mudou de situação).
+    expect(calls.filter((c) => c.key.endsWith('/overview')).length).toBe(2);
+  });
+
+  it('com a cidade no ar oferece tirá-la do ar com motivo; moderação comum não vê nada disso', async () => {
+    const calls = mockApi({
+      'GET /v1/cities/cidade-demo/moderation/overview': () =>
+        json(200, overview({ canManage: true, public: true, status: 'publica' })),
+      'GET /v1/cities/cidade-demo/candidates': page([]),
+      'POST /v1/cities/cidade-demo/close': () => new Response(null, { status: 204 }),
+    });
+    render(<CandidatesQueue city="cidade-demo" />);
+    expect(await screen.findByText('No ar')).toBeInTheDocument();
+    click('Tirar a cidade do ar…');
+    type('Motivo para tirar a cidade do ar', 'Problema grave em conferência.');
+    click('Confirmar: tirar a cidade do ar');
+    expect(await screen.findByText('Cidade fora do ar')).toBeInTheDocument();
+    expect(calls.find((c) => c.key.startsWith('POST'))!.body).toEqual({
+      reason: 'Problema grave em conferência.',
+    });
+
+    vi.unstubAllGlobals();
+    mockApi({
+      'GET /v1/cities/outra/moderation/overview': () => json(200, overview({ slug: 'outra' })),
+      'GET /v1/cities/outra/candidates': page([]),
+    });
+    const other = render(<CandidatesQueue city="outra" />);
+    await within(other.container).findByText(/Nenhum candidato esperando/);
+    expect(
+      within(other.container).queryByRole('heading', { name: 'Abertura da cidade' }),
+    ).toBeNull();
   });
 });

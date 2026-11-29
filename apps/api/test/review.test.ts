@@ -9,7 +9,7 @@ import { createTestDb, type TestDb } from '@mc360/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type BuiltApp } from '../src/app';
 import { AuthKey } from '../src/auth/keys';
-import { Browser, authDeps, signUp } from './helpers';
+import { Browser, authDeps, enrollMfa, signUp } from './helpers';
 
 let t: TestDb;
 let app: BuiltApp;
@@ -382,5 +382,107 @@ describe('dados cadastrais pela moderação', () => {
         })
       ).status,
     ).toBe(400);
+  });
+});
+
+describe('abertura da cidade (F1-06d)', () => {
+  let abreCity: string;
+  beforeAll(async () => {
+    abreCity = (
+      await sql(
+        `INSERT INTO mc.cities (ibge_code, uf, slug, name, boundary, status, is_test) VALUES ('8800403', 'XX', 'cidade-abre', 'Cidade Abre', ST_GeomFromText($1, 4326), 'preparacao', false) RETURNING id`,
+        ['MULTIPOLYGON(((-40 -17.5, -39 -17.5, -39 -16.5, -40 -16.5, -40 -17.5)))'],
+      )
+    )[0]!.id as string;
+  });
+
+  it('só o administrador com 2º fator vê a prévia, abre (publicando os aprovados) e tira a cidade do ar', async () => {
+    const mod = await moderator(abreCity, 'Moderadora Abertura');
+    const ready = await candidate(abreCity, 'Pronta Para Abrir', {
+      street: 'Rua Abre',
+      number: '1',
+    });
+    const empty = await candidate(abreCity, 'Sem Nada Público');
+    expect(
+      (
+        await mod.b.post(`/v1/cities/cidade-abre/businesses/${ready.slug}/review`, {
+          decision: 'aprovar',
+          publishAddress: true,
+        })
+      ).body,
+    ).toEqual({ status: 'em_revisao' });
+    // Aprovado e depois esvaziado (o endereço voltou a privado): a abertura recusa e relata.
+    await sql(`UPDATE mc.businesses SET status = 'em_revisao', approved_at = now() WHERE id = $1`, [
+      empty.id,
+    ]);
+
+    const modOverview = await mod.b.get('/v1/cities/cidade-abre/moderation/overview');
+    expect(modOverview.body.city.canManage).toBe(false);
+    expect((await mod.b.get('/v1/cities/cidade-abre/opening')).body.error.code).toBe(
+      'cidade_sem_permissao',
+    );
+    expect(
+      (await mod.b.post('/v1/cities/cidade-abre/open', { reason: 'Moderação tentando abrir.' }))
+        .status,
+    ).toBe(403);
+
+    const admin = await signUp(target, 'Administradora');
+    await sql(
+      `INSERT INTO mc.memberships (user_id, role, city_id) VALUES ($1, 'administrador', NULL)`,
+      [admin.userId],
+    );
+    await enrollMfa(admin.b);
+    const overview = await admin.b.get('/v1/cities/cidade-abre/moderation/overview');
+    expect(overview.body.city).toMatchObject({
+      status: 'preparacao',
+      public: false,
+      canManage: true,
+    });
+
+    const preview = await admin.b.get('/v1/cities/cidade-abre/opening');
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({
+      status: 'preparacao',
+      approved: 2,
+      ready: 1,
+      published: 0,
+    });
+    expect(preview.body.problems).toEqual([
+      { slug: empty.slug, name: 'Sem Nada Público', reason: 'sem_conteudo' },
+    ]);
+    expect((await (await anon()).get('/v1/cities/cidade-abre')).status).toBe(404);
+
+    expect((await admin.b.post('/v1/cities/cidade-abre/open', {})).status).toBe(400);
+    expect(
+      (await admin.b.post('/v1/cities/cidade-abre/open', { reason: 'curto' })).body.error.code,
+    ).toBe('cidade_motivo_obrigatorio');
+    const opened = await admin.b.post('/v1/cities/cidade-abre/open', {
+      reason: 'Abertura autorizada pelo dono.',
+    });
+    expect(opened.status).toBe(200);
+    expect(opened.body).toEqual({
+      status: 'publica',
+      published: 1,
+      refused: [{ slug: empty.slug, name: 'Sem Nada Público', reason: 'sem_conteudo' }],
+    });
+    const visitor = await anon();
+    expect((await visitor.get('/v1/cities/cidade-abre')).status).toBe(200);
+    expect((await visitor.get(`/v1/cities/cidade-abre/businesses/${ready.slug}`)).status).toBe(200);
+    expect((await visitor.get(`/v1/cities/cidade-abre/businesses/${empty.slug}`)).status).toBe(404);
+    expect(
+      (await admin.b.post('/v1/cities/cidade-abre/open', { reason: 'Abrindo de novo à toa.' })).body
+        .error.code,
+    ).toBe('cidade_nao_pode_abrir');
+
+    expect(
+      (await admin.b.post('/v1/cities/cidade-abre/close', { reason: 'Fora do ar para conferir.' }))
+        .status,
+    ).toBe(204);
+    expect((await visitor.get('/v1/cities/cidade-abre')).status).toBe(404);
+    expect((await visitor.get(`/v1/cities/cidade-abre/businesses/${ready.slug}`)).status).toBe(404);
+    expect(
+      (await admin.b.post('/v1/cities/cidade-abre/close', { reason: 'Fora do ar de novo.' })).body
+        .error.code,
+    ).toBe('cidade_nao_publica');
   });
 });
