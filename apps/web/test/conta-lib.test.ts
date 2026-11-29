@@ -119,6 +119,16 @@ describe('cliente da API no navegador', () => {
       code: 'claim_limite',
       message: 'Você já tem um pedido aberto para esta empresa.',
     });
+    // correções e denúncias também têm limites com texto próprio (não é "muitas tentativas por minuto")
+    for (const code of ['correcao_limite_usuario', 'denuncia_limite_empresa']) {
+      const r = await api(
+        'POST',
+        '/v1/x',
+        {},
+        vi.fn().mockResolvedValue(json(429, { error: { code, message: 'Limite desta regra.' } })),
+      );
+      expect(r.error).toEqual({ code, message: 'Limite desta regra.' });
+    }
   });
 
   it('corpo de erro que não é JSON não derruba', async () => {

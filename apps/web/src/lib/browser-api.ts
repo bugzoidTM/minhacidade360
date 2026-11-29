@@ -73,7 +73,7 @@ export async function api<T = unknown>(
   if (res.ok) return { ok: true, status: res.status, data: data as T, error: null };
   const raw = (data as { error?: Partial<ApiError> } | null)?.error;
   const error: ApiError =
-    res.status === 429 && !raw?.code?.startsWith('claim_')
+    res.status === 429 && !/^(claim|correcao|denuncia)_/.test(raw?.code ?? '')
       ? RATE_LIMIT_ERROR
       : {
           code: raw?.code ?? `http_${res.status}`,

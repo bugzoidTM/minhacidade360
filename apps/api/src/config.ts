@@ -13,7 +13,7 @@ const Env = z.object({
       message: 'DATABASE_URL deve começar com postgres://',
     }),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  /** Último id de migração que a API exige no banco (ex.: 0014). Ausente = só informa. */
+  /** Último id de migração que a API exige no banco (ex.: 0015). Ausente = só informa. */
   MC_EXPECTED_SCHEMA: z
     .string()
     .regex(/^\d{4}$/)

@@ -221,6 +221,13 @@ export default async function ProfilePage({ params }: Props) {
           </div>
         </section>
       )}
+
+      <p className="mc-small" aria-label="Algo errado neste perfil?">
+        Algo errado neste perfil?{' '}
+        <a href={`/${profile.city.slug}/empresas/${profile.slug}/corrigir`}>Sugerir uma correção</a>
+        {' · '}
+        <a href={`/${profile.city.slug}/empresas/${profile.slug}/denunciar`}>Denunciar</a>
+      </p>
     </main>
   );
 }

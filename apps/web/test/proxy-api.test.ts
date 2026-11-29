@@ -124,6 +124,8 @@ describe('robots.txt com as telas de conta', () => {
       '/cadastrar',
       '/moderacao',
       '/*/empresas/*/reivindicar',
+      '/*/empresas/*/corrigir',
+      '/*/empresas/*/denunciar',
       '/api/',
       '/prototipo',
     ]) {

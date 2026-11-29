@@ -55,6 +55,8 @@ function Hub({ session }: { session: SessionPayload }) {
             {access.businesses.map((b) => (
               <li key={`${b.city}/${b.slug}`}>
                 <a href={`/${b.city}/empresas/${b.slug}`}>{b.name}</a>
+                {' · '}
+                <a href={`/conta/empresas/${b.city}/${b.slug}`}>Editar perfil</a>
               </li>
             ))}
           </ul>

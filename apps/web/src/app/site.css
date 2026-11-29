@@ -118,6 +118,50 @@
   margin-top: 0.15rem;
 }
 
+/* edição do perfil, correções e denúncias */
+.form-wide {
+  max-width: 48rem;
+}
+.fieldset {
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-radius);
+  padding: var(--mc-s4);
+  margin: 0;
+  min-inline-size: 0;
+}
+.fieldset > legend {
+  font-weight: 700;
+  padding-inline: var(--mc-s2);
+}
+.row-edit {
+  display: grid;
+  gap: var(--mc-s3);
+  padding: var(--mc-s3);
+  border: 1px dashed var(--mc-line);
+  border-radius: var(--mc-radius);
+  align-items: start;
+}
+@media (min-width: 40rem) {
+  .row-edit {
+    grid-template-columns: 11rem 1fr;
+  }
+}
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mc-s3);
+}
+.history li {
+  border-left: 4px solid var(--mc-line);
+  padding-left: var(--mc-s3);
+  overflow-wrap: anywhere;
+}
+.claim-message-inline {
+  overflow-wrap: anywhere;
+}
+
 /* busca */
 .search-form {
   display: grid;

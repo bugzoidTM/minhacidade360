@@ -23,6 +23,8 @@ export default function robots(): MetadataRoute.Robots {
           '/cadastrar',
           '/moderacao',
           '/*/empresas/*/reivindicar',
+          '/*/empresas/*/corrigir',
+          '/*/empresas/*/denunciar',
         ],
       },
     ],

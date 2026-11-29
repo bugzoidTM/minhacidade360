@@ -93,9 +93,30 @@ if (links[0]) {
   );
   check(!/cnpj/i.test(profile.text), 'perfil não expõe CNPJ');
   check(!/aggregateRating|ratingValue/i.test(profile.text), 'perfil sem avaliação/estrelas');
+  // "Sugerir uma correção" e "Denunciar" existem de verdade desde a F1-06: os links levam às telas, que abrem e são noindex.
+  for (const [rotulo, caminho] of [
+    ['Sugerir uma correção', 'corrigir'],
+    ['Denunciar', 'denunciar'],
+  ]) {
+    const href = new RegExp(`href="(${links[0]}/${caminho})"`).exec(profile.text)?.[1];
+    check(
+      Boolean(href) && profile.text.includes(rotulo),
+      `perfil tem o link "${rotulo}" para a tela`,
+      href ?? 'sem link',
+    );
+    if (href) {
+      const tela = await get(`${web}${href}`);
+      const meta = /<meta name="robots" content="([^"]*)"/.exec(tela.text)?.[1] ?? '';
+      check(
+        tela.status === 200 && /noindex/i.test(meta),
+        `tela ${caminho} abre e é noindex (mesmo com a indexação liberada)`,
+        `${tela.status}, ${tela.ms} ms`,
+      );
+    }
+  }
   check(
-    !/Sugerir correção|Denunciar/.test(profile.text),
-    'perfil sem botões de funções que ainda não existem (correção, denúncia)',
+    !/Reputação|avalie|nota de/i.test(profile.text),
+    'perfil sem avaliação de usuários (não existe)',
   );
   // "Sou o dono" existe de verdade desde a F1-05b: o link tem que levar à tela do pedido, e ela tem que abrir.
   const claimHref = new RegExp(`href="(${links[0]}/reivindicar)"`).exec(profile.text)?.[1];
@@ -125,6 +146,7 @@ for (const path of [
   '/conta',
   '/conta/pedidos',
   '/conta/seguranca',
+  `/conta/empresas/${city}/${(links[0] ?? '/x/empresas/x').split('/').pop()}`,
   `/moderacao/${city}`,
 ]) {
   const page = await get(`${web}${path}`);

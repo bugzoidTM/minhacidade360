@@ -242,7 +242,7 @@ try {
     const purge = await runScript(authJs, cliEnv, 'limpar-evidencias', '--dias', '90');
     check(
       purge.status === 0 && /documentos de prova apagados: 0/.test(purge.stdout),
-      'auth.js limpar-evidencias roda (migração 0014 aplicada no bundle)',
+      'auth.js limpar-evidencias roda (migração 0014 e 0015 aplicadas no bundle)',
     );
   } finally {
     rmSync(pwFile, { force: true });

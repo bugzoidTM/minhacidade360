@@ -1,7 +1,9 @@
 'use client';
 
 import { ClaimForm, MyClaims } from './ClaimForms';
-import { ModerationQueue } from './Moderation';
+import { CorrectionForm, MyFeedback, ReportForm } from './FeedbackForms';
+import { ModerationPanel } from './ModerationQueues';
+import { ProfileEditor } from './ProfileEditor';
 import { SecurityPanel } from './Security';
 import { AccountGate } from './session';
 
@@ -18,7 +20,14 @@ export function SecurityScreen({ next }: { next?: string }) {
 
 export function ClaimsScreen({ justCreated }: { justCreated: boolean }) {
   return (
-    <AccountGate here="/conta/pedidos">{() => <MyClaims justCreated={justCreated} />}</AccountGate>
+    <AccountGate here="/conta/pedidos">
+      {() => (
+        <div className="mc-stack">
+          <MyClaims justCreated={justCreated} />
+          <MyFeedback />
+        </div>
+      )}
+    </AccountGate>
   );
 }
 
@@ -38,10 +47,50 @@ export function ClaimFormScreen({
   );
 }
 
+export function CorrectionFormScreen({
+  city,
+  slug,
+  businessName,
+}: {
+  city: string;
+  slug: string;
+  businessName: string;
+}) {
+  return (
+    <AccountGate here={`/${city}/empresas/${slug}/corrigir`}>
+      {() => <CorrectionForm city={city} slug={slug} businessName={businessName} />}
+    </AccountGate>
+  );
+}
+
+export function ReportFormScreen({
+  city,
+  slug,
+  businessName,
+}: {
+  city: string;
+  slug: string;
+  businessName: string;
+}) {
+  return (
+    <AccountGate here={`/${city}/empresas/${slug}/denunciar`}>
+      {() => <ReportForm city={city} slug={slug} businessName={businessName} />}
+    </AccountGate>
+  );
+}
+
+export function ProfileEditorScreen({ city, slug }: { city: string; slug: string }) {
+  return (
+    <AccountGate here={`/conta/empresas/${city}/${slug}`}>
+      {() => <ProfileEditor city={city} slug={slug} />}
+    </AccountGate>
+  );
+}
+
 export function ModerationScreen({ city, cityName }: { city: string; cityName: string }) {
   return (
     <AccountGate here={`/moderacao/${city}`}>
-      {() => <ModerationQueue city={city} cityName={cityName} />}
+      {() => <ModerationPanel city={city} cityName={cityName} />}
     </AccountGate>
   );
 }
