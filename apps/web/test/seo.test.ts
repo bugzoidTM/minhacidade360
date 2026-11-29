@@ -5,7 +5,7 @@ import sitemap from '../src/app/sitemap';
 import { contactHref } from '../src/lib/contacts';
 import { formatDate } from '../src/lib/format';
 import { isIndexableProfile, jsonLdScript, localBusinessJsonLd } from '../src/lib/jsonld';
-import { indexingAllowed } from '../src/lib/site';
+import { environmentNotice, indexingAllowed } from '../src/lib/site';
 
 const profile = (over: Partial<BusinessProfile> = {}): BusinessProfile => ({
   id: '00000000-0000-4000-8000-000000000001',
@@ -168,5 +168,24 @@ describe('datas', () => {
     expect(formatDate('2026-11-28T01:30:00.000Z')).toBe('27/11/2026');
     expect(formatDate('2026-11-28T12:00:00.000Z')).toBe('28/11/2026');
     expect(formatDate('lixo')).toBe('lixo');
+  });
+});
+
+describe('aviso de ambiente de teste', () => {
+  it('aparece em tudo que não é produção (staging público, teste, local) e some só em produção', () => {
+    const saved = process.env.MC_ENV;
+    try {
+      for (const env of ['staging', 'test', 'local', '']) {
+        process.env.MC_ENV = env;
+        expect(environmentNotice(), env).toMatch(/fictícias/);
+      }
+      delete process.env.MC_ENV;
+      expect(environmentNotice()).toMatch(/fictícias/);
+      process.env.MC_ENV = 'production';
+      expect(environmentNotice()).toBeNull();
+    } finally {
+      if (saved === undefined) delete process.env.MC_ENV;
+      else process.env.MC_ENV = saved;
+    }
   });
 });

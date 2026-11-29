@@ -15,3 +15,12 @@ export const indexingAllowed = (): boolean =>
   process.env.MC_ENV === 'production' &&
   process.env.MC_ALLOW_INDEXING === 'true' &&
   siteUrl() !== '';
+
+/**
+ * Aviso de ambiente: fora de produção (staging público, teste interno, local) toda página mostra que os dados são
+ * fictícios — ninguém pode tomar uma empresa de teste por real (PRD: "nenhum fixture deve aparecer como real").
+ */
+export const environmentNotice = (): string | null =>
+  process.env.MC_ENV === 'production'
+    ? null
+    : 'Ambiente de teste do MinhaCidade360: as empresas mostradas aqui são fictícias. Não informe dados reais.';

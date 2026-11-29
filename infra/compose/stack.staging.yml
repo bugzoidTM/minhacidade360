@@ -91,7 +91,8 @@ services:
       # Endereço INTERNO da API (o navegador usa /api/v1 pelo Traefik). Indexação nunca em staging.
       MC_API_URL: http://mc360_api:4000
       # Protótipo com dados fictícios: permitido em staging, NUNCA em produção.
-      MC_PROTOTYPE: ${MC_PROTOTYPE:-1}
+      # Protótipo (dados inventados de Teixeira de Freitas): NUNCA no staging público — pareceria real.
+      MC_PROTOTYPE: ${MC_PROTOTYPE:-0}
       PORT: '3000'
       HOSTNAME: 0.0.0.0
     networks: [interna, Nutef]

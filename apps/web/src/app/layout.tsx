@@ -8,7 +8,7 @@ import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { AccountNav } from '../components/session';
-import { indexingAllowed } from '../lib/site';
+import { environmentNotice, indexingAllowed } from '../lib/site';
 
 /** Indexação só em produção autorizada (lib/site.ts); o padrão em qualquer outro caso é NÃO indexar. */
 export function generateMetadata(): Metadata {
@@ -28,10 +28,16 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // CSP com nonce (src/proxy.ts): o nonce é de cada requisição, então nenhuma página pode ser pré-gerada no build.
   await connection();
+  const notice = environmentNotice();
   return (
     <html lang="pt-BR">
       <body>
         <SkipLink />
+        {notice && (
+          <aside className="mc-proto-banner env-banner" role="note" aria-label="Ambiente de teste">
+            {notice}
+          </aside>
+        )}
         <header className="site-header">
           <div className="mc-container site-header__row">
             <Logo href="/" />
