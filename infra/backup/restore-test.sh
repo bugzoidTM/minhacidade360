@@ -23,6 +23,17 @@ url_for() { # troca o nome do banco na URL administrativa
   echo "${base%/*}/$1$query"
 }
 
+# pg_restore MAIS NOVO que o servidor grava parâmetros que o servidor não conhece (ex.: o 17 emite
+# "SET transaction_timeout", que o 16 recusa) e a restauração quebra no meio. Falha cedo, com a causa.
+server_major="$(psql "$(url_for postgres)" -qAtc 'SHOW server_version_num')"
+server_major="$((server_major / 10000))"
+client_major="$(pg_restore --version | grep -oE '[0-9]+' | head -1)"
+if [ "$client_major" -gt "$server_major" ]; then
+  echo "restore-test: pg_restore $client_major é mais novo que o servidor $server_major; use o cliente $server_major" \
+    "(ex.: /usr/lib/postgresql/$server_major/bin no PATH)" >&2
+  exit 1
+fi
+
 dump="${1:-}"
 if [ -z "$dump" ]; then
   dump="$work/novo.dump"

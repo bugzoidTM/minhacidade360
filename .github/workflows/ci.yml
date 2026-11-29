@@ -67,7 +67,11 @@ jobs:
         run: pnpm exec vitest run --project db --project api
       - name: Migração, seed e restauração (pg_dump → pg_restore → comparação tabela a tabela)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          # Cliente da MESMA versão do servidor (16, como na VPS): o pg_restore do runner é mais novo e grava
+          # parâmetros que o 16 não conhece ("SET transaction_timeout"), quebrando a restauração.
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          pg_restore --version
           psql "$TEST_DATABASE_URL" -c 'CREATE DATABASE mc360_ci'
           export MC_ENV=test DATABASE_URL_MIGRATOR=postgres://postgres:postgres@localhost:5432/mc360_ci
           pnpm --filter @mc360/db run migrate
