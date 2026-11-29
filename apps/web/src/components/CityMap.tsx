@@ -11,6 +11,7 @@ import { Alert, Button, LoadingList, StateBlock } from '@mc360/ui';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/browser-api';
+import type { Basemap } from '../lib/basemap';
 import { filtersHref, pinsQuery, sortForList, type Bbox, type MapPin } from '../lib/map';
 
 const CityMapCanvas = dynamic(() => import('./CityMapCanvas'), {
@@ -93,12 +94,14 @@ export function CityMap({
   city,
   bbox,
   boundary,
+  basemap,
   q,
   category,
 }: {
   city: string;
   bbox: Bbox;
   boundary: CityBoundaryResponse | null;
+  basemap?: Basemap | null;
   q?: string;
   category?: string;
 }) {
@@ -151,6 +154,7 @@ export function CityMap({
             <CityMapCanvas
               bbox={bbox}
               boundary={boundary}
+              basemap={basemap}
               pins={data?.pins ?? []}
               selected={selected}
               onSelect={setSelected}
@@ -160,8 +164,15 @@ export function CityMap({
           </div>
         )}
         <p className="results__map-note">
-          Mapa simplificado: limite oficial do município e as empresas com endereço confirmado. Pin
-          amarelo = endereço exato; pin branco = localização aproximada.
+          {basemap ? (
+            <>
+              Ruas: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (recorte
+              livre sob a ODbL: <a href="/tiles/LEIAME.txt">baixar</a>). As empresas são do guia.
+            </>
+          ) : (
+            'Mapa simplificado: limite oficial do município e as empresas com endereço confirmado.'
+          )}{' '}
+          Pin amarelo = endereço exato; pin branco = localização aproximada.
         </p>
       </div>
       <div className="city-map__side">

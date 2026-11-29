@@ -78,13 +78,15 @@ async function approved(city: string, name: string, approvedFlag = true): Promis
 const preview = (u: string, city: string, mfa = true) =>
   as(
     u,
-    async (tx) => (await tx.query<{ r: any }>('SELECT mc.city_open_preview($1) AS r', [city])).rows[0]!.r,
+    async (tx) =>
+      (await tx.query<{ r: any }>('SELECT mc.city_open_preview($1) AS r', [city])).rows[0]!.r,
     mfa,
   );
 const open = (u: string, city: string, reason: string, mfa = true) =>
   as(
     u,
-    async (tx) => (await tx.query<{ r: any }>('SELECT mc.city_open($1, $2) AS r', [city, reason])).rows[0]!.r,
+    async (tx) =>
+      (await tx.query<{ r: any }>('SELECT mc.city_open($1, $2) AS r', [city, reason])).rows[0]!.r,
     mfa,
   );
 const suspendCity = (u: string, city: string, reason: string) =>
@@ -92,13 +94,14 @@ const suspendCity = (u: string, city: string, reason: string) =>
 const cityStatus = async (id: string) =>
   (await owner('SELECT status::text s FROM mc.cities WHERE id = $1', [id]))[0]!.s as string;
 const publicIds = (city: string) =>
-  runInSession(
-    t.db,
-    { userId: null },
-    async (tx) =>
-      (await tx.query<{ id: string }>('SELECT id FROM mc.v_public_businesses WHERE city_id = $1', [city]))
-        .rows.map((r) => r.id)
-        .sort(),
+  runInSession(t.db, { userId: null }, async (tx) =>
+    (
+      await tx.query<{ id: string }>('SELECT id FROM mc.v_public_businesses WHERE city_id = $1', [
+        city,
+      ])
+    ).rows
+      .map((r) => r.id)
+      .sort(),
   );
 
 beforeAll(async () => {
@@ -111,7 +114,9 @@ describe('abertura da cidade (F1-06d)', () => {
   it('só o administrador COM 2º fator; a moderação da cidade não abre', async () => {
     const c = await newCity('perm');
     await expect(preview(c.mod, c.id)).rejects.toThrow('cidade:sem_permissao');
-    await expect(open(c.mod, c.id, 'Abrindo a cidade piloto.')).rejects.toThrow('cidade:sem_permissao');
+    await expect(open(c.mod, c.id, 'Abrindo a cidade piloto.')).rejects.toThrow(
+      'cidade:sem_permissao',
+    );
     await expect(preview(w.users.admin, c.id, false)).rejects.toThrow('cidade:sem_permissao');
     await expect(preview(w.users.consumer, c.id)).rejects.toThrow('cidade:sem_permissao');
     expect(await cityStatus(c.id)).toBe('preparacao');
@@ -121,13 +126,24 @@ describe('abertura da cidade (F1-06d)', () => {
     const c = await newCity('abre');
     const ok = await approved(c.id, 'Bom Pão');
     const sup = await approved(c.id, 'Casa Suprimida');
-    await owner(`INSERT INTO mc.suppressions (business_id, reason_code) VALUES ($1, 'residencial')`, [sup]);
+    await owner(
+      `INSERT INTO mc.suppressions (business_id, reason_code) VALUES ($1, 'residencial')`,
+      [sup],
+    );
     const vazio = await approved(c.id, 'Ateliê Escondido');
-    await owner(`UPDATE mc.business_locations SET visibility = 'privada' WHERE business_id = $1`, [vazio]);
+    await owner(`UPDATE mc.business_locations SET visibility = 'privada' WHERE business_id = $1`, [
+      vazio,
+    ]);
     const pendente = await approved(c.id, 'Ainda em Revisão', false);
 
     const p = await preview(w.users.admin, c.id);
-    expect(p).toMatchObject({ status: 'preparacao', aprovados: 3, prontos: 1, ja_publicados: 0, a_revisar: 1 });
+    expect(p).toMatchObject({
+      status: 'preparacao',
+      aprovados: 3,
+      prontos: 1,
+      ja_publicados: 0,
+      a_revisar: 1,
+    });
     expect(p.problemas).toEqual([
       { slug: expect.any(String), name: 'Ateliê Escondido', motivo: 'sem_conteudo' },
       { slug: expect.any(String), name: 'Casa Suprimida', motivo: 'suprimido' },
@@ -197,9 +213,9 @@ describe('abertura da cidade (F1-06d)', () => {
   });
 
   it('cidade de teste nunca abre; funções internas sem EXECUTE para PUBLIC e para o runtime', async () => {
-    await expect(open(w.users.admin, w.cities.test, 'Tentando abrir a cidade de teste.')).rejects.toThrow(
-      'cidade:nao_pode_abrir',
-    );
+    await expect(
+      open(w.users.admin, w.cities.test, 'Tentando abrir a cidade de teste.'),
+    ).rejects.toThrow('cidade:nao_pode_abrir');
     const grants = await owner(
       `SELECT has_function_privilege('mc_app', 'mc.business_open_problem(uuid)', 'EXECUTE') interna,
               has_function_privilege('mc_app', 'mc.city_open(uuid, text)', 'EXECUTE') abrir`,

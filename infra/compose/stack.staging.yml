@@ -1,5 +1,5 @@
-# STAGING do MinhaCidade360 na VPS Nutef (Docker Swarm + Traefik v2.11). NÃO IMPLANTADO.
-# Implantar exige AUTORIZAÇÃO EXPRESSA do dono (docs/runbooks/staging-deploy.md).
+# STAGING PÚBLICO do MinhaCidade360 na VPS Nutef (Docker Swarm + Traefik v2.11): https://minhacidade360.nutef.com
+# Implantado em 29/11/2026 a pedido do dono (docs/runbooks/staging-deploy.md, seção "Staging público"). noindex; dados fictícios.
 #
 # Padrões da casa seguidos (ver 05-projetos/grupoia/infra/stack.yml e 06-operacoes/vps-inventario.md):
 #  - Postgres DEDICADO (não reusa postgres/postgres2/supabase_db), em rede interna;
@@ -7,7 +7,7 @@
 #  - Traefik pela rede `Nutef`, entrypoint websecure, resolver letsencryptresolver;
 #  - limites de recursos em todos os serviços (a VPS é compartilhada e o CPU é finito).
 # ⚠️ Os valores de recurso são INICIAIS: medir em staging e ajustar (docs/runbooks/orcamento-provedores.md).
-# ⚠️ Não validado com `docker stack deploy` neste PC (sem Docker). Validar com `docker stack config` antes.
+# Deploy: ver o runbook (variáveis MC_STAGING_HOST, MC_*_IMAGE, MC_PAPEIS_REV=2, MC_TILES_REV).
 version: '3.8'
 
 services:
@@ -90,9 +90,10 @@ services:
       MC_ENV: staging
       # Endereço INTERNO da API (o navegador usa /api/v1 pelo Traefik). Indexação nunca em staging.
       MC_API_URL: http://mc360_api:4000
-      # Protótipo com dados fictícios: permitido em staging, NUNCA em produção.
       # Protótipo (dados inventados de Teixeira de Freitas): NUNCA no staging público — pareceria real.
       MC_PROTOTYPE: ${MC_PROTOTYPE:-0}
+      # Cidades com recorte de ruas em /root/minhacidade360-tiles/publico (F1-03b). Só aparece em cidade ABERTA.
+      MC_BASEMAP_CIDADES: ${MC_BASEMAP_CIDADES:-teixeira-de-freitas}
       PORT: '3000'
       HOSTNAME: 0.0.0.0
     networks: [interna, Nutef]
@@ -121,6 +122,32 @@ services:
         traefik.http.routers.mc360-web.service: mc360-web
         traefik.http.services.mc360-web.loadbalancer.server.port: '3000'
 
+  # Mapa-base (F1-03b): só arquivos estáticos de /root/minhacidade360-tiles/publico em <host>/tiles/ (somente leitura).
+  tiles:
+    image: ${MC_TILES_IMAGE:-nginx:alpine}
+    configs:
+      - source: mc360_tiles_nginx
+        target: /etc/nginx/conf.d/default.conf
+    volumes:
+      - type: bind
+        source: /root/minhacidade360-tiles/publico
+        target: /srv/tiles
+        read_only: true
+    networks: [Nutef]
+    deploy:
+      restart_policy: { condition: any, delay: 5s }
+      resources:
+        limits: { memory: 32M, cpus: '0.25' }
+      labels:
+        traefik.enable: 'true'
+        traefik.docker.network: Nutef
+        traefik.http.routers.mc360-tiles.rule: Host(`${MC_STAGING_HOST:?defina MC_STAGING_HOST}`) && PathPrefix(`/tiles/`)
+        traefik.http.routers.mc360-tiles.entrypoints: websecure
+        traefik.http.routers.mc360-tiles.tls: 'true'
+        traefik.http.routers.mc360-tiles.tls.certresolver: letsencryptresolver
+        traefik.http.routers.mc360-tiles.service: mc360-tiles
+        traefik.http.services.mc360-tiles.loadbalancer.server.port: '80'
+
 networks:
   interna:
     driver: overlay
@@ -132,6 +159,9 @@ volumes:
   mc360_db:
 
 configs:
+  mc360_tiles_nginx:
+    name: mc360_tiles_nginx_${MC_TILES_REV:-1}
+    file: ../tiles/nginx.conf
   # Configs do Swarm são imutáveis: ao alterar 10-papeis.sh, suba MC_PAPEIS_REV (nome novo = config novo).
   mc360_init_papeis:
     file: ./db/10-papeis.sh

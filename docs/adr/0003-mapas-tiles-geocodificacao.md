@@ -1,6 +1,6 @@
 # ADR 0003 — Mapa-base, tiles e geocodificação
 
-**Estado:** **Decidida pelo dono em 28/11/2026: opção A (PMTiles próprio)**, com a ressalva jurídica da ODbL ainda pendente (parecer). A geração do extrato e o mapa-base entram na F1-03b · **Requisitos:** F0-06, F1-03
+**Estado:** **Decidida pelo dono em 28/11/2026: opção A (PMTiles próprio)**. Em **29/11/2026 o dono aceitou a leitura técnica da ODbL** (opção "A" da consulta): recorte do OpenStreetMap **sem alteração**, **separado** dos dados das empresas, com atribuição e o próprio recorte disponível para baixar — **implementado na F1-03b** (ver "Implementação") · **Requisitos:** F0-06, F1-03
 
 ## Contexto
 
@@ -43,3 +43,11 @@ terceiros. Um mapa-base entra por configuração quando houver decisão.
 
 Escolher A/B/D (ou outra) e autorizar a tarefa de gerar o extrato; confirmar se o parecer jurídico sobre ODbL
 (distribuição de PMTiles × Produced Work) pode ser encomendado.
+
+## Implementação (F1-03b, 29/11/2026)
+
+- **Recorte:** `infra/tiles/gerar-recorte.sh` (roda na VPS) com o go-pmtiles 1.31.2 (BSD-3, baixado do GitHub com o SHA-256 conferido) a partir do build diário da Protomaps (`20261129`, esquema 4.15.2), retângulo do município + margem: **3,7 MB** para Teixeira de Freitas (77 requisições, 11 s).
+- **Entrega:** serviço `mc360_tiles` (nginx, só arquivos estáticos, somente leitura) em `<domínio>/tiles/` pelo Traefik — **mesma origem** (CSP `connect-src 'self'`), nenhum terceiro no caminho do visitante. Pasta `/root/minhacidade360-tiles/publico`: o recorte, fontes Noto Sans (OFL), ícones do tema claro (MIT, derivados de tangrams/icons) e `LEIAME.txt` com atribuição e licença.
+- **Site:** `pmtiles` 4.5.0 + `@protomaps/basemaps` 5.7.2 (BSD-3); estilo claro em português **sem a camada de pontos de interesse do OSM** (no guia os únicos pontos são as empresas cadastradas). Atribuição "© OpenStreetMap · recorte (ODbL) · Protomaps" no mapa e na nota abaixo dele, com link para baixar o recorte. Cidades com recorte: `MC_BASEMAP_CIDADES`; as demais seguem com o fundo liso.
+- **Separação dos dados (o que sustenta a leitura da ODbL):** o arquivo de ruas não contém nada nosso; as empresas vêm da API e são desenhadas por cima no navegador.
+

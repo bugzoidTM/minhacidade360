@@ -9,8 +9,18 @@ import type { CityBoundaryResponse } from '@mc360/contracts';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { Protocol } from 'pmtiles';
 import { useEffect, useRef, useState } from 'react';
+import { basemapStyle, type Basemap } from '../lib/basemap';
 import { pinsToCollection, type Bbox, type MapPin } from '../lib/map';
+
+// Leitor de PMTiles (BSD-3): o MapLibre pede "pmtiles://..." e o arquivo é lido em pedaços (Range) da nossa origem.
+let pmtilesReady = false;
+function ensurePmtiles() {
+  if (pmtilesReady) return;
+  maplibregl.addProtocol('pmtiles', new Protocol().tile);
+  pmtilesReady = true;
+}
 
 // O worker é servido da nossa origem (scripts/copy-maplibre-worker.mjs; CSP worker-src 'self').
 maplibregl.setWorkerUrl('/vendor/maplibre/maplibre-gl-worker.mjs');
@@ -25,6 +35,8 @@ export interface CityMapCanvasProps {
   /** Limites da cidade [oeste, sul, leste, norte]: enquadramento inicial. */
   bbox: Bbox;
   boundary: CityBoundaryResponse | null;
+  /** Mapa-base com ruas (recorte do OpenStreetMap servido em /tiles). Ausente = fundo liso de antes. */
+  basemap?: Basemap | null;
   pins: readonly MapPin[];
   selected: string | null;
   onSelect: (slug: string) => void;
@@ -37,6 +49,7 @@ export interface CityMapCanvasProps {
 export default function CityMapCanvas({
   bbox,
   boundary,
+  basemap,
   pins,
   selected,
   onSelect,
@@ -58,7 +71,7 @@ export default function CityMapCanvas({
     try {
       map = new maplibregl.Map({
         container: container.current,
-        style: STYLE,
+        style: basemap ? (ensurePmtiles(), basemapStyle(basemap, window.location.origin)) : STYLE,
         bounds: bbox,
         fitBoundsOptions: { padding: 24 },
         attributionControl: false,
@@ -181,7 +194,7 @@ export default function CityMapCanvas({
     };
     // O mapa nasce uma vez por cidade; pins e seleção entram pelos efeitos abaixo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bbox.join(','), boundary]);
+  }, [bbox.join(','), boundary, basemap?.tiles]);
 
   useEffect(() => {
     const map = mapRef.current;

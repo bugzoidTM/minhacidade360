@@ -32,8 +32,9 @@ Registro por fonte: versão, licença/termos **como lidos**, campos publicáveis
 
 | Item | Situação |
 |---|---|
-| Uso previsto | Complemento (POIs) e, se aprovado (ADR 0003), mapa-base derivado |
-| Obrigações | Atribuição "© OpenStreetMap contributors" visível; *share-alike* ao distribuir banco derivado; Produced Work ≠ banco (⚖️ PMTiles distribuído ao cliente) |
+| Uso | **Mapa-base com ruas** (F1-03b): recorte do build da Protomaps **sem alteração**, servido em `/tiles/` do nosso domínio |
+| Obrigações | Atribuição "© OpenStreetMap contributors" visível (no mapa e na nota); *share-alike* ao distribuir banco derivado — **leitura aceita pelo dono em 29/11/2026**: o recorte é tratado como banco ODbL e fica disponível para baixar (`/tiles/LEIAME.txt`); os dados das empresas ficam FORA do arquivo |
+| Fontes e ícones do mapa | Noto Sans (SIL OFL 1.1) e ícones derivados de tangrams/icons (MIT), do repositório protomaps/basemaps-assets, hospedados por nós |
 | Cobertura medida (retângulo de Teixeira de Freitas, Overpass público, 28/11/2026) | **2.887** elementos `building`, **74** `shop`, **31** `office`; `amenity` não obtido (servidor sem capacidade; não repetido) ⇒ **OSM não alcança a meta de 500 perfis**; CNPJ + reivindicação são essenciais |
 | Políticas | Nominatim/Overpass/tiles públicos **não** servem a operação (ver ADR 0003). Foram feitas 4 consultas de contagem (3 respondidas; `amenity` devolveu 502), espaçadas e dentro do uso justo |
 

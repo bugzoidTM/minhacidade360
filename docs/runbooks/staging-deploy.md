@@ -1,7 +1,8 @@
-# Staging na VPS Nutef — procedimento (TESTE INTERNO EXECUTADO em 28/11/2026; público NÃO)
+# Staging na VPS Nutef — procedimento (teste interno em 28/11/2026; **staging público em 29/11/2026**)
 
 > O **teste interno** (stack isolada, sem domínio/TLS/porta pública) foi autorizado e executado em 28/11/2026 — ver a seção
-> "Teste interno" abaixo. O **staging público** continua exigindo autorização e domínio (R12). A VPS é compartilhada (~100 serviços, CPU finito).
+> "Teste interno" abaixo. O **staging público** foi pedido pelo dono em 29/11/2026 e está em **https://minhacidade360.nutef.com** —
+> seção "Staging público" no fim. A VPS é compartilhada (~100 serviços, CPU finito).
 
 ## Pré-requisitos
 
@@ -68,3 +69,17 @@ Pasta na VPS: `/root/minhacidade360` (código enviado com `git archive HEAD:05-p
 
 **Reversão:** `docker stack rm mc360` (volume `mc360_db` permanece). Remover segredos: `docker secret rm mc360_db_super mc360_db_app mc360_db_migrador mc360_db_worker mc360_test_pw`.
 **Limites medidos:** banco 1,5 CPU / 768 MB (teto; ~0% em repouso), API 0,5 CPU / 256 MB, web 0,5 CPU / 384 MB. Em repouso: db ~55 MB, api ~31 MB, web ~64 MB.
+
+---
+
+## Staging público — https://minhacidade360.nutef.com (29/11/2026)
+
+Pedido do dono: "configure o minhacidade360.nutef.com via Cloudflare". Nada de dado real: cidade fictícia pública; Teixeira de Freitas em preparação (404).
+
+1. **DNS (Cloudflare, zona nutef.com):** CNAME `minhacidade360 → vps.nutef.com`, **sem proxy** (nuvem cinza), TTL automático — igual aos outros subdomínios (ex.: `agentos`). Criado pela API com o token do Traefik (`/root/cloudflare-dns.env`, só na VPS). **Crie o DNS ANTES** de ligar o roteador: o resolvedor `letsencryptresolver` usa desafio HTTP e o Traefik não insiste se falhar.
+2. **Mapa-base (F1-03b):** pasta `/root/minhacidade360-tiles/publico` (recorte `.pmtiles` + fontes + ícones + `LEIAME.txt`), servida pelo serviço `mc360_tiles` em `/tiles/`. Refazer/atualizar o recorte: `sh infra/tiles/gerar-recorte.sh <slug> <oeste,sul,leste,norte>`. Mudou `infra/tiles/nginx.conf`? Suba `MC_TILES_REV` (config do Swarm é imutável).
+3. **Deploy** (em `/root/minhacidade360`, código enviado por `git archive`):
+   `MC_STAGING_HOST=minhacidade360.nutef.com MC_DB_IMAGE=postgis/postgis:16-3.5-alpine MC_API_IMAGE=mc360-api:<tag> MC_WEB_IMAGE=mc360-web:<tag> MC_PAPEIS_REV=2 MC_TILES_REV=1 docker stack deploy -d --resolve-image never -c infra/compose/stack.staging.yml mc360`
+   O banco não reinicia (mesmo volume, segredos e config de papéis do teste interno). Migração nova: serviço de execução única `node dist/migrate.js migrate`, como na seção "Teste interno".
+4. **Conferir por fora:** `/healthz` 200; certificado Let's Encrypt; `http` → 301 `https`; CSP com nonce; `X-Robots-Tag: noindex`; `robots.txt` com `Disallow: /`; `/teixeira-de-freitas` e `/prototipo` = 404; `/api/healthz` e `/api/readyz` = 404 (só `/api/v1` passa); `/tiles/LEIAME.txt` = 200 e `/tiles/<slug>.pmtiles` com `Range` = 206.
+5. **Tirar do ar (voltar a interno):** `docker stack deploy` com `infra/compose/stack.teste-vps.yml` (sem Traefik), `docker service rm mc360_tiles` e apagar o CNAME pela API da Cloudflare.

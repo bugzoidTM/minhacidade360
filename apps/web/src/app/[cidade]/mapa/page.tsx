@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CityMap } from '../../../components/CityMap';
 import { getBoundary, getCategories, getCity } from '../../../lib/api';
+import { basemapFor } from '../../../lib/basemap';
 import { filtersHref } from '../../../lib/map';
 
 export const dynamic = 'force-dynamic';
@@ -106,7 +107,14 @@ export default async function CityMapPage({ params, searchParams }: Props) {
           </ul>
         </nav>
       )}
-      <CityMap city={city.slug} bbox={city.bbox} boundary={boundary} q={q} category={category} />
+      <CityMap
+        city={city.slug}
+        bbox={city.bbox}
+        boundary={boundary}
+        basemap={basemapFor(city.slug, process.env.MC_BASEMAP_CIDADES)}
+        q={q}
+        category={category}
+      />
     </main>
   );
 }

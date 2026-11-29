@@ -10,8 +10,11 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(__dirname, '..', '..');
 const SKIP = new Set(['node_modules', 'dist', '.next', '.data', '.turbo', 'coverage', '.git']);
-/** Gerados (ficam fora do Git de propósito). */
-const GENERATED_DIRS = new Set(['apps/web/public/vendor']);
+/**
+ * Gerados ou copiados (ficam fora do Git de propósito): o worker do MapLibre e a cópia LOCAL do mapa-base (o oficial
+ * mora na VPS, em /root/minhacidade360-tiles/publico — ver docs/runbooks/staging-deploy.md).
+ */
+const GENERATED_DIRS = new Set(['apps/web/public/vendor', 'apps/web/public/tiles']);
 const GENERATED_FILES = new Set(['apps/web/next-env.d.ts']);
 const SOURCE = /\.(ts|tsx|mts|cts|mjs|cjs|js|sql|json|ya?ml|sh|css|md|html)$/;
 

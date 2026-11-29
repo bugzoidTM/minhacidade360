@@ -158,6 +158,44 @@ await sql(`INSERT INTO mc.memberships (user_id, role, city_id) VALUES ($1, 'mode
   prepId,
 ]);
 
+// Cidade FICTÍCIA "mapa-local" (F1-03b): só existe nesta API local, em memória, para ver o mapa-base com ruas
+// (o recorte cobre a área de Teixeira de Freitas). Nunca vai para a VPS: lá a cidade real segue fechada.
+const mapBox =
+  'MULTIPOLYGON(((-40.06 -17.62, -39.61 -17.62, -39.61 -17.24, -40.06 -17.24, -40.06 -17.62)))';
+const mapCityId = (
+  await sql(
+    `INSERT INTO mc.cities (ibge_code, uf, slug, name, boundary, status, is_test)
+     VALUES ('8800297', 'XX', 'mapa-local', 'Mapa Local (fictícia, só no PC)', ST_GeomFromText($1, 4326), 'publica', false) RETURNING id`,
+    [mapBox],
+  )
+)[0]!.id;
+for (const [i, [name, lng, lat]] of (
+  [
+    ['Loja Fictícia Um', -39.7435, -17.5355],
+    ['Loja Fictícia Dois', -39.7402, -17.5391],
+    ['Loja Fictícia Três', -39.7468, -17.5412],
+  ] as const
+).entries()) {
+  const id = (
+    await sql(
+      `INSERT INTO mc.businesses (city_id, name, slug, status, source) VALUES ($1, $2, $3, 'importado', 'sintetico') RETURNING id`,
+      [mapCityId, name, `loja-ficticia-${i + 1}`],
+    )
+  )[0]!.id;
+  await sql(
+    `INSERT INTO mc.business_categories (business_id, city_id, category_id, is_primary)
+     SELECT $1, $2, id, true FROM mc.categories WHERE slug = 'alimentacao'`,
+    [id, mapCityId],
+  );
+  await sql(
+    `INSERT INTO mc.business_locations (business_id, city_id, street, neighborhood, geog, precision, source, visibility)
+     VALUES ($1, $2, 'Rua Fictícia', 'Centro', ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography, 'exata', 'sintetico', 'publica')`,
+    [id, mapCityId, lng, lat],
+  );
+  await sql(`UPDATE mc.businesses SET status = 'em_revisao' WHERE id = $1`, [id]);
+  await sql(`UPDATE mc.businesses SET status = 'publicado' WHERE id = $1`, [id]);
+}
+
 await app.listen({ host: '127.0.0.1', port: PORT });
 console.log(
   `API local pronta em http://127.0.0.1:${PORT} — cidade-demo com ${BUSINESSES.length} empresas sintéticas.`,

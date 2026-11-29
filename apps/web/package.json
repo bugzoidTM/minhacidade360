@@ -15,8 +15,10 @@
     "@mc360/contracts": "workspace:^",
     "@mc360/domain": "workspace:^",
     "@mc360/ui": "workspace:^",
+    "@protomaps/basemaps": "5.7.2",
     "maplibre-gl": "6.20.0",
     "next": "16.4.6",
+    "pmtiles": "4.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
