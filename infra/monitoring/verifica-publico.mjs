@@ -167,6 +167,9 @@ if (links[0]) {
 for (const path of [
   '/entrar',
   '/cadastrar',
+  '/esqueci-a-senha',
+  '/redefinir-senha',
+  '/confirmar-email',
   '/conta',
   '/conta/pedidos',
   '/conta/seguranca',
@@ -190,6 +193,18 @@ check(
     /no-store/.test(me.headers.get('cache-control') ?? ''),
   '/api/v1/auth/me sem sessão => 401 sem cache',
   String(me.status),
+);
+// E-mail do sistema (0019): a rota existe (corpo vazio => 400, sem criar link nem mandar e-mail).
+const forgot = await fetch(`${web}/api/v1/auth/password/forgot`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: '{}',
+});
+const forgotText = await forgot.text();
+check(
+  forgot.status === 400 && /dados_invalidos/.test(forgotText),
+  'esqueci a senha: rota ligada (corpo vazio => 400, nada enviado)',
+  String(forgot.status),
 );
 const outsideV1 = await get(`${web}/api/healthz`);
 check(
