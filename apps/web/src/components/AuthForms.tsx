@@ -60,8 +60,8 @@ export function LoginForm({ next, navigate = go }: { next?: string; navigate?: N
         </Button>
         <a href={`/cadastrar?next=${encodeURIComponent(target)}`}>Ainda não tenho conta</a>
       </div>
-      <p className="mc-small mc-muted">
-        Esqueceu a senha? Por enquanto a recuperação é feita pela nossa equipe: fale com o suporte.
+      <p className="mc-small">
+        <a href="/esqueci-a-senha">Esqueci a senha</a>
       </p>
     </form>
   );
@@ -130,8 +130,8 @@ export function RegisterForm({ next, navigate = go }: { next?: string; navigate?
         <a href={`/entrar?next=${encodeURIComponent(target)}`}>Já tenho conta</a>
       </div>
       <p className="mc-small mc-muted">
-        Não conferimos o seu e-mail por enquanto: por isso a conta sozinha não dá controle sobre
-        nenhuma empresa. Para assumir um perfil você envia documentos e a nossa moderação decide.
+        Vamos mandar um link para confirmar o seu e-mail. A conta sozinha não dá controle sobre
+        nenhuma empresa: para assumir um perfil você envia documentos e a nossa moderação decide.
       </p>
     </form>
   );

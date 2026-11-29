@@ -21,6 +21,7 @@
     "csv-parse": "7.0.3",
     "fastify": "5.12.8",
     "iconv-lite": "0.7.3",
+    "nodemailer": "10.4.1",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },

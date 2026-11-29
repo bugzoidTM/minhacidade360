@@ -3,6 +3,7 @@
 import { Alert, Badge, LinkButton, LoadingList } from '@mc360/ui';
 import { useEffect, useState } from 'react';
 import { api, type SessionPayload } from '../lib/browser-api';
+import { EmailStatus } from './EmailForms';
 import { AccountGate } from './session';
 
 interface Access {
@@ -27,6 +28,7 @@ function Hub({ session }: { session: SessionPayload }) {
 
   return (
     <div className="mc-stack">
+      <EmailStatus />
       <p className="lead">
         Você entrou como <strong>{session.user.email}</strong>.{' '}
         {session.mfa.state === 'verificado' ? (

@@ -27,6 +27,7 @@ import {
 import * as repo from './repository';
 import { hashToken, newRecoveryCodes, newSessionToken, type AuthKey } from './keys';
 import { generateSecret, matchStep, otpauthUri } from './totp';
+import { issueLink, registerEmailRoutes, type MailDeps } from './email-routes';
 
 export interface AuthDeps {
   key: AuthKey;
@@ -41,6 +42,8 @@ export interface AuthDeps {
   issuer: string;
   /** Limite por IP e por minuto nas rotas de entrada (login, cadastro, 2º fator). */
   entryRateMax: number;
+  /** E-mail do sistema (0019). Ausente = sem recuperação de senha nem confirmação de e-mail por link. */
+  mail?: MailDeps;
 }
 
 export type MfaState = 'nao_exigido' | 'verificado' | 'pendente' | 'cadastro_obrigatorio';
@@ -295,6 +298,8 @@ export async function registerAuthRoutes(
           throw error;
         }
         const ctx = await startSession(reply, userId);
+        // Link de confirmação do e-mail (fora da resposta; falha de envio não impede o cadastro).
+        if (auth.mail) await issueLink(db, auth.mail, req.log, mail, 'confirmar_email');
         return reply.code(201).send(payload(ctx));
       });
 
@@ -477,6 +482,8 @@ export async function registerAuthRoutes(
         );
         return reply.code(204).send();
       });
+
+      if (auth.mail) registerEmailRoutes(scope, { db, mail: auth.mail, guard, fail, entryLimit });
     },
     { prefix: '/v1/auth' },
   );

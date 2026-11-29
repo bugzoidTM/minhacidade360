@@ -42,7 +42,7 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '4000'
       LOG_LEVEL: info
-      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0017}
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0019}
       MC_VERSION: ${MC_VERSION:-staging}
       # A URL de conexão é montada a partir do secret na partida (entrypoint do contêiner).
       MC_DB_HOST: mc360_db
@@ -55,7 +55,17 @@ services:
       MC_ALLOWED_ORIGINS: https://${MC_STAGING_HOST:?defina MC_STAGING_HOST}
       # Staging público: cadastro FECHADO (pedido do dono, 29/11/2026). Conta nova só pelo operador (auth.js criar-usuario).
       MC_REGISTRATION_OPEN: ${MC_REGISTRATION_OPEN:-false}
-    secrets: [mc360_db_app, mc360_auth_key]
+      # E-mail do sistema (decisão do dono, 29/11/2026: ligar agora, custo R$ 0): servidor PRÓPRIO da Nutef
+      # (Stalwart) pela rede Nutef, STARTTLS na 587 com o certificado conferido como mx.nutef.com.
+      # Conta dedicada nao-responda@nutef.com; a senha é o Docker secret mc360_smtp_pass (nunca no ambiente).
+      MC_SITE_URL: https://${MC_STAGING_HOST:?defina MC_STAGING_HOST}
+      MC_SMTP_HOST: ${MC_SMTP_HOST:-email-stalwart}
+      MC_SMTP_PORT: '587'
+      MC_SMTP_USER: nao-responda@nutef.com
+      MC_SMTP_PASSWORD_FILE: /run/secrets/mc360_smtp_pass
+      MC_SMTP_TLS_SERVERNAME: mx.nutef.com
+      MC_MAIL_FROM: MinhaCidade360 <nao-responda@nutef.com>
+    secrets: [mc360_db_app, mc360_auth_key, mc360_smtp_pass]
     networks: [interna, Nutef]
     healthcheck:
       test:
@@ -176,3 +186,5 @@ secrets:
   mc360_db_migrador: { external: true }
   mc360_db_worker: { external: true }
   mc360_auth_key: { external: true }
+  # Senha da conta nao-responda@nutef.com no Stalwart (gerada na VPS, nunca impressa).
+  mc360_smtp_pass: { external: true }

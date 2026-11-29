@@ -10,6 +10,11 @@
  *   limpar-evidencias [--dias 90]   (apaga os documentos de prova de pedidos decididos há mais de N dias)
  *   limpar-registros  [--meses 12]  (retenção, decisão do dono de 29/11/2026: apaga correções/denúncias decididas e
  *                                    histórico de mudanças com mais de N meses — migração 0018)
+ *   testar-email      --para x       (manda uma mensagem de teste pelo SMTP configurado; só para endereço do dono)
+ *   enviar-confirmacao --email x     (manda à pessoa o link de confirmar e-mail — o mesmo do cadastro)
+ *
+ * Os dois comandos de e-mail leem MC_SMTP_HOST/PORT/USER, MC_SMTP_PASSWORD_FILE, MC_SMTP_TLS_SERVERNAME,
+ * MC_MAIL_FROM e MC_SITE_URL, como a API.
  *
  * A senha NUNCA vai na linha de comando: vem do arquivo apontado por MC_NEW_PASSWORD_FILE (uma linha).
  * Conecta como o dono do esquema (DATABASE_URL_MIGRATOR). Nada de senha, hash ou segredo na saída.
@@ -18,7 +23,9 @@
 import { readFileSync } from 'node:fs';
 import { createPgExecutor, type SqlExecutor } from '@mc360/db';
 import pg from 'pg';
+import { issueLink, type MailDeps } from './auth/email-routes';
 import { PASSWORD_MESSAGES, checkPassword, hashPassword } from './auth/password';
+import { smtpMailer } from './mail/mailer';
 
 const ROLES = ['administrador', 'moderador', 'financeiro'] as const;
 type Role = (typeof ROLES)[number];
@@ -46,6 +53,29 @@ async function userId(db: SqlExecutor, email: string): Promise<string> {
   const id = r.rows[0]?.id;
   if (!id) throw new Error('Usuário não encontrado.');
   return id;
+}
+
+/** SMTP a partir do ambiente (mesmas variáveis da API). */
+function mailFromEnv(): MailDeps {
+  const env = process.env;
+  const site = env.MC_SITE_URL?.replace(/\/+$/, '');
+  if (!env.MC_SMTP_HOST || !site) throw new Error('Defina MC_SMTP_HOST e MC_SITE_URL.');
+  const password =
+    env.MC_SMTP_PASSWORD ??
+    (env.MC_SMTP_PASSWORD_FILE
+      ? readFileSync(env.MC_SMTP_PASSWORD_FILE, 'utf8').replace(/[\r\n]+$/, '')
+      : undefined);
+  return {
+    mailer: smtpMailer({
+      host: env.MC_SMTP_HOST,
+      port: Number(env.MC_SMTP_PORT ?? '587'),
+      user: env.MC_SMTP_USER,
+      password,
+      tlsServername: env.MC_SMTP_TLS_SERVERNAME,
+      from: env.MC_MAIL_FROM ?? 'MinhaCidade360 <nao-responda@nutef.com>',
+    }),
+    siteUrl: site,
+  };
 }
 
 const operatorAudit = (db: SqlExecutor, action: string, id: string) =>
@@ -161,9 +191,47 @@ async function main(): Promise<void> {
       console.log(
         `[auth] retenção de ${months} meses: ${x.correcoes} correção(ões), ${x.denuncias} denúncia(s) e ${x.historico} registro(s) de histórico apagados.`,
       );
+    } else if (command === 'testar-email') {
+      const to = need(args, '--para').trim();
+      const mail = mailFromEnv();
+      try {
+        await mail.mailer.send({
+          to,
+          subject: 'Teste do e-mail do MinhaCidade360',
+          text:
+            'Esta é uma mensagem de teste do e-mail do sistema do MinhaCidade360.\n\n' +
+            `Site: ${mail.siteUrl}\nEnviada em: ${new Date().toISOString()}\n\n` +
+            'Se chegou, o envio está funcionando. Nada precisa ser feito.',
+        });
+      } finally {
+        mail.mailer.close?.();
+      }
+      console.log('[auth] mensagem de teste entregue ao servidor de e-mail.');
+    } else if (command === 'enviar-confirmacao') {
+      const email = need(args, '--email').trim().toLowerCase();
+      const mail = mailFromEnv();
+      const errors: string[] = [];
+      try {
+        const r = await issueLink(
+          db,
+          mail,
+          { warn: (o: object) => errors.push(String((o as { err?: unknown }).err ?? 'erro')) },
+          email,
+          'confirmar_email',
+        );
+        await r.sending;
+        if (errors.length > 0) throw new Error(`o envio falhou: ${errors[0]}`);
+        console.log(
+          r.issued
+            ? '[auth] link de confirmação enviado (vale 48 h).'
+            : '[auth] nada enviado: conta inexistente ou inativa, e-mail já confirmado, ou limite de 3 links por hora.',
+        );
+      } finally {
+        mail.mailer.close?.();
+      }
     } else {
       throw new Error(
-        'Uso: auth.js <criar-usuario|redefinir-senha|desativar-mfa|revogar-sessoes|limpar-evidencias|limpar-registros> [opções] (veja o cabeçalho do arquivo)',
+        'Uso: auth.js <criar-usuario|redefinir-senha|desativar-mfa|revogar-sessoes|limpar-evidencias|limpar-registros|testar-email|enviar-confirmacao> [opções] (veja o cabeçalho do arquivo)',
       );
     }
   } finally {

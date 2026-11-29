@@ -249,6 +249,11 @@ try {
       records.status === 0 && /retenção de 12 meses: 0 correção/.test(records.stdout),
       'auth.js limpar-registros roda (retenção de 12 meses, migração 0018 no bundle)',
     );
+    const mailTest = await runScript(authJs, cliEnv, 'testar-email', '--para', 'a@b.cd');
+    check(
+      mailTest.status !== 0 && /Defina MC_SMTP_HOST/.test(mailTest.stderr),
+      'auth.js testar-email existe e recusa rodar sem SMTP configurado',
+    );
   } finally {
     rmSync(pwFile, { force: true });
   }

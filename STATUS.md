@@ -30,26 +30,28 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 | Teste na VPS | ✅ **Autorizado como teste interno** (28/11) e, em 29/11, **staging público** em `minhacidade360.nutef.com` |
 | ODbL do mapa-base (29/11) | ✅ **A — leitura técnica aceita** sem parecer formal: recorte do OSM sem alteração, separado das empresas, atribuição e recorte para baixar — **implementado (F1-03b)** |
 | Abertura da cidade (29/11) | ✅ **a — ação única do administrador** que publica os aprovados com relatório — **implementada (F1-06d)**; abrir continua exigindo pedido expresso |
+| Dados do CNPJ (29/11) | ✅ **Usar, com atribuição à Receita Federal**; **MEI só vai ao ar quando o próprio dono pedir** (a importação nunca o torna candidato) — regra implementada; recorte real de Teixeira de Freitas (mês 2026-11) em andamento como **candidatos, nunca públicos** |
+| Nome e domínio (29/11) | ✅ **MinhaCidade360**, no domínio da Nutef (`minhacidade360.nutef.com`) |
+| Orçamento (29/11) | ✅ **R$ 0**: e-mail pelo servidor próprio da Nutef; backup externo só em camada gratuita |
+| E-mail do sistema (29/11) | ✅ **Ligar agora** — **implementado (migração 0019)**: confirmar e-mail, "esqueci a senha" e aviso das decisões, remetente `nao-responda@nutef.com` |
+| Retenção e moderação (29/11) | ✅ **12 meses** após a decisão (expurgo diário às 04:30, migração 0018) · **quem modera é o dono**, por enquanto |
 
 ## Pendências do dono
 
 | # | Pedido | Recomendação da engenharia |
 |---|---|---|
-| 1 | **Parecer jurídico**: licença dos dados do CNPJ (CC BY-ND?) e política de MEI (a ODbL foi decidida em 29/11) | Antes de qualquer carga real |
-| 2 | **Autorizar o download do CNPJ** em streaming para a amostra real (F1-01c) | Autorizar **depois** do item 1 |
-| 3 | **Domínio e marca/INPI** (o repositório privado `bugzoidTM/minhacidade360` foi criado em 28/11/2026 a pedido do dono; o CI roda a cada envio à `main`) | Verificar marca/domínio antes de investir em identidade |
-| 4 | **Abrir uma cidade ao público** (o staging público já existe desde 29/11) | Só depois do item 1 (dados reais) e de ter quem modere (item 8) |
-| 5 | **Orçamento mensal** (backup externo, e-mail transacional) | R$ 0 em serviços novos, exceto backup externo |
-| 6 | **O stack de teste continua ligado na VPS?** | Manter durante a F1 (custa ~160 MB); remover se preferir |
-| 7 | **E-mail transacional** (verificar e-mail, "esqueci a senha", avisos) | Decidir junto com o orçamento; sem ele a recuperação de conta é pelo operador |
-| 8 | **Retenção** de correções/denúncias/histórico (proposta: 12 meses após a decisão) e **quem modera** as filas, com prazo de resposta | Aprovar os 12 meses e ter pelo menos uma pessoa moderadora antes do piloto (nada bloqueia o teste interno) |
+| 1 | **Backup externo** (R$ 0): habilitar o Cloudflare R2 na conta (camada gratuita de 10 GB; a Cloudflare pede um meio de pagamento cadastrado mesmo sem cobrança) e criar um token só para o bucket — ou aceitar a alternativa sem cadastro novo: o PC puxa a cópia cifrada da VPS uma vez por dia | R2: fica fora da VPS e do PC; a cópia no PC depende dele ligado |
+| 2 | **Abrir Teixeira de Freitas ao público** | Só depois de revisar os candidatos do recorte real (a fila da moderação é sua) |
+| 3 | **Marca no INPI** (o nome está decidido) | Consultar antes de investir em identidade visual |
+| 4 | **O stack continua ligado na VPS?** | Manter durante a F1 (~150 MB de RAM) |
 
 ## Próximos passos (em ordem de dependência)
 
-1. Pendências pequenas: copiar campos entre perfis duplicados (hoje a pessoa copia no editor), varredura de duplicidade como job quando a cidade crescer (10 s com 7,4 mil perfis), QR code e "desativar 2º fator" na segurança, aviso por e-mail das decisões (depende do e-mail transacional), E2E automatizado (Playwright), agendar `limpar-evidencias` e implementar o expurgo de correções/denúncias/histórico (prazo é decisão do dono: `10-inbox/pendencias/minhacidade360--retencao-e-moderacao-humana.md`).
-2. Mapa na edição da moderação: marcar o pin clicando no mapa com ruas (hoje a coordenada é colada); recortes das próximas cidades com `infra/tiles/gerar-recorte.sh`.
-3. **F1-07b–d** PWA, analytics sem dado pessoal, auditoria WCAG manual; **F1-T1** OpenAPI; **F1-T2** E2E; **F1-08** landing/onboarding; fixar as ações do GitHub por SHA (ADR 0001).
-4. Medição de 24–72 h de recursos no stack (agora público); teste em celular real e leitor de tela no staging (F1-07d).
+1. Carga real do CNPJ de Teixeira de Freitas como candidatos (recorte em andamento na VPS) e auditoria da amostra de 100; depois, revisão dos candidatos pelo dono na fila da moderação.
+2. Pendências pequenas: copiar campos entre perfis duplicados (hoje a pessoa copia no editor), varredura de duplicidade como job quando a cidade crescer (10 s com 7,4 mil perfis), QR code e "desativar 2º fator" na segurança, E2E automatizado (Playwright).
+3. Mapa na edição da moderação: marcar o pin clicando no mapa com ruas (hoje a coordenada é colada); recortes das próximas cidades com `infra/tiles/gerar-recorte.sh`.
+4. **F1-07b–d** PWA, analytics sem dado pessoal, auditoria WCAG manual; **F1-T1** OpenAPI; **F1-T2** E2E; **F1-08** landing/onboarding; fixar as ações do GitHub por SHA (ADR 0001).
+5. Medição de 24–72 h de recursos no stack (agora público); teste em celular real e leitor de tela no staging (F1-07d).
 
 ## Riscos vigentes (tabela completa em `IMPLEMENTATION_PLAN.md` §5)
 
