@@ -1,16 +1,16 @@
 # STATUS — MinhaCidade360
 
-**Atualizado:** 28/11/2026 · **Branch:** `claude/minhacidade360-planning-4ba7eb` (mesclada no master pelo `merge-master.mjs`) · **Spike 3D:** `poc/f0-06-3d-cesium` (não mesclar)
+**Atualizado:** 28/11/2026 · **Branch:** `claude/minhacidade360-development-ce229c` (mesclada no master pelo `merge-master.mjs`) · **Repositório:** [bugzoidTM/minhacidade360](https://github.com/bugzoidTM/minhacidade360) (privado, espelho de `05-projetos/minhacidade360`) · **Spike 3D:** `poc/f0-06-3d-cesium` (não mesclar)
 
 ## Onde estamos
 
 | Fase | Estado |
 |---|---|
 | **Fase 0 — Fundação** | ✅ **Aprovada pelo dono em 28/11/2026.** Lacunas "PostgreSQL real / Docker / Swarm" fechadas num **teste interno na VPS** (ver abaixo) |
-| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Prontas: **leitura pública** (importação idempotente → busca → perfil → SEO), **autenticação**, **reivindicação de perfil** (pedido → prova cifrada → decisão da moderação) as telas de entrar, cadastrar, 2º fator, conta, "Sou o dono", meus pedidos e fila da moderação e, desde a **F1-06**, **edição auditável do perfil pelo dono, correções sugeridas, denúncias, despublicação imediata e o painel da moderação (4 filas)**. **Não iniciadas:** duplicidades e fila de revisão de candidatos (F1-06c), tela do mapa com dados reais, PWA, analytics, onboarding |
+| **Fase 1 — Guia piloto** | 🟡 **Em andamento.** Prontas: **leitura pública** (importação idempotente → busca → perfil → SEO), **autenticação**, **reivindicação de perfil** (pedido → prova cifrada → decisão da moderação) as telas de entrar, cadastrar, 2º fator, conta, "Sou o dono", meus pedidos e fila da moderação , desde a **F1-06**, **edição auditável do perfil pelo dono, correções sugeridas, denúncias, despublicação imediata e o painel da moderação** e, desde a **F1-06c**, **fila de revisão de candidatos (nada importado vai ao ar sem pessoa), duplicidades com pontuação e redirecionamento, e nome/categoria/endereço/pin pela moderação**. **Não iniciadas:** publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), tela do mapa com dados reais, PWA, analytics, onboarding |
 | Fases 2–7 | Não iniciadas |
 
-Verificação local: `pnpm verify` ✔ — **503 testes**, build, smoke do bundle, segredos, licenças. Na VPS (stack interno, `mc360-api:f12` / `mc360-web:f5`, esquema 0015): banco 154/154 e API 102/102 em PostgreSQL real, verificador público 35/35.
+Verificação local: `pnpm verify` ✔ — **548 testes**, build, smoke do bundle, segredos, licenças. Na VPS (stack interno, `mc360-api:f13` / `mc360-web:f6`, esquema **0016**): banco 176/176, ETL 23/23 e API 110/110 em PostgreSQL real, verificador público 39/39.
 Estado por ticket, medições e lacunas: [`docs/qa/f1-evidencias.md`](docs/qa/f1-evidencias.md) · F0: [`docs/qa/f0-evidencias.md`](docs/qa/f0-evidencias.md) (§7 = VPS).
 
 ## O que roda na VPS agora (teste interno, autorizado em 28/11/2026)
@@ -35,16 +35,17 @@ Remover: `docker stack rm mc360` (o volume `mc360_db` permanece; apagá-lo é de
 |---|---|---|
 | 1 | **Parecer jurídico**: licença dos dados do CNPJ (CC BY-ND?), ODbL (PMTiles × "Produced Work") e política de MEI | Encomendar antes de qualquer carga real ou do extrato de mapa |
 | 2 | **Autorizar o download do CNPJ** em streaming para a amostra real (F1-01c) | Autorizar **depois** do item 1 |
-| 3 | **Domínio, marca/INPI** e **repositório remoto** privado (`bugzoidTM/minhacidade360`) | Verificar marca/domínio antes de investir em identidade; sem repositório remoto o CI nunca roda |
+| 3 | **Domínio e marca/INPI** (o repositório privado `bugzoidTM/minhacidade360` foi criado em 28/11/2026 a pedido do dono; o CI roda a cada envio à `main`) | Verificar marca/domínio antes de investir em identidade |
 | 4 | **Staging público** (subdomínio + TLS) e **abrir uma cidade ao público** | Só depois de F1-05/06 (moderação) e do item 1 |
 | 5 | **Orçamento mensal** (backup externo, e-mail transacional) | R$ 0 em serviços novos, exceto backup externo |
 | 6 | **O stack de teste continua ligado na VPS?** | Manter durante a F1 (custa ~160 MB); remover se preferir |
 | 7 | **E-mail transacional** (verificar e-mail, "esqueci a senha", avisos) | Decidir junto com o orçamento; sem ele a recuperação de conta é pelo operador |
 | 8 | **Retenção** de correções/denúncias/histórico (proposta: 12 meses após a decisão) e **quem modera** as filas, com prazo de resposta | Aprovar os 12 meses e ter pelo menos uma pessoa moderadora antes do piloto (nada bloqueia o teste interno) |
+| 9 | **Abertura da cidade publica os aprovados?** (F1-06d: o administrador abre a cidade e, na mesma operação, publica os aprovados, com relatório) | Confirmar o desenho; só roda com pedido expresso de abrir a cidade |
 
 ## Próximos passos (em ordem de dependência)
 
-1. **F1-06c** duplicidades e fila de revisão de candidatos a publicação; edição de nome/endereço/categoria pela moderação (precisa de geocodificação). Pendências pequenas: QR code e "desativar 2º fator" na segurança, aviso por e-mail das decisões (depende do e-mail transacional), E2E automatizado (Playwright), agendar `limpar-evidencias` e implementar o expurgo de correções/denúncias/histórico (prazo é decisão do dono: `10-inbox/pendencias/minhacidade360--retencao-e-moderacao-humana.md`).
+1. **F1-06d** publicar os aprovados na abertura da cidade (depende da decisão 9). Pendências pequenas: copiar campos entre perfis duplicados (hoje a pessoa copia no editor), varredura de duplicidade como job quando a cidade crescer (10 s com 7,4 mil perfis), QR code e "desativar 2º fator" na segurança, aviso por e-mail das decisões (depende do e-mail transacional), E2E automatizado (Playwright), agendar `limpar-evidencias` e implementar o expurgo de correções/denúncias/histórico (prazo é decisão do dono: `10-inbox/pendencias/minhacidade360--retencao-e-moderacao-humana.md`).
 2. **F1-03** tela do mapa consumindo `/map/pins` (agrupamento no cliente) e **F1-03b** extrato PMTiles (após o parecer).
 3. **F1-07b–e** PWA, analytics sem dado pessoal, auditoria WCAG manual, CSP com *nonce*; **F1-T1** OpenAPI; **F1-08** landing/onboarding.
 4. Medição de 24–72 h de recursos no stack; CI real (depende do repositório remoto).
@@ -72,3 +73,4 @@ registros do El-OS: `00-core/estado/minhacidade360/` e `10-inbox/pendencias/minh
 | 28/11/2026 | F1-05b reivindicação: pedido, evidências cifradas, fila e decisão da moderação (ADR 0010); verificada em PostgreSQL real na VPS (banco 119/119, API 87/87, fluxo ponta a ponta 18/18) |
 | 28/11/2026 | F1-05c telas: entrar, cadastrar, 2º fator, conta, segurança, "Sou o dono", meus pedidos e fila da moderação; 74 testes novos (435 no total); fluxo completo no navegador; VPS: API 88/88 em PostgreSQL real e verificador público 29/29; proxy `/api/v1` corrigido (`..`, CSP) |
 | 28/11/2026 | F1-06 moderação (ADR 0011, migração 0015): edição auditável do perfil (antes/depois), correções, denúncias e despublicação imediata, painel com 4 filas; nada suspende sozinho; 68 testes novos (503); VPS: banco 154/154, API 102/102 em PostgreSQL real, verificador 35/35; migração aplicada ao banco interno |
+| 28/11/2026 | F1-06c revisão de candidatos, duplicidades e dados cadastrais (ADR 0012, migração 0016); 45 testes novos (548); VPS: banco 176/176, ETL 23/23, API 110/110 em PostgreSQL real, verificador 39/39; repositório privado criado |
