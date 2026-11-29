@@ -206,3 +206,26 @@ Autorização do dono: "1. a) sim, com atribuição à Receita e b) só quando o
   busca da cidade devolvem 404. Revisão dos candidatos: fila da moderação (o dono modera).
 - **Arquivos na VPS:** recorte em `/root/minhacidade360-cnpj/2026-11-3993/` (CSV + `recorte.json`) e ensaio com a
   amostra em `auditoria/` (pasta 0700) — dados de empresas, nunca publicar em massa.
+
+## 14. Empresa falida ou em liquidação fora do guia e retirada pelo importador (F1-06e) — 29/11/2026
+
+Decisão do dono: "não faz sentido colocar no site 'falida', 'massa falida' ou 'em liquidação'" (29/11/2026). ADR 0014,
+migração 0020.
+
+- **Regra** (`packages/domain/src/winding-up.ts` + `mc.name_indicates_winding_up`): nome de exibição barra "massa
+  falida", "falido/a", "falência", "liquidação (extra)judicial" e "em liquidação" colado à forma jurídica; a razão
+  social barra também "em liquidação" sozinho. "Tudo em Liquidação" (promoção), "Recuperadora"/"Recuperação"
+  (oficinas) e "em recuperação judicial" ficam. 19 casos de referência (`WINDING_UP_CASES`) testados no domínio e,
+  com a mesma tabela, na função SQL (paridade).
+- **Local:** `pnpm verify` ✔ — **641 testes** (31 novos: domínio 21, banco 8, ETL 2; API e tela ganharam casos em testes existentes).
+- **PostgreSQL 16 real (VPS, `mc360-build:f17`, bancos temporários):** banco **199/199**, ETL **25/25**, API de
+  revisão **9/9**.
+- **Staging** (`mc360-api:f17`, `mc360-web:f11`, esquema **0020**): o saneamento da migração arquivou **2** candidatos
+  pelo nome de exibição; a reimportação da MESMA edição autorizada (2026-11, 1.542 candidatos, todos "sem mudança")
+  retirou **1** cujo termo só estava na razão social. Teixeira de Freitas: **1.542 candidatos** e **3 arquivados**, cada
+  um com linha de histórico do "importador" (`nome_indica_encerramento`) e registro na auditoria. Quarentena
+  inalterada (4.153). Nada aprovado nem publicado; cidade segue em preparação.
+- **Verificador público:** 49/49 depois da troca das imagens.
+- **Limites:** a frase nova do histórico ("A importação retirou o perfil da fila…") foi provada por teste de
+  componente, não vista no navegador; empresa arquivada pelo importador que reabrir não volta sozinha (a moderação
+  reabre).
