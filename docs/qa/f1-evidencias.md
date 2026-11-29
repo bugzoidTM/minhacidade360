@@ -23,13 +23,14 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-06b Edição **auditável** do perfil + correções/denúncias públicas com antiabuso | ✅ | histórico antes/depois, limites por pessoa/empresa, nada suspende sozinho (ADR 0011) — ver §7. Edição de nome/endereço/categoria/pin pela moderação ✅ (F1-06c, §8) |
 | F1-06c Fila de revisão de candidatos, **duplicidades** (pontuação, nunca mescla, redirecionamento) e dados cadastrais pela moderação | ✅ | `packages/db/test/review.test.ts` (22), `apps/api/test/review.test.ts` (8), `apps/web/test/revisao.test.tsx` (14), ETL (+1) — ver §8 |
 | F1-07a SEO: sitemap só de publicáveis, canonical, robots por ambiente | ✅ | API do sitemap + `sitemap.ts`/`robots.ts`; trava dupla de indexação (build + execução) |
-| F1-07b PWA / F1-07c Analytics / F1-07d WCAG manual / F1-07e CSP com nonce | ⏳ | não iniciados |
+| F1-07b PWA / F1-07c Analytics / F1-07d WCAG manual | ⏳ | não iniciados |
+| F1-07e CSP com nonce (sem `'unsafe-inline'` em scripts) | ✅ | `apps/web/src/proxy.ts`, `src/lib/csp.ts`, `test/csp.test.ts` (ADR 0013) — ver §10 |
 | F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
 | F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; fluxo de reivindicação/moderação **feito à mão no navegador** (§6), ainda sem E2E automatizado (Playwright) |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: o extrato PMTiles (F1-03b, mapa-base com ruas), a publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), PWA/analytics/WCAG manual/CSP com *nonce*, OpenAPI e o onboarding.
+Faltam: o extrato PMTiles (F1-03b, mapa-base com ruas), a publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), PWA/analytics/WCAG manual, OpenAPI e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -145,4 +146,13 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **No navegador (API local + Next):** o mapa carrega (`data-ready`), 4 empresas na área; "Mostrar no mapa" aproxima e a nova consulta traz só 1; nenhuma requisição sai da própria origem (`localhost:3360`); atribuição "Limite municipal: IBGE".
 - **Limites assumidos:** sem mapa-base com ruas (F1-03b depende do parecer da ODbL); número escrito no grupo de pins exigiria servidor de fontes (o tamanho do círculo indica a quantidade); mapa não é operável por teclado além do pan/zoom do MapLibre (tudo existe na lista).
 - **Não verificado:** celular de entrada (desempenho do WebGL), leitor de tela sobre o canvas, cidade real com milhares de pins.
+
+## 10. CSP com nonce (F1-07e) — verificada em 29/11/2026
+
+- **O que existe:** `apps/web/src/proxy.ts` (convenção do Next 16) gera um nonce de 128 bits por página e entrega `script-src 'self' 'nonce-…' 'strict-dynamic'` (sem `'unsafe-inline'`; `'unsafe-eval'`/`ws:` só em desenvolvimento). O Next põe o nonce em todos os seus scripts; o JSON-LD do perfil lê `x-nonce`. Todas as páginas renderizadas por requisição (`connection()` no layout raiz; o build mostra todas como `ƒ`). Fora do proxy: `/api`, estáticos, `/vendor` (worker do MapLibre com CSP estática sem inline), saúde, robots, sitemap e pré-buscas. Estilos mantêm `'unsafe-inline'` (ADR 0013).
+- **Testes:** 8 novos (nonce único e bem formado; política sem inline/eval em produção e sem hosts de terceiros; nonce malformado recusado; proxy repassa o MESMO nonce e ignora o do cliente; alcance do `matcher` com o utilitário oficial do Next; `next.config` sem CSP nas páginas) + o teste do proxy da API adaptado; total **564**, `pnpm verify` ✔; **CI do GitHub verde**.
+- **No navegador, build de PRODUÇÃO local** (`next start` + API local): 14 de 14 `<script>` com o nonce do cabeçalho; nonce muda a cada requisição; mapa (worker + pedaço sob demanda), login, fila de candidatos (aprovar), segurança da conta e editor funcionando, **sem nenhuma violação** no console; HTML injetado com `<img onerror=…>` **bloqueado** (violação `script-src-attr` — com a política antiga teria rodado). Modo de desenvolvimento também hidrata normalmente.
+- **Na VPS (stack interno, `mc360-web:f8`):** verificador público **45/45** (3 novas: política só com nonce + `'strict-dynamic'`, todo `<script>` da página com o nonce, nonce diferente a cada requisição).
+- **Limites assumidos:** estilos com `'unsafe-inline'`; nenhuma página estática (fim do cache de página do Next; o cache de dados de 30 s continua).
+- **Não verificado:** navegadores antigos só com CSP 2 (caem em `'self'` + nonce); Safari/Firefox reais (verificado no Chromium do app).
 
