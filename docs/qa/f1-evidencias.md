@@ -12,8 +12,9 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-01c Carga real autorizada + amostra de 100 auditada | ⏳ | exige parecer jurídico (CC BY-ND) + autorização do dono |
 | F1-02a Busca (trigramas + unaccent), `GET /v1/cities/{id}/businesses` com cursor e filtros | ✅ | `apps/api/test/directory.test.ts` (20 testes) |
 | F1-02b 50 consultas locais ≥ 85% | 🟡 **mecanismo ✅, dados reais ⏳** | 50/50 com resultado relevante no top 5, **mas em dados sintéticos** (os nomes sintéticos já contêm o termo): vale como teste de regressão, **não** como prova de relevância real |
-| F1-03a Mapa com dados reais: pins por *viewport*, filtros, precisão | ✅ | `GET .../map/pins?bbox=` + `GET .../boundary`; tela `/<cidade>/mapa` com lista da área (`apps/web/test/mapa.test.tsx`) — ver §9. Sem mapa-base (F1-03b) |
-| F1-03b Mapa-base PMTiles próprio (ADR 0003, opção A) | ⏳ | decidido; falta gerar o extrato e hospedar; depende do parecer da ODbL |
+| F1-03a Mapa com dados reais: pins por *viewport*, filtros, precisão | ✅ | `GET .../map/pins?bbox=` + `GET .../boundary`; tela `/<cidade>/mapa` com lista da área (`apps/web/test/mapa.test.tsx`) — ver §9. Mapa-base com ruas: F1-03b (§11) |
+| F1-03b Mapa-base PMTiles próprio (ADR 0003, opção A) | ✅ | recorte do OSM de Teixeira de Freitas (3,7 MB) em `/tiles/`, `src/lib/basemap.ts`, `test/basemap.test.ts` — ver §11 |
+| F1-06d Abertura da cidade publica os aprovados | ✅ | migração 0017, `packages/db/test/abertura.test.ts` (5), API (1), tela (2) — ver §11 |
 | F1-04a Perfil público com filtragem de campos e origem/atualização | ✅ | contrato Zod; testes de privacidade (contato/endereço privados, CNPJ nunca) |
 | F1-04b Página SSR do perfil + dados estruturados **só factuais** | ✅ | `apps/web/test/seo.test.ts`; verificador na VPS (`infra/monitoring/verifica-publico.mjs`) |
 | F1-05a Autenticação + MFA (ADR 0004, opção A) | ✅ | `auth.test.ts` (27) + `auth-crypto.test.ts` (13, vetores do RFC 6238); na VPS: verificador + suítes de API/banco em PostgreSQL real — ver §4 |
@@ -30,7 +31,7 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; fluxo de reivindicação/moderação **feito à mão no navegador** (§6), ainda sem E2E automatizado (Playwright) |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: o extrato PMTiles (F1-03b, mapa-base com ruas), a publicação dos aprovados na abertura da cidade (F1-06d, decisão do dono), PWA/analytics/WCAG manual, OpenAPI e o onboarding.
+Faltam: PWA/analytics/WCAG manual, OpenAPI, E2E e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -144,7 +145,7 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **CI no GitHub (`bugzoidTM/minhacidade360`):** 1ª execução verde em 29/11/2026 — portão de qualidade, suíte de banco e API em PostgreSQL+PostGIS 16 real (inclui o teste do contorno) com teste de restauração, e auditoria de dependências.
 - **Na VPS (stack interno, `mc360-api:f14` e `mc360-web:f7`):** `verifica-publico.mjs` **42/42** (3 novas: página do mapa abre e é `noindex`; contorno com atribuição IBGE; cidade em preparação sem contorno).
 - **No navegador (API local + Next):** o mapa carrega (`data-ready`), 4 empresas na área; "Mostrar no mapa" aproxima e a nova consulta traz só 1; nenhuma requisição sai da própria origem (`localhost:3360`); atribuição "Limite municipal: IBGE".
-- **Limites assumidos:** sem mapa-base com ruas (F1-03b depende do parecer da ODbL); número escrito no grupo de pins exigiria servidor de fontes (o tamanho do círculo indica a quantidade); mapa não é operável por teclado além do pan/zoom do MapLibre (tudo existe na lista).
+- **Limites assumidos:** mapa-base com ruas só a partir da F1-03b (§11); número escrito no grupo de pins exigiria servidor de fontes (o tamanho do círculo indica a quantidade); mapa não é operável por teclado além do pan/zoom do MapLibre (tudo existe na lista).
 - **Não verificado:** celular de entrada (desempenho do WebGL), leitor de tela sobre o canvas, cidade real com milhares de pins.
 
 ## 10. CSP com nonce (F1-07e) — verificada em 29/11/2026
@@ -155,4 +156,16 @@ Relevância: 50/50 consultas com resultado relevante no top 5 (precisão no top 
 - **Na VPS (stack interno, `mc360-web:f8`):** verificador público **45/45** (3 novas: política só com nonce + `'strict-dynamic'`, todo `<script>` da página com o nonce, nonce diferente a cada requisição).
 - **Limites assumidos:** estilos com `'unsafe-inline'`; nenhuma página estática (fim do cache de página do Next; o cache de dados de 30 s continua).
 - **Não verificado:** navegadores antigos só com CSP 2 (caem em `'self'` + nonce); Safari/Firefox reais (verificado no Chromium do app).
+
+## 11. Staging público, abertura da cidade (F1-06d) e mapa com ruas (F1-03b) — 29/11/2026
+
+Decisões do dono em 29/11/2026: ODbL opção **A**, abertura opção **a**, e "configure o minhacidade360.nutef.com via Cloudflare"
+(`00-core/decisoes/2026-11-29--minhacidade360-mapa-odbl-abertura-staging--6fb9bc19.md`).
+
+- **Staging público:** https://minhacidade360.nutef.com — CNAME na Cloudflare (sem proxy, como os demais subdomínios), certificado Let's Encrypt pelo Traefik, `http` → 301 `https`, CSP com nonce, `X-Robots-Tag: noindex`, `robots.txt` `Disallow: /`, faixa "ambiente de teste, dados fictícios" em toda página, protótipo desligado. Conferido por fora: cidade fictícia e mapa 200; `/teixeira-de-freitas` e `/prototipo` 404; `/api/healthz` e `/api/readyz` 404 (só `/api/v1` passa); `/api/v1/auth/me` sem sessão 401.
+- **F1-06d:** `city_open_preview` (sem efeito), `city_open` (abre de preparação/suspensa e publica os aprovados, cada um conferido de novo; recusados ficam aprovados e vão no relatório) e `city_suspend` (tira a cidade inteira do ar na hora; reabrir devolve tudo). Só `city.manage` (administrador, com 2º fator), motivo obrigatório, trilha em `audit_logs`. Bloco "Abertura da cidade" na aba Candidatos, só para o administrador, com aviso de que abrir é decisão expressa da NUTEF. **Nenhuma cidade foi aberta.** Testes: 5 de banco (permissão e 2º fator, prévia sem efeito, abrir publica só os prontos e relata os demais, tirar do ar e reabrir, cidade de teste nunca abre, permissões das funções, desfaz/refaz), 1 de API, 2 de tela com axe.
+- **F1-03b:** recorte do build Protomaps `20261129` (esquema 4.15.2) com go-pmtiles 1.31.2 (SHA-256 conferido): **3,7 MB, 77 requisições, 11 s** para o retângulo do município + margem. Servido pelo nginx `mc360_tiles` em `/tiles/` (mesma origem; 206 com `Range`), com fontes Noto Sans (OFL), ícones (MIT) e `LEIAME.txt` (atribuição + oferta do recorte sob ODbL). Estilo claro em português **sem os pontos de interesse do OSM**; atribuição no mapa e na nota. Teste: estilo só com URLs da nossa origem (e o link de copyright do OSM), sem `pois`, rótulos `name:pt`.
+- **Na VPS (staging público, `mc360-api:f15`, `mc360-web:f9`, `mc360_tiles`):** migração 0017 aplicada ao banco vivo ("1 migração aplicada"); `/readyz` pronto com esquema **0017**; `verifica-publico.mjs` **45/45**; por fora: `/tiles/LEIAME.txt` 200, recorte com `Range` = 206, fonte e ícones 200, `/tiles/` sem listagem (403) e tentativas de `..` = 404. A suíte de banco/API da 0017 em PostgreSQL real roda no CI do GitHub.
+- **No navegador (API local, cidade fictícia `mapa-local` só no PC):** ruas com nomes, bairros (Centro, Wilson Guimarães, Novo Horizonte) e praças; os únicos pontos são as empresas do guia; recorte, fontes e ícones vindos só de `localhost`; sem erro do mapa no console.
+- **Limites:** o mapa com ruas só aparece em cidade ABERTA dentro do recorte — no staging a única cidade pública é a fictícia (em alto-mar), então as ruas só serão vistas no ar quando Teixeira de Freitas abrir; o pin da moderação ainda é colado como coordenada (marcar no mapa é o próximo passo natural).
 
