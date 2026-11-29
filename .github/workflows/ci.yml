@@ -68,9 +68,14 @@ jobs:
       - name: Migração, seed e restauração (pg_dump → pg_restore → comparação tabela a tabela)
         run: |
           # Cliente da MESMA versão do servidor (16, como na VPS): o pg_restore do runner é mais novo e grava
-          # parâmetros que o 16 não conhece ("SET transaction_timeout"), quebrando a restauração.
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
-          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          # parâmetros que o 16 não conhece ("SET transaction_timeout"), e o Ubuntu do runner nem tem o pacote 16.
+          # psql/pg_dump/pg_restore rodam de dentro da própria imagem do servidor (já baixada para o serviço).
+          mkdir -p "$RUNNER_TEMP/pg16"
+          for cmd in psql pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -v /tmp:/tmp -v "$RUNNER_TEMP:$RUNNER_TEMP" postgis/postgis:16-3.5 %s "$@"\n' "$cmd" > "$RUNNER_TEMP/pg16/$cmd"
+            chmod +x "$RUNNER_TEMP/pg16/$cmd"
+          done
+          export PATH="$RUNNER_TEMP/pg16:$PATH"
           pg_restore --version
           psql "$TEST_DATABASE_URL" -c 'CREATE DATABASE mc360_ci'
           export MC_ENV=test DATABASE_URL_MIGRATOR=postgres://postgres:postgres@localhost:5432/mc360_ci

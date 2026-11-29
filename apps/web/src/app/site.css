@@ -343,3 +343,59 @@ a.mc-chip[aria-current='true'] {
   display: grid;
   gap: var(--mc-s2);
 }
+
+/* mapa público da cidade (F1-03a) */
+.section-head {
+  justify-content: space-between;
+  align-items: center;
+}
+.city-map {
+  display: grid;
+  gap: var(--mc-s4);
+}
+.city-map__frame {
+  position: relative;
+  height: min(70vh, 34rem);
+  min-height: 20rem;
+  border: 2px solid var(--mc-asfalto);
+  border-radius: var(--mc-radius);
+  overflow: hidden;
+  background: #eaf0f4;
+}
+/* Especificidade maior que .maplibregl-map (position: relative) para o contêiner preencher o quadro. */
+.city-map__frame .map-canvas {
+  position: absolute;
+  inset: 0;
+}
+.city-map__loading {
+  padding: var(--mc-s4);
+  color: var(--mc-text-soft);
+}
+.map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mc-s2);
+}
+.map-list li {
+  display: grid;
+  gap: var(--mc-s1);
+  padding: var(--mc-s2) var(--mc-s3);
+  border-left: 4px solid var(--mc-line);
+  overflow-wrap: anywhere;
+}
+.map-list li[aria-current='true'] {
+  border-left-color: var(--mc-accent);
+  background: var(--mc-warning-soft);
+}
+@media (min-width: 60rem) {
+  .city-map {
+    grid-template-columns: 1fr minmax(18rem, 24rem);
+    align-items: start;
+  }
+  .city-map__side {
+    max-height: min(70vh, 34rem);
+    overflow-y: auto;
+  }
+}

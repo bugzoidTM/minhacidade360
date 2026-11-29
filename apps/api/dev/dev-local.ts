@@ -56,9 +56,22 @@ for (const [i, name] of BUSINESSES.entries()) {
      SELECT $1, $2, id, true FROM mc.categories WHERE slug = 'alimentacao'`,
     [id, cityId],
   );
+  // Endereço público com pin (F1-03a): três exatos e um aproximado, espalhados no quadradinho fictício.
+  await sql(
+    `INSERT INTO mc.business_locations (business_id, city_id, street, number, neighborhood, geog, precision, source, visibility)
+     VALUES ($1, $2, 'Rua Fictícia', $3, 'Centro', ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography,
+             $6::mc.location_precision, 'sintetico', 'publica')`,
+    [
+      id,
+      cityId,
+      String(10 * (i + 1)),
+      -0.05 + i * 0.03,
+      0.02 - i * 0.015,
+      i === 3 ? 'aproximada' : 'exata',
+    ],
+  );
   await sql(`UPDATE mc.businesses SET status = 'em_revisao' WHERE id = $1`, [id]);
   await sql(`UPDATE mc.businesses SET status = 'publicado' WHERE id = $1`, [id]);
-  void i;
 }
 
 const app = await buildApp({

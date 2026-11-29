@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { errorBody } from '../http';
 import { findRedirect } from '../review/repository';
 import {
+  cityBoundary,
   decodeCursor,
   findCity,
   getProfile,
@@ -127,6 +128,15 @@ export async function registerDirectoryRoutes(
     const target = await findRedirect(deps.db, city.id, slug.data);
     if (!target) return notFound(req, reply, 'Página');
     return reply.header('cache-control', PUBLIC_CACHE).send({ slug: target });
+  });
+
+  // Contorno do município para o mapa público (F1-03a). Muda quase nunca: cache longo.
+  app.get('/v1/cities/:city/boundary', async (req, reply) => {
+    const city = await withCity(req, reply);
+    if (!city) return reply;
+    const boundary = await cityBoundary(deps.db, city.id);
+    if (!boundary) return notFound(req, reply, 'Área');
+    return reply.header('cache-control', 'public, max-age=3600').send(boundary);
   });
 
   app.get('/v1/cities/:city/sitemap', async (req, reply) => {

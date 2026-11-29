@@ -1,6 +1,7 @@
 import {
   BusinessListResponse,
   BusinessProfile,
+  CityBoundaryResponse,
   CategoryListResponse,
   MapPinsResponse,
   CityListResponse,
@@ -473,6 +474,18 @@ describe('pins do mapa (F1-03)', () => {
       const res = await get(`/v1/cities/cidade-publica/map/pins?bbox=${bbox}`);
       expect(res.status, bbox).toBe(400);
     }
+  });
+
+  it('contorno do município (F1-03a): GeoJSON do limite oficial com atribuição; só cidade pública', async () => {
+    const res = await get('/v1/cities/cidade-publica/boundary');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    const body = CityBoundaryResponse.parse(res.body);
+    expect(body.attribution).toBe('Limite municipal: IBGE');
+    expect(['Polygon', 'MultiPolygon']).toContain(body.geometry.type);
+    expect(JSON.stringify(body.geometry.coordinates)).toContain('0.5');
+    expect((await get('/v1/cities/cidade-em-preparo/boundary')).status).toBe(404);
+    expect((await get('/v1/cities/cidade-teste/boundary')).status).toBe(404);
   });
 });
 

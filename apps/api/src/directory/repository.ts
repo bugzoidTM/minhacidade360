@@ -11,6 +11,7 @@ import type {
   CategoryListResponse,
   ClaimBadge,
   MapPinsResponse,
+  CityBoundaryResponse,
   PublicCity,
   SourceLabel,
 } from '@mc360/contracts';
@@ -397,6 +398,27 @@ export async function mapPins(db: SqlExecutor, p: PinsParams): Promise<MapPinsRe
       })),
       truncated: rows.length > p.limit,
     };
+  });
+}
+
+/**
+ * Contorno oficial (IBGE) de uma cidade PÚBLICA, simplificado (~10 m) para o mapa. Só pela view pública:
+ * cidade em preparação não tem contorno publicado.
+ */
+export async function cityBoundary(
+  db: SqlExecutor,
+  cityId: string,
+): Promise<CityBoundaryResponse | null> {
+  return read(db, async (tx) => {
+    const r = await tx.query<{ g: string | null }>(
+      `SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(boundary, 0.0001), 6) AS g
+         FROM mc.v_public_cities WHERE id = $1 AND boundary IS NOT NULL`,
+      [cityId],
+    );
+    const g = r.rows[0]?.g;
+    if (!g) return null;
+    const geometry = JSON.parse(g) as CityBoundaryResponse['geometry'];
+    return { geometry, attribution: 'Limite municipal: IBGE' };
   });
 }
 

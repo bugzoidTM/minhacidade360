@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCategories, getCity, searchBusinesses } from '../../lib/api';
 import { SOURCE_TEXT, formatDate } from '../../lib/format';
+import { filtersHref } from '../../lib/map';
 import { indexingAllowed, siteUrl } from '../../lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -121,7 +122,15 @@ export default async function CityPage({ params, searchParams }: Props) {
       )}
 
       <section aria-labelledby="resultados">
-        <h2 id="resultados">{q ? `Resultados para “${q}”` : 'Empresas'}</h2>
+        <div className="mc-cluster section-head">
+          <h2 id="resultados">{q ? `Resultados para “${q}”` : 'Empresas'}</h2>
+          <a
+            className="mc-btn mc-btn--secondary"
+            href={filtersHref(`/${city.slug}/mapa`, q, category)}
+          >
+            Ver no mapa
+          </a>
+        </div>
         {failed || !result ? (
           <StateBlock
             kind="error"

@@ -221,6 +221,25 @@ if (expectIndexable) {
   check(!/<loc>/.test(sitemap.text), 'sitemap vazio fora de produção autorizada');
 }
 
+// F1-03a: página do mapa (ferramenta, fora do índice) e contorno oficial do município.
+const mapPage = await get(`${web}/${city}/mapa`);
+check(
+  mapPage.status === 200 &&
+    /noindex/i.test(/<meta name="robots" content="([^"]*)"/.exec(mapPage.text)?.[1] ?? ''),
+  `página do mapa (/${city}/mapa) abre e é noindex`,
+  `${mapPage.status}, ${mapPage.ms} ms`,
+);
+const boundary = await get(`${api}/v1/cities/${city}/boundary`);
+check(
+  boundary.status === 200 && /"(Multi)?Polygon"/.test(boundary.text) && /IBGE/.test(boundary.text),
+  'contorno do município para o mapa (GeoJSON, atribuição IBGE)',
+  `${boundary.status}, ${boundary.text.length} bytes`,
+);
+check(
+  (await get(`${api}/v1/cities/${hidden}/boundary`)).status === 404,
+  `cidade em preparação não publica o contorno (/${hidden}/boundary => 404)`,
+);
+
 const pins = await get(`${api}/v1/cities/${city}/map/pins?bbox=-0.5,-0.5,0.5,0.5&limit=50`);
 const pinBody = pins.status === 200 ? JSON.parse(pins.text) : { pins: [] };
 check(

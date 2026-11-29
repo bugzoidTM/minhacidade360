@@ -4,6 +4,7 @@
  * outra falha lança (a página mostra o estado de erro).
  */
 import {
+  CityBoundaryResponse,
   BusinessListResponse,
   BusinessProfile,
   CategoryListResponse,
@@ -27,6 +28,10 @@ export const getCity = (slug: string) =>
 
 export const getCities = async () =>
   (await get((d) => CityListResponse.parse(d), '/v1/cities'))?.items ?? [];
+
+/** Contorno oficial do município para o mapa (null = sem contorno publicado). */
+export const getBoundary = (city: string) =>
+  get((d) => CityBoundaryResponse.parse(d), `/v1/cities/${encodeURIComponent(city)}/boundary`);
 
 export const getCategories = (city: string) =>
   get((d) => CategoryListResponse.parse(d), `/v1/cities/${encodeURIComponent(city)}/categories`);

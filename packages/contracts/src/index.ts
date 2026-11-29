@@ -136,6 +136,16 @@ export const PublicCity = z.object({
 });
 export type PublicCity = z.infer<typeof PublicCity>;
 
+/** Limite oficial do município (IBGE), simplificado para desenhar no mapa (F1-03a). */
+export const CityBoundaryResponse = z.object({
+  geometry: z.object({
+    type: z.enum(['Polygon', 'MultiPolygon']),
+    coordinates: z.array(z.array(z.unknown())),
+  }),
+  attribution: z.string(),
+});
+export type CityBoundaryResponse = z.infer<typeof CityBoundaryResponse>;
+
 export const CityListResponse = z.object({ items: z.array(PublicCity) });
 export type CityListResponse = z.infer<typeof CityListResponse>;
 
