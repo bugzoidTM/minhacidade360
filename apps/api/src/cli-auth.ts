@@ -218,6 +218,7 @@ async function main(): Promise<void> {
           { warn: (o: object) => errors.push(String((o as { err?: unknown }).err ?? 'erro')) },
           email,
           'confirmar_email',
+          'operador',
         );
         await r.sending;
         if (errors.length > 0) throw new Error(`o envio falhou: ${errors[0]}`);

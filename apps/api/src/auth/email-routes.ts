@@ -50,18 +50,18 @@ export async function issueLink(
   log: Pick<FastifyBaseLogger, 'warn'>,
   email: string,
   purpose: Purpose,
+  /** `operador` = CLI conectado como dono do esquema (não pode assumir `mc_app`; chama a função direto). */
+  as: 'runtime' | 'operador' = 'runtime',
 ): Promise<{ issued: boolean; sending: Promise<void> }> {
   const token = newSessionToken();
-  const rows = await run(
-    db,
-    async (tx) =>
-      (
-        await tx.query<{ user_id: string; email: string; display_name: string | null }>(
-          'SELECT * FROM mc.auth_token_issue($1, $2, $3, $4::interval)',
-          [email, purpose, hashToken(token), TTL[purpose]],
-        )
-      ).rows,
-  );
+  const issue = async (tx: SqlExecutor) =>
+    (
+      await tx.query<{ user_id: string; email: string; display_name: string | null }>(
+        'SELECT * FROM mc.auth_token_issue($1, $2, $3, $4::interval)',
+        [email, purpose, hashToken(token), TTL[purpose]],
+      )
+    ).rows;
+  const rows = as === 'operador' ? await issue(db) : await run(db, issue);
   const row = rows[0];
   if (!row) return { issued: false, sending: Promise.resolve() };
   const link = `${mail.siteUrl}${PAGE[purpose]}#t=${token}`;

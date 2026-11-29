@@ -6,6 +6,7 @@ import { seedAll } from '@mc360/db';
 import { createTestDb, type TestDb } from '@mc360/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp, type BuiltApp } from '../src/app';
+import { issueLink } from '../src/auth/email-routes';
 import { AuthKey } from '../src/auth/keys';
 import { loadConfig, mailFromConfig } from '../src/config';
 import { MemoryMailer } from '../src/mail/mailer';
@@ -102,6 +103,24 @@ describe('confirmar e-mail', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(mailer.sent.filter((m) => m.to === email)).toHaveLength(0);
     mailer.failNext = 0;
+  });
+
+  it('o operador (CLI conectado como dono do esquema) também emite o link', async () => {
+    const { email } = await signUp('Fabi');
+    await lastMailTo(email);
+    const warns: unknown[] = [];
+    const r = await issueLink(
+      t.db,
+      { mailer, siteUrl: SITE },
+      { warn: (o: object) => warns.push(o) },
+      email,
+      'confirmar_email',
+      'operador',
+    );
+    await r.sending;
+    expect(r.issued).toBe(true);
+    expect(warns).toEqual([]);
+    expect(tokenOf((await lastMailTo(email, 2)).text, '/confirmar-email')).toHaveLength(43);
   });
 });
 

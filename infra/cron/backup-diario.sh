@@ -1,0 +1,16 @@
+#!/bin/sh
+# Backup diário do banco do MinhaCidade360 — RODA NA VPS (crontab do root, 04:15, antes da limpeza das 04:30).
+# Cópia LOCAL cifrada (AES-256, retenção de 14 dias) em /root/backups/mc360. A chave fica FORA da pasta de backups
+# (/root/minhacidade360-segredos/backup.key, 0600) e fora do Git.
+# Cópia EXTERNA (fora da VPS): orçamento R$ 0 decidido pelo dono em 29/11/2026 — falta habilitar a camada gratuita
+# do Cloudflare R2 (docs/runbooks/backup-restauracao.md); quando houver, passar BACKUP_UPLOAD_CMD aqui.
+# Instalar:  ( crontab -l; echo '15 4 * * * sh /root/minhacidade360/infra/cron/backup-diario.sh >> /var/log/mc360-backup.log 2>&1' ) | crontab -
+set -eu
+C=$(docker ps -q -f name=mc360_db. | head -1)
+if [ -z "$C" ]; then
+  echo "$(date -Is) backup: contêiner do banco não encontrado"
+  exit 1
+fi
+BACKUP_KEY_FILE=/root/minhacidade360-segredos/backup.key DB_CONTAINER="$C" BACKUP_DIR=/root/backups/mc360 \
+  nice -n 10 bash /root/minhacidade360/infra/backup/backup.sh
+echo "$(date -Is) backup: ok ($(ls -1 /root/backups/mc360/*.enc 2>/dev/null | wc -l) cópias locais)"
