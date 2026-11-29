@@ -184,6 +184,28 @@ check(
 );
 check((await get(`${web}/cidade-que-nao-existe`)).status === 404, 'cidade inexistente => 404');
 
+// F1-06c: redirecionamento só existe para perfil arquivado como duplicata; a moderação de cidade em preparação abre
+// (o acesso é decidido pela API depois do login) sem revelar o nome da cidade a quem não entrou.
+check(
+  (await get(`${api}/v1/cities/${city}/redirects/endereco-que-nunca-existiu`)).status === 404,
+  'endereço antigo inexistente => 404 (sem redirecionamento inventado)',
+);
+const prepMod = await get(`${web}/moderacao/${hidden}`);
+check(
+  prepMod.status === 200 &&
+    /noindex/i.test(/<meta name="robots" content="([^"]*)"/.exec(prepMod.text)?.[1] ?? '') &&
+    /<h1[^>]*>Moderação(?:<!-- -->)?<\/h1>/.test(prepMod.text),
+  `moderação de cidade em preparação (/moderacao/${hidden}) abre, noindex, sem o nome da cidade`,
+  String(prepMod.status),
+);
+if (links[0]) {
+  const p = await get(`${api}/v1/cities/${city}/businesses/${links[0].split('/').pop()}`);
+  check(
+    p.status === 200 && !/import_flags|importFlags|approved_by|approvedBy/.test(p.text),
+    'perfil público não expõe sinais do importador nem quem aprovou',
+  );
+}
+
 const robots = await get(`${web}/robots.txt`);
 const sitemap = await get(`${web}/sitemap.xml`);
 if (expectIndexable) {
