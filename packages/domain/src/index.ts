@@ -9,3 +9,4 @@ export * from './status';
 export * from './publication';
 export * from './taxonomy';
 export * from './text';
+export * from './winding-up';

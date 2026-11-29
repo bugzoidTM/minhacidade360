@@ -69,14 +69,41 @@ describe('ETL do CNPJ (dados sintéticos no layout da Receita)', () => {
       'suprimido',
       'possivel_duplicidade',
       'linha_malformada',
+      'falida_ou_em_liquidacao',
+      'liquidacao_promocao',
     ]) {
       expect(kinds.has(kind as never), kind).toBe(true);
     }
   });
 
+  it('falida ou em liquidação (pelo nome) fica fora e é retirada; baixada também; "Tudo em Liquidação" entra', async () => {
+    const { set, result } = await run(7, 3000);
+    const of = (kind: string) => set.truth.filter((t) => t.kind === kind).map((t) => t.cnpj!);
+    const falidas = of('falida_ou_em_liquidacao');
+    const baixadas = of('baixada');
+    expect(falidas.length).toBeGreaterThanOrEqual(9);
+    const out = new Map(result.withdrawn.map((x) => [x.cnpj, x.reason]));
+    for (const c of falidas) expect(out.get(c), c).toBe('nome_indica_encerramento');
+    for (const c of baixadas) expect(out.get(c), c).toBe('situacao_nao_ativa');
+    expect(result.report.counters.nome_indica_encerramento).toBe(falidas.length);
+    // nenhum candidato é retirado e o falso positivo (promoção) segue candidato
+    const cand = new Set(result.candidates.map((c) => c.cnpj));
+    for (const w of result.withdrawn) expect(cand.has(w.cnpj)).toBe(false);
+    for (const c of of('liquidacao_promocao')) expect(cand.has(c), c).toBe(true);
+    // a lista de retirados nunca vai para o relatório gravado (só a contagem)
+    expect(JSON.stringify(result.report)).not.toContain(falidas[0]!);
+  });
+
   it('PRIVACIDADE: nenhum CPF, e-mail ou telefone chega à saída', async () => {
     const { result } = await run(11, 4000);
-    const out = JSON.stringify({ c: result.candidates, q: result.quarantine, r: result.report });
+    const out = JSON.stringify({
+      c: result.candidates,
+      q: result.quarantine,
+      w: result.withdrawn,
+      r: result.report,
+    })
+      // SHA-256 dos arquivos de entrada (hexadecimal) pode conter 11 dígitos seguidos por acaso: não é dado de ninguém.
+      .replace(/"sha256":"[0-9a-f]{64}"/g, '"sha256":"-"');
     expect(out).not.toMatch(/(?<!\d)\d{11}(?!\d)/); // 11 dígitos = CPF
     expect(out).not.toMatch(/\d{3}\.\d{3}\.\d{3}-\d{2}/);
     expect(out).not.toContain('@');

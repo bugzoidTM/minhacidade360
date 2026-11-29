@@ -50,6 +50,7 @@ const withCandidates = (candidates: Candidate[], jobChar: string): PipelineResul
   ...result,
   candidates,
   quarantine: [],
+  withdrawn: [],
   report: { ...result.report, jobId: jobChar.repeat(16) },
 });
 
@@ -84,6 +85,7 @@ describe('persistência idempotente do ETL (F1-01a)', () => {
       unchanged: 0,
       protectedSkipped: 0,
       categoryMissing: 0,
+      withdrawn: 0, // baixadas e falidas desta carga nunca foram gravadas: não há o que arquivar
     });
     expect(await count(`SELECT count(*) n FROM mc.businesses WHERE city_id = $1`, [cityId])).toBe(
       total,
@@ -323,4 +325,53 @@ describe('persistência idempotente do ETL (F1-01a)', () => {
     ).rejects.toThrow();
     expect(await count(`SELECT count(*) n FROM mc.businesses WHERE status = 'publicado'`)).toBe(0);
   });
+
+  it('edição seguinte: candidato que fechou ou virou falida é ARQUIVADO; o que uma pessoa tocou fica (0020)', async () => {
+    const [fechou, falida, tocada] = result.candidates.slice(-3) as [
+      Candidate,
+      Candidate,
+      Candidate,
+    ];
+    await t.db.query(`UPDATE mc.businesses SET status = 'em_revisao' WHERE cnpj = $1`, [
+      tocada.cnpj,
+    ]);
+    const next: PipelineResult = {
+      ...withCandidates(
+        result.candidates.filter((c) => ![fechou, falida, tocada].includes(c)),
+        '3',
+      ),
+      withdrawn: [
+        { cnpj: fechou.cnpj, reason: 'situacao_nao_ativa' },
+        { cnpj: falida.cnpj, reason: 'nome_indica_encerramento' },
+        { cnpj: tocada.cnpj, reason: 'nome_indica_encerramento' },
+      ],
+    };
+    const report = await persist(next);
+    expect(report.withdrawn).toBe(2);
+    const statusOf = async (cnpj: string) =>
+      (
+        await t.db.query<{ s: string }>(
+          `SELECT status::text s FROM mc.businesses WHERE cnpj = $1`,
+          [cnpj],
+        )
+      ).rows[0]!.s;
+    expect(await statusOf(fechou.cnpj)).toBe('arquivado');
+    expect(await statusOf(falida.cnpj)).toBe('arquivado');
+    expect(await statusOf(tocada.cnpj)).toBe('em_revisao');
+    const hist = (
+      await t.db.query<{ r: string; m: string }>(
+        `SELECT h.actor_role r, h.new_value ->> 'retirado_pela_importacao' m
+           FROM mc.business_history h JOIN mc.businesses b ON b.id = h.business_id
+          WHERE b.cnpj = ANY ($1::text[]) ORDER BY m`,
+        [[fechou.cnpj, falida.cnpj]],
+      )
+    ).rows;
+    expect(hist).toEqual([
+      { r: 'importador', m: 'nome_indica_encerramento' },
+      { r: 'importador', m: 'situacao_nao_ativa' },
+    ]);
+    // Arquivado é decisão tomada: reimportar a mesma edição não o traz de volta.
+    expect((await persist(next)).withdrawn).toBe(0);
+    expect(await statusOf(fechou.cnpj)).toBe('arquivado');
+  }, 120_000);
 });

@@ -318,6 +318,30 @@ describe('política de publicação (privacidade)', () => {
     expect(d.fields.address).toEqual({ publish: false, reason: 'endereco_incompleto' });
   });
 
+  it('falida ou em liquidação (pelo nome) não é elegível, nem com situação ativa (decisão de 29/11/2026)', () => {
+    for (const legalName of [
+      'COMERCIO EXEMPLO LTDA - MASSA FALIDA',
+      'MASSA FALIDA DE COMERCIO EXEMPLO LTDA',
+      'COMERCIO EXEMPLO LTDA FALIDA',
+      'COOPERATIVA AGRICOLA EXEMPLO EM LIQUIDACAO',
+      'BANCO EXEMPLO S.A. EM LIQUIDAÇÃO EXTRAJUDICIAL',
+    ]) {
+      const d = decidePublication({ ...base, legalName, tradeName: null });
+      expect(d.eligible, legalName).toBe(false);
+      expect(d.reasons, legalName).toEqual(['nome_indica_encerramento']);
+      expect(d.displayName, legalName).toBeNull();
+    }
+    // Só no nome fantasia também vale.
+    const fantasia = decidePublication({ ...base, tradeName: 'PADARIA SÃO JOSÉ (FALIDA)' });
+    expect(fantasia.eligible).toBe(false);
+    // "Em liquidação" no nome fantasia é promoção, não situação da empresa; "recuperação judicial" segue funcionando.
+    expect(decidePublication({ ...base, tradeName: 'TUDO EM LIQUIDAÇÃO' }).eligible).toBe(true);
+    expect(
+      decidePublication({ ...base, legalName: 'COMERCIO EXEMPLO LTDA EM RECUPERACAO JUDICIAL' })
+        .eligible,
+    ).toBe(true);
+  });
+
   it('converte situação cadastral da Receita', () => {
     expect(situationFromRfbCode('02')).toBe('ativa');
     expect(situationFromRfbCode('2')).toBe('ativa');

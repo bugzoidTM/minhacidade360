@@ -44,6 +44,7 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 | F1-06b | Edição auditável + correções/denúncias públicas com antiabuso | F1-06a | M | 4 | Trilha em `audit_logs` |
 | F1-06c | Fila de revisão de candidatos, duplicidades com pontuação (nunca mescla) + 301, nome/endereço/categoria/pin pela moderação (ADR 0012) | F1-06b | L | 4 | Nada importado vai ao ar sem pessoa; supressão impede a volta |
 | F1-06d | Publicar os aprovados na abertura da cidade (ação do administrador, com relatório) | F1-06c, decisão do dono | S | 5 | Só com pedido expresso de abrir a cidade |
+| F1-06e | Empresa falida/em liquidação fora do guia (importador, guarda do banco, saneamento) e retirada pelo importador do que fechou (ADR 0014, migração 0020) | F1-06c, decisão do dono | S | 5 | Arquiva só o que ninguém tocou; nunca publica |
 | F1-07a | SEO: sitemap só de publicáveis, canonical, SSR, robots por cidade | F1-04b | M | 3 | Páginas fracas fora do índice |
 | F1-07b | PWA instalável (cache de interface, nunca de preço/estoque) | F1-04b | S | 5 | — |
 | F1-07c | Analytics sem PII (métrica norte, eventos deduplicados) | F1-04b | M | 4 | Dados mínimos |

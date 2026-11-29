@@ -440,6 +440,10 @@ const ERRORS: Record<string, [status: number, message: string]> = {
     409,
     'Sem endereço público nem contato público, o perfil não ajuda ninguém. Publique o endereço ou cadastre um contato antes de aprovar.',
   ],
+  'revisao:nome_indica_encerramento': [
+    409,
+    'O nome indica empresa falida ou em liquidação, e empresa nessa situação não entra no guia. Arquive o cadastro (se o nome estiver errado, corrija-o antes).',
+  ],
   'revisao:motivo_obrigatorio': [400, 'Explique o motivo (de 10 a 500 caracteres).'],
   'revisao:supressao_invalida': [400, 'Escolha o motivo da supressão.'],
   'revisao:decisao_invalida': [400, 'Decisão inválida.'],

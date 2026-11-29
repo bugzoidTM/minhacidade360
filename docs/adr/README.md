@@ -19,5 +19,6 @@ código não presume a escolha.
 | [0011](0011-moderacao-edicao-correcoes-denuncias.md) | Moderação: edição auditável, correções, denúncias e despublicação imediata | Aceita | engenharia |
 | [0012](0012-revisao-candidatos-duplicidades-cadastro.md) | Revisão de candidatos, duplicidades (com redirecionamento) e dados cadastrais pela moderação | Aceita | engenharia |
 | [0013](0013-csp-com-nonce.md) | CSP com nonce por requisição (scripts sem `'unsafe-inline'`) | Aceita | engenharia |
+| [0014](0014-empresa-em-encerramento-e-retirada-pelo-importador.md) | Empresa falida ou em liquidação fora do guia; o importador retira o que saiu da fonte | Aceita | **dono** (29/11/2026) |
 
 Mudança de decisão = nova ADR que **substitui** a anterior (não se reescreve ADR aceita).

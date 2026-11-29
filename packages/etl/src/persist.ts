@@ -7,6 +7,8 @@
  *  - empresa em moderação adiantada, publicada, reivindicada ou editada por humano NUNCA é sobrescrita;
  *  - o `slug` (URL) é estável: só é escolhido na criação;
  *  - supressões vencem qualquer importação (defesa em profundidade além do filtro do pipeline);
+ *  - o que a fonte diz não pertencer mais ao guia (fechou, falida/em liquidação) sai da fila: o candidato só
+ *    importado é ARQUIVADO por `mc.import_withdraw` (com histórico); o que uma pessoa já tocou fica como está;
  *  - a carga é feita em lotes (uma transação por lote): interrompida, a próxima execução retoma;
  *  - nada de telefone/e-mail do cadastro (o pipeline já não os entrega) e nenhum payload bruto é guardado.
  */
@@ -43,6 +45,8 @@ export interface PersistReport {
   quarantined: number;
   /** Suspeitas de duplicidade NOVAS na cidade depois da carga (só sinaliza; quem decide é a moderação). */
   duplicateSuspects: number;
+  /** Candidatos só importados que esta carga ARQUIVOU (fecharam ou o nome indica falência/liquidação). */
+  withdrawn: number;
 }
 
 const PROVENANCE_CONFIDENCE = {
@@ -264,6 +268,7 @@ export async function persistPipelineResult(
     categoryMissing: 0,
     quarantined: result.quarantine.length,
     duplicateSuspects: 0,
+    withdrawn: 0,
   };
   const worker = { role: 'mc_worker' as const };
 
@@ -294,6 +299,29 @@ export async function persistPipelineResult(
         { commit: true },
       );
       options.onProgress?.(Math.min(start + batchSize, result.candidates.length), report.total);
+    }
+
+    // Retiradas: por motivo, em lotes (a cidade pode ter dezenas de milhares de CNPJs baixados; quase todos não
+    // correspondem a candidato nenhum e o banco só arquiva o que ainda é `importado` sem pessoa envolvida).
+    const byReason = new Map<string, string[]>();
+    for (const w of result.withdrawn)
+      byReason.set(w.reason, [...(byReason.get(w.reason) ?? []), w.cnpj]);
+    for (const [reason, cnpjs] of byReason) {
+      for (let start = 0; start < cnpjs.length; start += 1000) {
+        const slice = cnpjs.slice(start, start + 1000);
+        await runInSession(
+          db,
+          worker,
+          async (tx) => {
+            const r = await tx.query<{ n: number }>(
+              'SELECT mc.import_withdraw($1, $2, $3, $4::text[]) AS n',
+              [cityId, source, reason, slice],
+            );
+            report.withdrawn += Number(r.rows[0]?.n ?? 0);
+          },
+          { commit: true },
+        );
+      }
     }
 
     await runInSession(

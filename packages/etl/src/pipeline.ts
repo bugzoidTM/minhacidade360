@@ -113,9 +113,19 @@ export interface PipelineReport {
   sample: SampleRow[];
 }
 
+/**
+ * CNPJ que a fonte diz NÃO pertencer mais ao guia: o candidato já gravado (se ainda for só importado, sem pessoa
+ * nenhuma ter mexido) é arquivado pela gravação. Nunca entra no relatório (só as contagens, em `counters`).
+ */
+export interface Withdrawal {
+  cnpj: string;
+  reason: 'situacao_nao_ativa' | 'nome_indica_encerramento';
+}
+
 export interface PipelineResult {
   candidates: Candidate[];
   quarantine: QuarantineEntry[];
+  withdrawn: Withdrawal[];
   report: PipelineReport;
 }
 
@@ -159,6 +169,7 @@ export async function runPipeline(
   const unmapped = new Map<string, number>();
   const inputs: InputStats[] = [];
   const quarantine: QuarantineEntry[] = [];
+  const withdrawn: Withdrawal[] = [];
   const suppressed = config.suppressedCnpjs ?? new Set<string>();
   const parseOptions = { encoding: config.encoding ?? ('latin1' as const) };
 
@@ -193,6 +204,11 @@ export async function runPipeline(
       const situation = situationFromRfbCode(rec.situacao_cadastral);
       if (situation !== 'ativa') {
         bump(counters, `situacao_${situation}`);
+        // Fechou (ou nunca abriu) desde a carga anterior: o candidato antigo sai da fila.
+        withdrawn.push({
+          cnpj: buildCnpj(rec.cnpj_basico, rec.cnpj_ordem, rec.cnpj_dv),
+          reason: 'situacao_nao_ativa',
+        });
         continue;
       }
       if (rec.pais !== '' || rec.cidade_exterior !== '') {
@@ -315,6 +331,13 @@ export async function runPipeline(
       hasPhone: k.hasPhone,
       hasEmail: k.hasEmail,
     });
+    if (!decision.eligible) {
+      // Falida ou em liquidação pelo nome (decisão do dono, 29/11/2026): fora do guia, nem candidato nem quarentena.
+      const reason = decision.reasons[0] ?? 'nao_elegivel';
+      bump(counters, reason);
+      if (reason === 'nome_indica_encerramento') withdrawn.push({ cnpj: k.cnpj, reason });
+      continue;
+    }
     const flags = [...decision.flags];
     if (!k.isMatriz) flags.push('filial');
     if (k.postalCode === null) flags.push('sem_cep');
@@ -419,9 +442,19 @@ export async function runPipeline(
     }),
   ).slice(0, 16);
 
+  // Defesa: um CNPJ que também saiu como candidato nesta carga (linha repetida na fonte) nunca é arquivado.
+  const candidateCnpjs = new Set(candidates.map((c) => c.cnpj));
+  const seenWithdrawn = new Set<string>();
+  const withdrawals = withdrawn.filter((w) => {
+    if (candidateCnpjs.has(w.cnpj) || seenWithdrawn.has(w.cnpj)) return false;
+    seenWithdrawn.add(w.cnpj);
+    return true;
+  });
+
   return {
     candidates,
     quarantine,
+    withdrawn: withdrawals,
     report: {
       jobId,
       config: { ...configForReport, suppressedCount: suppressed.size },

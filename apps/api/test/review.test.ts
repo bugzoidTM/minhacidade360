@@ -180,6 +180,23 @@ describe('fila de candidatos', () => {
       (await mod.b.post(url(c.slug), { decision: 'arquivar', reason: 'Fechou há muito tempo.' }))
         .body.error.code,
     ).toBe('revisao_nao_candidato');
+    // 0020: nome de empresa falida ou em liquidação não vai ao ar; arquivar continua possível.
+    const falida = await candidate(openCity, 'Eletro Exemplo S.A. - Falido', { street: 'Rua B' });
+    const refused = await mod.b.post(url(falida.slug), {
+      decision: 'aprovar',
+      publishAddress: true,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('revisao_nome_indica_encerramento');
+    expect(refused.body.error.message).toMatch(/falida ou em liquidação/);
+    expect(
+      (
+        await mod.b.post(url(falida.slug), {
+          decision: 'arquivar',
+          reason: 'Massa falida: não funciona mais.',
+        })
+      ).body,
+    ).toEqual({ status: 'arquivado' });
   });
 
   it('suprimir exige motivo e o código; o perfil sai da fila', async () => {

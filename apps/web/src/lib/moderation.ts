@@ -34,7 +34,8 @@ export interface HistoryItem {
     | 'endereco'
     | 'localizacao'
     | null;
-  actor: 'proprietario' | 'moderacao';
+  /** `importador`: a importação arquivou o candidato que saiu da fonte (0020). */
+  actor: 'proprietario' | 'moderacao' | 'importador';
   old: unknown;
   new: unknown;
   reason: string | null;
@@ -175,6 +176,12 @@ export interface SuspendedItem {
 
 /** "Quem mudou o quê": frase curta para o histórico do perfil. */
 export function describeHistory(h: HistoryItem): string {
+  if (h.actor === 'importador') {
+    const n = h.new as { retirado_pela_importacao?: string } | null;
+    return n?.retirado_pela_importacao === 'nome_indica_encerramento'
+      ? 'A importação retirou o perfil da fila: o nome indica empresa falida ou em liquidação'
+      : 'A importação retirou o perfil da fila: a empresa não está mais ativa na fonte';
+  }
   const who = h.actor === 'moderacao' ? 'Moderação' : 'Responsável pelo perfil';
   if (h.kind === 'suspensao') return `${who} tirou o perfil do ar`;
   if (h.kind === 'reabertura') return `${who} devolveu o perfil ao ar`;

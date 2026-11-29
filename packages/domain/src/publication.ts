@@ -5,6 +5,7 @@
  * revisão, nunca uma página pública. Documentação: docs/privacy/politica-de-publicacao.md
  */
 import { containsCpfLike, stripCpfLike } from './pii';
+import { nameIndicatesWindingUp } from './winding-up';
 
 /**
  * Naturezas jurídicas em que o titular é, na prática, uma pessoa física (razão social = nome da
@@ -133,6 +134,23 @@ export function decidePublication(input: CompanyCandidateInput): PublicationDeci
       },
       flags: [`situacao_${input.situation}`],
       reasons: ['situacao_nao_ativa'],
+    };
+  }
+
+  // Decisão do dono (29/11/2026): empresa falida ou em liquidação não entra no guia (nem como candidato). A Receita
+  // a mantém "ativa" até a baixa; quem denuncia é o nome.
+  if (
+    nameIndicatesWindingUp(input.legalName, 'razao_social') ||
+    nameIndicatesWindingUp(input.tradeName, 'exibicao')
+  ) {
+    const why = blocked('nome_indica_encerramento');
+    return {
+      eligible: false,
+      quarantine: false,
+      displayName: null,
+      fields: { name: why, address: why, phone: why, email: why },
+      flags: ['nome_indica_encerramento'],
+      reasons: ['nome_indica_encerramento'],
     };
   }
 

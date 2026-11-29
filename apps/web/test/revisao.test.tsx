@@ -109,6 +109,13 @@ describe('utilitários da revisão', () => {
     );
     expect(describeHistory(h('duplicidade'))).toMatch(/perfil repetido deste/);
     expect(describeHistory(h('edicao', 'localizacao'))).toBe('Moderação alterou o pin no mapa');
+    // 0020: o importador retira da fila o que saiu da fonte
+    const imp = (motivo: string) => ({
+      ...h('arquivamento', null, { retirado_pela_importacao: motivo }),
+      actor: 'importador',
+    });
+    expect(describeHistory(imp('nome_indica_encerramento'))).toMatch(/falida ou em liquidação/);
+    expect(describeHistory(imp('situacao_nao_ativa'))).toMatch(/não está mais ativa/);
     expect(describeValue('nome', '<b>Nome</b>')).toBe('<b>Nome</b>');
     expect(
       describeValue('endereco', {

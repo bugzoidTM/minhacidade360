@@ -20,7 +20,9 @@ export type SyntheticKind =
   | 'duplicata_cnpj'
   | 'suprimido'
   | 'possivel_duplicidade'
-  | 'linha_malformada';
+  | 'linha_malformada'
+  | 'falida_ou_em_liquidacao'
+  | 'liquidacao_promocao';
 
 export interface TruthRow {
   cnpj: string | null;
@@ -318,6 +320,50 @@ export function generateSynthetic(options: SyntheticOptions): SyntheticSet {
       place(['x', 'linha', 'quebrada'], n); // 3 colunas em vez de 30
       truth.push({ cnpj: null, kind: 'linha_malformada', expect: 'quarentena' });
     }
+  }
+
+  // Empresa falida ou em liquidação (situação "ativa" na Receita; decisão do dono de 29/11/2026: fica fora do guia) e o
+  // falso positivo que NÃO pode ser barrado ("Tudo em Liquidação" é promoção). Acrescentadas DEPOIS do sorteio, sem
+  // consumir o gerador aleatório: os registros acima continuam idênticos para a mesma semente.
+  const windingUp = [
+    {
+      legal: 'COMERCIO MODELO %n LTDA - MASSA FALIDA',
+      fantasia: 'COMERCIO MODELO %n',
+      expect: 'excluido',
+    },
+    { legal: 'COOPERATIVA MODELO %n EM LIQUIDACAO', fantasia: '', expect: 'excluido' },
+    { legal: 'LOJA MODELO %n LTDA', fantasia: 'LOJA MODELO %n (FALIDA)', expect: 'excluido' },
+    { legal: 'PROMOCOES MODELO %n LTDA', fantasia: 'TUDO EM LIQUIDACAO %n', expect: 'candidato' },
+  ] as const;
+  const extra = Math.max(windingUp.length, Math.floor(options.count / 500) * windingUp.length);
+  for (let i = 0; i < extra; i++) {
+    const n = options.count + 1 + i;
+    const model = windingUp[i % windingUp.length]!;
+    const c = cnpjParts(n);
+    const tag = String(n).padStart(4, '0');
+    addCompany(c.basico, model.legal.replace('%n', tag), '2062', false);
+    place(
+      estRow({
+        cnpj_basico: c.basico,
+        cnpj_ordem: c.ordem,
+        cnpj_dv: c.dv,
+        cnae_principal: BUSINESS_TYPES[0]!.cnae,
+        municipio: options.rfbMunicipalityCode,
+        uf: options.uf,
+        tipo_logradouro: 'RUA',
+        logradouro: 'DAS EMPRESAS ENCERRADAS',
+        numero: String(i + 1),
+        bairro: 'CENTRO',
+        cep: '45990100',
+        nome_fantasia: model.fantasia.replace('%n', tag),
+      }),
+      n,
+    );
+    truth.push({
+      cnpj: full(c),
+      kind: model.expect === 'excluido' ? 'falida_ou_em_liquidacao' : 'liquidacao_promocao',
+      expect: model.expect,
+    });
   }
 
   return {
