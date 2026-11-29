@@ -8,6 +8,8 @@
  *   desativar-mfa     --email x          (perdeu o aparelho E os códigos de recuperação)
  *   revogar-sessoes   --email x
  *   limpar-evidencias [--dias 90]   (apaga os documentos de prova de pedidos decididos há mais de N dias)
+ *   limpar-registros  [--meses 12]  (retenção, decisão do dono de 29/11/2026: apaga correções/denúncias decididas e
+ *                                    histórico de mudanças com mais de N meses — migração 0018)
  *
  * A senha NUNCA vai na linha de comando: vem do arquivo apontado por MC_NEW_PASSWORD_FILE (uma linha).
  * Conecta como o dono do esquema (DATABASE_URL_MIGRATOR). Nada de senha, hash ou segredo na saída.
@@ -147,9 +149,21 @@ async function main(): Promise<void> {
         await operatorAudit(tx, 'operador_revogar_sessoes', id);
       });
       console.log('[auth] sessões revogadas.');
+    } else if (command === 'limpar-registros') {
+      const months = Number(flag(args, '--meses') ?? '12');
+      if (!Number.isInteger(months) || months < 1 || months > 120)
+        throw new Error('--meses deve ser um inteiro entre 1 e 120.');
+      const r = await db.query<{ r: { correcoes: number; denuncias: number; historico: number } }>(
+        'SELECT mc.records_purge($1) AS r',
+        [months],
+      );
+      const x = r.rows[0]!.r;
+      console.log(
+        `[auth] retenção de ${months} meses: ${x.correcoes} correção(ões), ${x.denuncias} denúncia(s) e ${x.historico} registro(s) de histórico apagados.`,
+      );
     } else {
       throw new Error(
-        'Uso: auth.js <criar-usuario|redefinir-senha|desativar-mfa|revogar-sessoes|limpar-evidencias> [opções] (veja o cabeçalho do arquivo)',
+        'Uso: auth.js <criar-usuario|redefinir-senha|desativar-mfa|revogar-sessoes|limpar-evidencias|limpar-registros> [opções] (veja o cabeçalho do arquivo)',
       );
     }
   } finally {

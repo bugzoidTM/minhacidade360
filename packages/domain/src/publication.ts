@@ -143,6 +143,9 @@ export function decidePublication(input: CompanyCandidateInput): PublicationDeci
     (input.legalNatureCode !== null && INDIVIDUAL_LEGAL_NATURE_CODES.has(input.legalNatureCode)) ||
     cpfInLegalName;
   if (personalRisk) flags.push('possivel_pessoa_fisica');
+  // Decisão do dono (29/11/2026): MEI só vai ao ar quando o PRÓPRIO dono pedir (reivindicação/cadastro pelo dono).
+  // A importação nunca o transforma em candidato, nem com nome fantasia.
+  if (input.isMei === true) reasons.push('mei_so_com_o_dono');
 
   // Nome
   let displayName: string | null = null;

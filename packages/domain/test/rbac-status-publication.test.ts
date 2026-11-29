@@ -285,6 +285,20 @@ describe('política de publicação (privacidade)', () => {
     expect(d.quarantine).toBe(true);
   });
 
+  it('MEI nunca vira candidato da importação: motivo explícito "só com o dono" (decisão de 29/11/2026)', () => {
+    const d = decidePublication({
+      ...base,
+      legalName: 'ANA LIMA 11122233344',
+      tradeName: 'DOCES DA ANA',
+      isMei: true,
+    });
+    expect(d.quarantine).toBe(true);
+    expect(d.reasons[0]).toBe('mei_so_com_o_dono');
+    // Empresa comum (não MEI) com os mesmos dados de nome segue candidata.
+    const pj = decidePublication({ ...base, tradeName: 'DOCES DA ANA', isMei: false });
+    expect(pj.reasons).not.toContain('mei_so_com_o_dono');
+  });
+
   it('nome fantasia que contém CPF nunca é usado', () => {
     const d = decidePublication({
       ...base,

@@ -53,6 +53,8 @@ services:
       MC_AUTH_KEY_FILE: /run/secrets/mc360_auth_key
       MC_COOKIE_SECURE: 'true'
       MC_ALLOWED_ORIGINS: https://${MC_STAGING_HOST:?defina MC_STAGING_HOST}
+      # Staging público: cadastro FECHADO (pedido do dono, 29/11/2026). Conta nova só pelo operador (auth.js criar-usuario).
+      MC_REGISTRATION_OPEN: ${MC_REGISTRATION_OPEN:-false}
     secrets: [mc360_db_app, mc360_auth_key]
     networks: [interna, Nutef]
     healthcheck:

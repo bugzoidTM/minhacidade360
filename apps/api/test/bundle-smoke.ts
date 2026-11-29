@@ -244,6 +244,11 @@ try {
       purge.status === 0 && /documentos de prova apagados: 0/.test(purge.stdout),
       'auth.js limpar-evidencias roda (migração 0014 e 0015 aplicadas no bundle)',
     );
+    const records = await runScript(authJs, cliEnv, 'limpar-registros', '--meses', '12');
+    check(
+      records.status === 0 && /retenção de 12 meses: 0 correção/.test(records.stdout),
+      'auth.js limpar-registros roda (retenção de 12 meses, migração 0018 no bundle)',
+    );
   } finally {
     rmSync(pwFile, { force: true });
   }
