@@ -24,14 +24,16 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-06b Edição **auditável** do perfil + correções/denúncias públicas com antiabuso | ✅ | histórico antes/depois, limites por pessoa/empresa, nada suspende sozinho (ADR 0011) — ver §7. Edição de nome/endereço/categoria/pin pela moderação ✅ (F1-06c, §8) |
 | F1-06c Fila de revisão de candidatos, **duplicidades** (pontuação, nunca mescla, redirecionamento) e dados cadastrais pela moderação | ✅ | `packages/db/test/review.test.ts` (22), `apps/api/test/review.test.ts` (8), `apps/web/test/revisao.test.tsx` (14), ETL (+1) — ver §8 |
 | F1-07a SEO: sitemap só de publicáveis, canonical, robots por ambiente | ✅ | API do sitemap + `sitemap.ts`/`robots.ts`; trava dupla de indexação (build + execução) |
-| F1-07b PWA / F1-07c Analytics / F1-07d WCAG manual | ⏳ | não iniciados |
+| F1-07b PWA | ✅ | `app/manifest.ts`, `public/sw.js`, `app/offline` (ADR 0015) — ver §16 |
+| F1-07c Analytics sem dado pessoal | ✅ | migração 0021, `apps/api/src/analytics`, aba "Números" (ADR 0015) — ver §16 |
+| F1-07d WCAG manual | ⏳ | não iniciado (leitor de tela, celular real) |
 | F1-07e CSP com nonce (sem `'unsafe-inline'` em scripts) | ✅ | `apps/web/src/proxy.ts`, `src/lib/csp.ts`, `test/csp.test.ts` (ADR 0013) — ver §10 |
 | F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
 | F1-T2 E2E críticos | ✅ | `apps/e2e` (Playwright 1.61.1): 11 fluxos no navegador + 5 do visitante no celular, no `pnpm verify` e no CI — ver §15 |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: PWA/analytics/WCAG manual, OpenAPI e o onboarding.
+Faltam: WCAG manual, OpenAPI e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -251,3 +253,33 @@ produção), em portas próprias (4362/3362). Sem rede externa e sem dado real. 
   administrador e um candidato "Massa Falida" na cidade em preparação).
 - **Limites:** só Chromium (sem Firefox/Safari); o mapa é conferido pela lista acessível, não pelo desenho (WebGL); o
   e-mail do sistema não é exercitado (a API local não tem SMTP); leitor de tela e celular real continuam na F1-07d.
+
+## 16. PWA (F1-07b) e métricas de uso sem dado pessoal (F1-07c) — 29/11/2026
+
+ADR 0015; migração 0021. Regra do PRD: "cache de interface, não de estoque ou preço como se fossem atuais"; eventos
+sem dado pessoal; métrica norte = contato iniciado, deduplicado, sem robôs; agregados por 12 meses.
+
+- **PWA:** manifesto (`/manifest.webmanifest`) com ícones 192/512, maskable e `apple-touch-icon` (gerados dos SVG da
+  marca com o Chromium do Playwright); service worker próprio (`/sw.js`, CSP estática, `no-cache`) que guarda só
+  `/_next/static`, ícones, `/vendor` e a página `/offline`; navegação sempre pela rede. **E2E:** sem internet, a página
+  da empresa abre "Sem internet no momento" — não a cópia do perfil — e volta ao normal com a rede.
+- **Métricas:** `mc.analytics_daily` só com contadores (dia, cidade, empresa, métrica, detalhe); `POST /v1/eventos`
+  (204 sempre; robôs, outro site, GPC/DNT e repetições do dia não contam; sal diário só em memória) e
+  `GET /v1/cities/:cidade/numeros` (só a moderação). Contato iniciado inclui "traçar rota" (só com endereço e pin
+  públicos). Expurgo de 12 meses no `records_purge` diário.
+- **Testes:** banco 9 (não conta cidade fechada/teste, perfil fora do ar, canal não publicado, equipe, o próprio dono;
+  rota; resumo só da moderação; tabela sem acesso do runtime; expurgo; desfazer), API 7 (filtro, dedupe com sal diário,
+  204/400/401/404), tela 7 (envio respeita GPC/DNT, clique em contato, manifesto, aba Números com axe), E2E 3 (PWA
+  ×2, métricas de ponta a ponta). `pnpm verify` ✔ — **664 testes + 19 E2E**.
+- **No navegador** (build de produção local): a aba Números mostrou 1 visita (duas aberturas da cidade no mesmo dia =
+  1), 1 perfil, 2 contatos (telefone e rota), sem erro de CSP. **Achado e corrigido:** no celular a tabela da aba
+  alargava a página (46 px de rolagem lateral) porque o grid `.page` deixava o item crescer; `.page > * { min-width: 0 }`
+  + tabelas com rolagem própria → 0 px (medido por `apps/e2e/scripts/print-numeros.mjs`).
+- **PostgreSQL 16 real** (VPS, `mc360-build:f18`): banco **208/208**, ETL **25/25**, API **131/131** (suítes inteiras).
+- **Staging** (`mc360-api:f18`, `mc360-web:f13`, esquema **0021**): verificador público **55/55** (6 conferências
+  novas: manifesto, `sw.js` com CSP própria e `no-cache`, `/offline`, evento 400/204, resumo 401 anônimo). Pelo
+  endereço público (Traefik): manifesto 200, `sw.js` com `no-cache` e CSP sem inline, evento 204. Tabela de métricas
+  vazia (o staging não tem visitante de verdade; o evento do verificador e o do `curl` não contam).
+- **Limites:** número subestimado de propósito (Safari antigo sem `Sec-Fetch-Site`, "não me acompanhe", sem
+  JavaScript; reinício da API no meio do dia pode contar alguém duas vezes); estatística para o próprio anunciante é a
+  F2-04; página de empresa não abre sem internet (regra do PRD).

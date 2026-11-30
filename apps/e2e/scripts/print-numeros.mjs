@@ -4,6 +4,7 @@
  *   pnpm --filter @mc360/e2e exec node scripts/print-numeros.mjs <pasta-de-saída>
  * Mede também se alguma página rola de lado no celular (não deve).
  */
+/* global document -- usado só dentro de page.evaluate (roda na página) */
 import { chromium, devices } from '@playwright/test';
 import { MODERATOR } from '../../api/dev/contas-locais.ts';
 
