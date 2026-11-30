@@ -15,10 +15,16 @@ import { defineConfig, devices } from '@playwright/test';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const API_PORT = Number(process.env.E2E_API_PORT ?? 4362);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3362);
+const EXPLORER_PORT = Number(process.env.E2E_EXPLORER_PORT ?? 4364);
 
 if (!existsSync(new URL('../web/.next/BUILD_ID', import.meta.url))) {
   throw new Error(
     'O site não está construído: rode `pnpm build` (ou `pnpm --filter @mc360/web run build`) antes do E2E.',
+  );
+}
+if (!existsSync(new URL('../explorer/dist/index.html', import.meta.url))) {
+  throw new Error(
+    'O Explorer não está construído: rode `pnpm build` (ou `pnpm --filter @mc360/explorer run build`) antes do E2E.',
   );
 }
 
@@ -40,14 +46,16 @@ export default defineConfig({
     timezoneId: 'America/Bahia',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // WebGL do Explorer (F1B) por software (SwiftShader): o mesmo desenho na máquina com ou sem placa de vídeo (CI).
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    // No celular (tela estreita, toque): o visitante e a varredura de acessibilidade.
+    // No celular (tela estreita, toque): o visitante, a varredura de acessibilidade e o Explorer.
     {
       name: 'celular',
       use: { ...devices['Pixel 7'] },
-      testMatch: /(01-visitante|08-acessibilidade)/,
+      testMatch: /(01-visitante|08-acessibilidade|10-explorer)/,
     },
   ],
   webServer: [
@@ -71,6 +79,15 @@ export default defineConfig({
       },
       reuseExistingServer: false,
       timeout: 120_000,
+    },
+    {
+      // Explorer construído (dist/), servido pelo preview do Vite com a MESMA CSP do nginx de produção.
+      command: `pnpm --filter @mc360/explorer exec vite preview --host 127.0.0.1 --port ${EXPLORER_PORT} --strictPort`,
+      cwd: root,
+      url: `http://127.0.0.1:${EXPLORER_PORT}/explorar/`,
+      env: { MC_API_URL: `http://127.0.0.1:${API_PORT}` },
+      reuseExistingServer: false,
+      timeout: 60_000,
     },
   ],
 });

@@ -1,0 +1,139 @@
+:root {
+  --fundo: #050b16;
+  --painel: rgba(8, 18, 34, 0.9);
+  --painel-borda: rgba(95, 211, 224, 0.28);
+  --texto: #e8eef6;
+  --texto-suave: #a9b7c9;
+  --destaque: #4fe3ff;
+  --destaque-escuro: #0d3b4a;
+  --aviso: #ffcf5a;
+  --perigo: #ff8a8a;
+  --foco: #ffd84d;
+  --raio: 10px;
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: var(--texto);
+  background: var(--fundo);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--fundo);
+}
+
+a {
+  color: var(--destaque);
+}
+
+:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--painel-borda);
+  border-radius: 999px;
+  background: rgba(13, 59, 74, 0.55);
+  color: var(--texto);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.botao:hover {
+  background: rgba(20, 90, 110, 0.75);
+}
+.botao[aria-pressed='true'] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: #03141c;
+  font-weight: 600;
+}
+.botao.primario {
+  background: var(--destaque);
+  color: #03141c;
+  font-weight: 600;
+}
+
+.painel {
+  background: var(--painel);
+  border: 1px solid var(--painel-borda);
+  border-radius: var(--raio);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.selo-teste {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--aviso);
+  color: #241a00;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.visualmente-oculto {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.pular {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  z-index: 100;
+  padding: 8px 12px;
+  background: var(--foco);
+  color: #000;
+  border-radius: 6px;
+}
+.pular:focus {
+  top: 8px;
+}
+
+/* O canvas do Cesium ocupa a tela; a interface flutua por cima. */
+.cesium-viewer,
+.cesium-widget,
+.cesium-widget canvas {
+  width: 100%;
+  height: 100%;
+}
+.cesium-viewer-bottom,
+.cesium-credit-logoContainer {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

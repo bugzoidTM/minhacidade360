@@ -1,0 +1,31 @@
+{
+  "name": "@mc360/explorer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MinhaCidade360 Explorer (F1B, ADR 0016): visão imersiva da cidade em CesiumJS com fork seletivo do God's Eye View, lendo só a API pública. Arquivos estáticos servidos em /explorar.",
+  "scripts": {
+    "preparar": "node scripts/preparar.mjs",
+    "dev": "node scripts/preparar.mjs && vite",
+    "build": "node scripts/preparar.mjs && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc -p tsconfig.json",
+    "gev:sincronizar": "node scripts/sincronizar-gev.mjs",
+    "gev:verificar": "node scripts/sincronizar-gev.mjs --verificar"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "3.0.0",
+    "@mc360/contracts": "workspace:^",
+    "cesium": "1.138.0",
+    "pbf": "5.2.1",
+    "pmtiles": "4.5.0",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "@vitejs/plugin-vue": "6.0.11",
+    "typescript": "5.9.3",
+    "vite": "8.4.0",
+    "vue-tsc": "3.3.14"
+  }
+}

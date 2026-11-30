@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -70,6 +71,19 @@ export default defineConfig({
           include: ['test/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
           setupFiles: ['./test/setup.ts'],
+        },
+      },
+      {
+        // Explorer (F1B): só as partes puras (link, rota, aparelho, roteiro de câmera, fork seletivo). A cena 3D é
+        // testada no navegador (apps/e2e/tests/10-explorer.spec.ts).
+        resolve: {
+          alias: { '@gev': fileURLToPath(new URL('./apps/explorer/vendor/gods-eye-view/src', import.meta.url)) },
+        },
+        test: {
+          name: 'explorer',
+          root: './apps/explorer',
+          include: ['test/**/*.test.ts'],
+          environment: 'node',
         },
       },
       {

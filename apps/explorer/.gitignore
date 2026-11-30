@@ -1,0 +1,4 @@
+# Gerados por scripts/preparar.mjs (cópia dos arquivos do Cesium e recorte de ruas baixado do staging)
+public/cesium/
+.cache/
+dist/

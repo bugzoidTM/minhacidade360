@@ -8,7 +8,7 @@
  * NÃO é caminho de produção: o limite de tentativas de login é frouxo de propósito e a chave de autenticação é
  * sorteada a cada execução (as sessões não sobrevivem a um reinício).
  */
-import { seedAll } from '@mc360/db';
+import { loadTeixeiraBoundary, seedAll } from '@mc360/db';
 import { createTestDb } from '@mc360/db/testing';
 import { buildApp } from '../src/app';
 import { AuthKey } from '../src/auth/keys';
@@ -198,6 +198,66 @@ for (const [i, [name, lng, lat]] of (
   );
   await sql(`UPDATE mc.businesses SET status = 'em_revisao' WHERE id = $1`, [id]);
   await sql(`UPDATE mc.businesses SET status = 'publicado' WHERE id = $1`, [id]);
+}
+
+// Cidade FICTÍCIA "explorer-demo" (F1B, ADR 0016): demonstração do Explorer 3D sobre o mapa de Teixeira de Freitas.
+// Usa o limite OFICIAL do IBGE (dado público) só para a câmera e o contorno; TODAS as empresas são inventadas, com
+// "Fictícia" no nome e fonte `sintetico` — o Explorer as marca como DADO DE TESTE. Só existe nesta API local.
+const demoId = (
+  await sql(
+    `INSERT INTO mc.cities (ibge_code, uf, slug, name, boundary, status, is_test)
+     VALUES ('8800296', 'XX', 'explorer-demo', 'Teixeira de Freitas — demonstração (dados de teste)',
+             ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON($1), 4326)), 'publica', false) RETURNING id`,
+    [JSON.stringify(loadTeixeiraBoundary())],
+  )
+)[0]!.id;
+const DEMO: [categoria: string, nomes: string[]][] = [
+  ['alimentacao', ['Padaria Fictícia Sol', 'Lanchonete Fictícia Ponto', 'Restaurante Fictício Sabor', 'Açaí Fictício Tropical']],
+  ['supermercados', ['Mercado Fictício Central', 'Supermercado Fictício Bairro', 'Mercearia Fictícia Esquina', 'Hortifruti Fictício Verde']],
+  ['farmacias-e-saude', ['Farmácia Fictícia Vida', 'Drogaria Fictícia Popular', 'Clínica Fictícia Bem-Estar', 'Ótica Fictícia Visão']],
+  ['oficinas-e-autopecas', ['Oficina Fictícia Motor', 'Autopeças Fictícias Rota', 'Borracharia Fictícia Roda', 'Funilaria Fictícia Brilho']],
+  ['construcao', ['Material de Construção Fictício Base', 'Madeireira Fictícia Ipê', 'Vidraçaria Fictícia Cristal', 'Elétrica Fictícia Luz']],
+  ['servicos-domesticos-e-tecnicos', ['Chaveiro Fictício Rápido', 'Assistência Técnica Fictícia', 'Lavanderia Fictícia Limpa', 'Dedetizadora Fictícia']],
+  ['vestuario', ['Loja Fictícia Moda', 'Calçados Fictícios Passo', 'Boutique Fictícia Estilo', 'Uniformes Fictícios']],
+  ['beleza', ['Salão Fictício Charme', 'Barbearia Fictícia Navalha', 'Estética Fictícia Pele', 'Manicure Fictícia Cor']],
+  ['hospedagem', ['Hotel Fictício Centro', 'Pousada Fictícia Brisa', 'Hostel Fictício Viajante', 'Hotel Fictício Rodoviária']],
+  ['comercio-geral', ['Papelaria Fictícia Letra', 'Loja de Variedades Fictícia', 'Pet Shop Fictício Amigo', 'Floricultura Fictícia Jardim']],
+];
+// Pontos espalhados (determinísticos) num raio de ~2,5 km do centro urbano; 1 em 5 com localização aproximada.
+let n = 0;
+for (const [categoria, nomes] of DEMO) {
+  for (const nome of nomes) {
+    const ang = n * 2.399963; // ângulo áureo: espalha sem amontoar
+    const raio = 0.004 + 0.021 * Math.sqrt((n + 0.5) / 40);
+    const lng = -39.7419 + raio * Math.cos(ang) * 1.05;
+    const lat = -17.5395 + raio * Math.sin(ang);
+    const slug = `demo-${n + 1}-${nome
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')}`.slice(0, 70).replace(/-$/, '');
+    const id = (
+      await sql(
+        `INSERT INTO mc.businesses (city_id, name, slug, status, source) VALUES ($1, $2, $3, 'importado', 'sintetico') RETURNING id`,
+        [demoId, nome, slug],
+      )
+    )[0]!.id;
+    await sql(
+      `INSERT INTO mc.business_categories (business_id, city_id, category_id, is_primary)
+       SELECT $1, $2, id, true FROM mc.categories WHERE slug = $3`,
+      [id, demoId, categoria],
+    );
+    await sql(
+      `INSERT INTO mc.business_locations (business_id, city_id, street, neighborhood, geog, precision, source, visibility)
+       VALUES ($1, $2, 'Rua Fictícia', 'Centro (fictício)', ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
+               $5::mc.location_precision, 'sintetico', 'publica')`,
+      [id, demoId, lng, lat, n % 5 === 4 ? 'aproximada' : 'exata'],
+    );
+    await sql(`UPDATE mc.businesses SET status = 'em_revisao' WHERE id = $1`, [id]);
+    await sql(`UPDATE mc.businesses SET status = 'publicado' WHERE id = $1`, [id]);
+    n++;
+  }
 }
 
 const adm = await app.inject({ method: 'POST', url: '/v1/auth/register', payload: ADMIN });

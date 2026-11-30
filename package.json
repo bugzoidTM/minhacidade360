@@ -50,6 +50,10 @@
     "onlyBuiltDependencies": [],
     "ignoredOptionalDependencies": [
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "cesium>@cesium/widgets": "14.3.0",
+      "cesium>@cesium/engine": "22.3.0"
+    }
   }
 }

@@ -1,0 +1,44 @@
+{
+  "$comentario": "Fork seletivo do God's Eye View (ADR 0016). So o fecho de imports destas entradas e copiado para vendor/gods-eye-view. Mudar a lista = rodar `pnpm --filter @mc360/explorer run gev:sincronizar <clone>` e os testes.",
+  "repositorio": "https://github.com/bilawalsidhu/gods-eye-view",
+  "commit": "92c28bffa04dceaecd9344d83a1dfd9462d0d120",
+  "entradas": [
+    "src/render/cesium/applicationViewer.js",
+    "src/director/playback.js",
+    "src/share/wire.js"
+  ],
+  "extras": [
+    "LICENSE",
+    "src/data/local_data/sky/README.md"
+  ],
+  "externasPermitidas": [
+    "cesium"
+  ],
+  "vetos": [
+    "cctv",
+    "alpr",
+    "flight",
+    "aircraft",
+    "military",
+    "vessel",
+    "satellite",
+    "radio",
+    "sdr",
+    "news",
+    "conflict",
+    "voice",
+    "openai",
+    "gemini",
+    "realtime",
+    "surveillance",
+    "thermal",
+    "plate",
+    "telegeography",
+    "submarine",
+    "bhote",
+    "google3d",
+    "photoreal",
+    "mapillary",
+    "keySetup"
+  ]
+}
