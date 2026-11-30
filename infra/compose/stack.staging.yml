@@ -133,6 +133,12 @@ services:
         traefik.http.routers.mc360-web.tls.certresolver: letsencryptresolver
         traefik.http.routers.mc360-web.service: mc360-web
         traefik.http.services.mc360-web.loadbalancer.server.port: '3000'
+        # Limite por visitante na borda (a montagem de páginas não tem limite por IP na API — ver apps/api/src/internal.ts).
+        # 20 pedidos/s, folga de 100 (uma página com todos os arquivos estáticos).
+        traefik.http.routers.mc360-web.middlewares: mc360-web-limite
+        traefik.http.middlewares.mc360-web-limite.ratelimit.average: '20'
+        traefik.http.middlewares.mc360-web-limite.ratelimit.burst: '100'
+        traefik.http.middlewares.mc360-web-limite.ratelimit.period: '1s'
 
   # Mapa-base (F1-03b): só arquivos estáticos de /root/minhacidade360-tiles/publico em <host>/tiles/ (somente leitura).
   tiles:

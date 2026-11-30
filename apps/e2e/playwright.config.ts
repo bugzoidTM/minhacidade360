@@ -43,8 +43,12 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    // O visitante também no celular (tela estreita, toque): só os testes que não mudam dados.
-    { name: 'celular', use: { ...devices['Pixel 7'] }, testMatch: /01-visitante/ },
+    // No celular (tela estreita, toque): o visitante e a varredura de acessibilidade.
+    {
+      name: 'celular',
+      use: { ...devices['Pixel 7'] },
+      testMatch: /(01-visitante|08-acessibilidade)/,
+    },
   ],
   webServer: [
     {

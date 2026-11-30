@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { internalWithoutProxy } from './internal';
 import type { HealthResponse, ReadyResponse } from '@mc360/contracts';
 import type { SqlExecutor } from '@mc360/db';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -54,8 +55,12 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   await app.register(rateLimit, {
     max: deps.rateLimitMax ?? 300,
     timeWindow: '1 minute',
-    // sondas de saúde não podem ser bloqueadas por limite
-    allowList: (req) => req.url === '/healthz' || req.url === '/readyz',
+    // Sondas de saúde e a montagem de páginas do próprio site (SSR) não entram no limite por IP: todas as chamadas do
+    // servidor do site saem do MESMO endereço interno e dividiriam um único balde — com algum movimento, o site todo
+    // passaria a mostrar erro (e uma pessoa sozinha conseguiria isso de propósito). O limite do site fica na borda
+    // (Traefik, rótulos do stack); o da API, por visitante (X-Forwarded-For).
+    allowList: (req) =>
+      req.url === '/healthz' || req.url === '/readyz' || internalWithoutProxy(req),
   });
 
   app.addHook('onSend', async (req, reply) => {

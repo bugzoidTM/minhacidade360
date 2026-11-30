@@ -184,6 +184,7 @@ export function BusinessSignupForm({ navigate = go }: { navigate?: (path: string
       />
       <Field
         label="Nome da empresa"
+        autoComplete="organization"
         hint="O nome que as pessoas conhecem (nome fantasia)."
         required
         minLength={2}
@@ -216,6 +217,7 @@ export function BusinessSignupForm({ navigate = go }: { navigate?: (path: string
         <legend>Endereço comercial</legend>
         <Field
           label="Rua"
+          autoComplete="address-line1"
           maxLength={200}
           value={street}
           onChange={(e) => setStreet(e.target.value)}
@@ -234,12 +236,14 @@ export function BusinessSignupForm({ navigate = go }: { navigate?: (path: string
         />
         <Field
           label="Bairro"
+          autoComplete="address-level3"
           maxLength={120}
           value={hood}
           onChange={(e) => setHood(e.target.value)}
         />
         <Field
           label="CEP"
+          autoComplete="postal-code"
           inputMode="numeric"
           maxLength={12}
           value={cep}

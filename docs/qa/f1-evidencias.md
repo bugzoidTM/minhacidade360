@@ -26,14 +26,14 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-07a SEO: sitemap só de publicáveis, canonical, robots por ambiente | ✅ | API do sitemap + `sitemap.ts`/`robots.ts`; trava dupla de indexação (build + execução) |
 | F1-07b PWA | ✅ | `app/manifest.ts`, `public/sw.js`, `app/offline` (ADR 0015) — ver §16 |
 | F1-07c Analytics sem dado pessoal | ✅ | migração 0021, `apps/api/src/analytics`, aba "Números" (ADR 0015) — ver §16 |
-| F1-07d WCAG manual | ⏳ | não iniciado (leitor de tela, celular real) |
+| F1-07d Auditoria WCAG 2.2 AA | 🟡 **automatizada ✅ · manual ⏳** | axe em todas as telas (computador e celular), teclado, foco, alto contraste, reflow, contraste de componentes, espaçamento e texto a 200% — ver §18; leitor de tela e celular real: roteiro `docs/qa/wcag-roteiro-manual.md` (dono) |
 | F1-07e CSP com nonce (sem `'unsafe-inline'` em scripts) | ✅ | `apps/web/src/proxy.ts`, `src/lib/csp.ts`, `test/csp.test.ts` (ADR 0013) — ver §10 |
 | F1-08 Lançamento e onboarding (landing, tutorial, QR/link, suporte; cadastro pelo dono) | ✅ | migração 0022, `apps/api/src/claims/inclusion.ts`, `/para-empresas`, `SharePanel`/`QrCode` — ver §17. Canal de suporte por e-mail depende do dono (`MC_SUPPORT_EMAIL`) |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
 | F1-T2 E2E críticos | ✅ | `apps/e2e` (Playwright 1.61.1): 11 fluxos no navegador + 5 do visitante no celular, no `pnpm verify` e no CI — ver §15 |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: WCAG manual e OpenAPI.
+Faltam: a parte manual da acessibilidade (roteiro pronto) e o OpenAPI.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -314,3 +314,29 @@ para isso (a reivindicação só existia para perfil já publicado).
   testar o cadastro de empresa lá; o canal de suporte por e-mail aparece só com `MC_SUPPORT_EMAIL` (decisão do dono); a
   duplicidade de uma empresa nova com um candidato de outro CNPJ não é procurada na hora (botão "Procurar duplicidades
   agora" da moderação).
+
+## 18. Acessibilidade WCAG 2.2 AA — parte automatizada (F1-07d) — 30/11/2026
+
+`apps/e2e/tests/08-acessibilidade.spec.ts` + `apps/e2e/support/a11y.ts` (axe-core 4.14.1 injetado pela ferramenta de
+teste, regras WCAG 2.0/2.1/2.2 A e AA; nenhuma dependência nova de terceiros).
+
+- **axe em todas as telas**, no computador **e no celular**: 12 páginas do visitante (inclusive busca vazia, mapa,
+  offline e 404), 7 de conta/empresa (conta, pedidos, segurança, cadastrar empresa, reivindicar, corrigir, denunciar) e
+  a moderação inteira (7 abas da cidade aberta, 3 da em preparação, cartão com "Aprovar…" aberto, editor com dados
+  cadastrais): **0 violações**. O detector foi provado com falha plantada (imagem sem `alt`, texto de baixo contraste).
+- **Além do axe:** "Pular para o conteúdo" é o 1º Tab e move o foco; foco visível (contorno ≥ 2 px) nos 25 primeiros
+  elementos de 3 páginas e no **alto contraste do Windows**; busca e perguntas só com teclado; o mapa não prende o foco;
+  título próprio por página; **reflow a 320 px** sem rolagem lateral (12 páginas + 3 abas da moderação); **contraste de
+  componentes ≥ 3:1** (bordas de campo/botão e contorno do foco); **espaçamento de texto** do critério 1.4.12 e
+  **texto a 200%** sem cortar; erro de login anunciado como alerta e campo inválido marcado e explicado;
+  `autocomplete` nos campos de pessoa e de empresa.
+- **Corrigido:** `autocomplete` no "Cadastrar minha empresa" (organização, endereço, bairro, CEP). O resto já passava —
+  o site vinha sendo feito com `jsx-a11y` no lint e `vitest-axe` nos testes de tela.
+- **Achado grave no caminho (corrigido): limite por IP da API × montagem de páginas.** A rodada longa do E2E
+  mostrou "Cidade não encontrada" em páginas que existem: todas as chamadas do servidor do site saem do MESMO endereço
+  interno e dividiam um único balde de 300 pedidos/min da API — com algum movimento (ou uma pessoa de propósito) o site
+  inteiro mostraria erro. Agora o pedido interno (endereço privado, sem `X-Forwarded-For`) não entra no limite
+  (`apps/api/src/internal.ts`, 4 testes); visitantes continuam limitados um a um (o Traefik sempre põe XFF; o repasse
+  `/api/v1` do site também); e o site ganhou limite por visitante na borda (Traefik: 20 pedidos/s, folga 100).
+- **Falta (pessoa):** leitor de tela de verdade (NVDA/TalkBack), celular real e se a ordem de leitura faz sentido —
+  roteiro de ~40 min em `docs/qa/wcag-roteiro-manual.md`, com a tabela do que cada verificação cobre.

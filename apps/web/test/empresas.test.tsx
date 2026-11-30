@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* eslint-disable @typescript-eslint/no-explicit-any -- corpos JSON de teste sem esquema */
 /**
  * F1-08: "Cadastrar minha empresa" (inclusão pelo dono), QR code e "Divulgue seu perfil", e a página Para empresas.
  */

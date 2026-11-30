@@ -120,7 +120,11 @@ describe('borda HTTP', () => {
   it('limita requisições por IP (429) mas nunca as sondas de saúde', async () => {
     const server = await app({ rateLimitMax: 3 });
     const codes: number[] = [];
-    for (let i = 0; i < 5; i++) codes.push((await server.inject('/v1/version')).statusCode);
+    // Visitante de verdade sempre chega com X-Forwarded-For (Traefik ou o repasse /api/v1 do site); sem ele, de endereço
+    // privado, é a montagem de páginas do próprio site — que não entra no limite (test/limite-interno.test.ts).
+    const visitor = { 'x-forwarded-for': '203.0.113.20' };
+    for (let i = 0; i < 5; i++)
+      codes.push((await server.inject({ url: '/v1/version', headers: visitor })).statusCode);
     expect(codes).toEqual([200, 200, 200, 429, 429]);
     for (let i = 0; i < 10; i++) expect((await server.inject('/healthz')).statusCode).toBe(200);
     await server.close();

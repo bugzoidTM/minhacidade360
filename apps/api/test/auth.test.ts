@@ -630,10 +630,11 @@ describe('limite por IP e isolamento no banco', () => {
     for (let i = 0; i < 5; i++)
       statuses.push(
         (
-          await new Browser(() => limited).post('/v1/auth/login', {
-            email: 'x@exemplo.test',
-            password: 'qualquer coisa longa',
-          })
+          await new Browser(() => limited).post(
+            '/v1/auth/login',
+            { email: 'x@exemplo.test', password: 'qualquer coisa longa' },
+            { 'x-forwarded-for': '203.0.113.21' }, // visitante (vem pelo Traefik ou pelo repasse do site)
+          )
         ).status,
       );
     expect(statuses.slice(0, 3)).toEqual([401, 401, 401]);
