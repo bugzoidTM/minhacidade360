@@ -338,5 +338,10 @@ teste, regras WCAG 2.0/2.1/2.2 A e AA; nenhuma dependência nova de terceiros).
   inteiro mostraria erro. Agora o pedido interno (endereço privado, sem `X-Forwarded-For`) não entra no limite
   (`apps/api/src/internal.ts`, 4 testes); visitantes continuam limitados um a um (o Traefik sempre põe XFF; o repasse
   `/api/v1` do site também); e o site ganhou limite por visitante na borda (Traefik: 20 pedidos/s, folga 100).
+- **Local:** `pnpm verify` ✔ — **688 testes + 41 E2E** (computador e celular).
+- **PostgreSQL 16 real** (VPS, `mc360-build:f20`): banco **216/216**, ETL **25/25**, API **140/140**.
+- **Staging** (`mc360-api:f20`, `mc360-web:f15`): verificador **58/58**; limite da borda conferido com rajada curta de
+  `/healthz` pelo endereço público: 400 pedidos em 5,4 s → 206 aceitos (100 de folga + 20/s) e 194 recusados (429);
+  3 s depois, página normal (200).
 - **Falta (pessoa):** leitor de tela de verdade (NVDA/TalkBack), celular real e se a ordem de leitura faz sentido —
   roteiro de ~40 min em `docs/qa/wcag-roteiro-manual.md`, com a tabela do que cada verificação cobre.
