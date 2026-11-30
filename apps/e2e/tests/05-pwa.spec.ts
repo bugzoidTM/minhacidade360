@@ -27,11 +27,17 @@ test('sem internet: a página de empresa NÃO vem do cache; aparece a página "S
 }) => {
   await page.goto('/cidade-demo/empresas/padaria-estrela');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Padaria Estrela');
-  const state = await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.ready;
-    return reg.active?.state;
-  });
-  expect(state).toBe('activated');
+  // `ready` resolve com o worker ainda em "activating" (aconteceu no CI): espera chegar a "activated".
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const reg = await navigator.serviceWorker.ready;
+          return reg.active?.state;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe('activated');
   // A página passa a ser controlada pelo service worker depois de recarregar.
   await page.reload();
   await expect
