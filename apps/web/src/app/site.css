@@ -41,6 +41,10 @@
   display: grid;
   gap: var(--mc-s5);
 }
+/* Item de grid cresce até a largura mínima do conteúdo (uma tabela larga alargava a página no celular): nunca. */
+.page > * {
+  min-width: 0;
+}
 .lead {
   font-size: 1.125rem;
   max-width: 44rem;
