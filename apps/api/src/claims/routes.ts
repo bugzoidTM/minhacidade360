@@ -10,6 +10,7 @@ import type { AuthKey } from '../auth/keys';
 import type { AuthApi } from '../auth/routes';
 import { findCity } from '../directory/repository';
 import { errorBody } from '../http';
+import { findStaffCity } from '../review/repository';
 import * as repo from './repository';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -62,7 +63,14 @@ const claimJson = (r: repo.ClaimRow) => ({
   decisionReason: r.decision_reason,
   createdAt: isoDate(r.created_at),
   decidedAt: r.decided_at ? isoDate(r.decided_at) : null,
-  business: { id: r.business_id, slug: r.business_slug, name: r.business_name, city: r.city_slug },
+  business: {
+    id: r.business_id,
+    slug: r.business_slug,
+    name: r.business_name,
+    city: r.city_slug,
+    public: r.business_public,
+  },
+  kind: r.kind,
   evidenceCount: r.evidence_count,
   // Só a moderação vê quem pediu (nome e e-mail); o próprio solicitante não precisa deles de volta.
   ...(r.requester_email ? { requester: { name: r.requester_name, email: r.requester_email } } : {}),
@@ -197,7 +205,8 @@ export async function registerClaimRoutes(
     if (!query.success || !citySlug.success || (query.data.cursor && !cursor)) {
       return fail(req, reply, 400, 'consulta_invalida', 'Parâmetros inválidos.');
     }
-    const city = await findCity(db, citySlug.data);
+    // Cidade vista pela moderação (inclui cidade em PREPARAÇÃO: pedidos de inclusão chegam antes de abrir — 0022).
+    const city = await findStaffCity(db, ctx, citySlug.data);
     if (!city) return fail(req, reply, 404, 'not_found', 'Cidade não encontrada.');
     try {
       const rows = await repo.listClaims(db, ctx, {

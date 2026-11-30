@@ -8,6 +8,8 @@
 export interface ApiError {
   code: string;
   message: string;
+  /** Endereço do perfil quando o erro aponta para ele (ex.: `inclusao_ja_no_guia`, F1-08a). */
+  businessSlug?: string;
 }
 
 export interface ApiResult<T> {
@@ -73,11 +75,12 @@ export async function api<T = unknown>(
   if (res.ok) return { ok: true, status: res.status, data: data as T, error: null };
   const raw = (data as { error?: Partial<ApiError> } | null)?.error;
   const error: ApiError =
-    res.status === 429 && !/^(claim|correcao|denuncia)_/.test(raw?.code ?? '')
+    res.status === 429 && !/^(claim|correcao|denuncia|inclusao)_/.test(raw?.code ?? '')
       ? RATE_LIMIT_ERROR
       : {
           code: raw?.code ?? `http_${res.status}`,
           message: raw?.message ?? 'Algo deu errado. Tente de novo em instantes.',
+          ...(typeof raw?.businessSlug === 'string' ? { businessSlug: raw.businessSlug } : {}),
         };
   return { ok: false, status: res.status, data: null, error };
 }

@@ -330,6 +330,38 @@ check(
   'métricas: o resumo da cidade exige sessão da moderação (401 anônimo)',
 );
 
+// Onboarding de empresas (F1-08): página Para empresas, cidades que aceitam cadastro (a em preparação entra; a de
+// teste nunca) e o cadastro exige sessão.
+const landing = await get(`${web}/para-empresas`);
+check(
+  landing.status === 200 &&
+    /Como funciona/.test(landing.text) &&
+    /Cadastrar minha empresa/.test(landing.text),
+  'onboarding: página Para empresas (/para-empresas)',
+  `${landing.status}`,
+);
+const onboarding = await get(`${api}/v1/empresas/cidades`);
+const onboardingBody = onboarding.status === 200 ? JSON.parse(onboarding.text) : { cities: [] };
+check(
+  onboarding.status === 200 &&
+    onboardingBody.cities.some((c) => c.slug === hidden) &&
+    onboardingBody.cities.every((c) => !/teste/i.test(c.slug)) &&
+    Array.isArray(onboardingBody.categories) &&
+    onboardingBody.categories.length > 0,
+  'onboarding: cidades que aceitam cadastro (inclui a em preparação, nunca a de teste) e categorias',
+  `${onboardingBody.cities.length} cidades`,
+);
+check(
+  (
+    await fetch(`${api}/v1/empresas/cadastro`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+  ).status === 401,
+  'onboarding: cadastrar empresa exige conta (401 anônimo)',
+);
+
 console.log(
   failures === 0 ? '\nVerificação pública: OK' : `\n${failures} verificação(ões) falharam.`,
 );

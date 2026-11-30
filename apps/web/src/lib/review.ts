@@ -115,6 +115,7 @@ export const FLAG_LABEL: Record<string, string> = {
   filial: 'Filial (CNPJ de estabelecimento secundário)',
   sem_cep: 'Sem CEP no cadastro',
   possivel_duplicidade: 'O importador achou outro cadastro parecido',
+  cadastro_pelo_dono: 'Cadastrada pelo próprio dono: decida pelo pedido em Pedidos de posse',
 };
 export const flagLabel = (f: string) => FLAG_LABEL[f] ?? f.replace(/_/g, ' ');
 /** Sinal que pede atenção antes de publicar endereço. */

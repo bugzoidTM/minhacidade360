@@ -24,3 +24,12 @@ export const environmentNotice = (): string | null =>
   process.env.MC_ENV === 'production'
     ? null
     : 'Ambiente de teste do MinhaCidade360: as empresas mostradas aqui são fictícias. Não informe dados reais.';
+
+/**
+ * Canal de suporte (F1-08): e-mail definido pelo dono em `MC_SUPPORT_EMAIL`. Sem ele, as páginas apontam para os
+ * canais que já existem (correção, denúncia e o próprio pedido).
+ */
+export const supportEmail = (): string | null => {
+  const v = (process.env.MC_SUPPORT_EMAIL ?? '').trim();
+  return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(v) ? v : null;
+};

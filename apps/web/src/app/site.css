@@ -413,3 +413,23 @@ a.mc-chip[aria-current='true'] {
   outline: 3px solid var(--mc-focus, #0a4c8c);
   outline-offset: 2px;
 }
+
+/* para empresas (F1-08): perguntas frequentes e QR code */
+.faq {
+  border-bottom: 1px solid var(--mc-line);
+  padding-block: var(--mc-s3);
+}
+.faq summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.faq p {
+  margin: var(--mc-s2) 0 0;
+}
+.qr-code {
+  background: #ffffff;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  max-width: 100%;
+  height: auto;
+}

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../lib/browser-api';
 import { formatDateTime } from '../lib/claims';
 import { CoreEditor } from './CoreEditor';
+import { SharePanel } from './SharePanel';
 import {
   CHANNELS,
   MAX_CONTACTS,
@@ -233,6 +234,13 @@ export function ProfileEditor({ city, slug }: { city: string; slug: string }) {
         </Alert>
       )}
       {error && <Alert kind="erro">{error}</Alert>}
+      {data.business.status === 'publicado' && (
+        <SharePanel
+          city={data.business.city.slug}
+          slug={data.business.slug}
+          name={data.business.name}
+        />
+      )}
 
       <form onSubmit={save} className="mc-stack form-wide" aria-busy={busy}>
         <TextAreaField

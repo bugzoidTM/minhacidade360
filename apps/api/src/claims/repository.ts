@@ -31,6 +31,10 @@ export interface ClaimRow {
   /** Só em `claim_list`: horário com microssegundos para o cursor. */
   cursor_at?: string;
   is_staff?: boolean;
+  /** 0022: `inclusao` = empresa cadastrada pelo próprio dono (nasceu do pedido). */
+  kind: 'posse' | 'inclusao';
+  /** A empresa está no ar (a página pública existe)? */
+  business_public: boolean;
 }
 
 export const findPublicBusinessId = (db: SqlExecutor, cityId: string, slug: string) =>

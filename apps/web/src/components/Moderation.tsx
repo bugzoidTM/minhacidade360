@@ -87,10 +87,22 @@ function ReviewCard({ claim, onDecided }: { claim: ClaimItem; onDecided: () => v
         <span className="mc-small mc-muted">Pedido de {formatDateTime(claim.createdAt)}</span>
       </div>
       <h3 id={`mod-${claim.id}`} className="mc-card__title">
-        <a href={`/${claim.business.city}/empresas/${claim.business.slug}`}>
+        <a
+          href={
+            claim.business.public === false
+              ? `/conta/empresas/${claim.business.city}/${claim.business.slug}`
+              : `/${claim.business.city}/empresas/${claim.business.slug}`
+          }
+        >
           {claim.business.name}
         </a>
       </h3>
+      {claim.kind === 'inclusao' && (
+        <p className="mc-small">
+          <Badge tone="info">Empresa nova, cadastrada pelo dono</Badge> Aprovar também aprova o
+          perfil para o guia; rejeitar arquiva o cadastro. Confira os dados pelo nome acima.
+        </p>
+      )}
       <p className="mc-small">
         {claim.requester ? (
           <>

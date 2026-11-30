@@ -3,6 +3,20 @@
 **Quem decide:** moderador da cidade (ou administrador com 2º fator, ou operador regional). O vínculo é concedido pelo operador (`contas-e-acesso.md`). **Toda decisão é de uma pessoa; nada acontece sozinho** — nem a quantidade de denúncias tira um perfil do ar.
 Painel: `/moderacao/<cidade>` (atalho em `/conta`), uma aba por fila: **Pedidos de posse** (ver `reivindicacoes.md`), **Correções**, **Denúncias**, **Candidatos**, **Duplicidades** e **Perfis fora do ar**. Cidade **em preparação** mostra só Candidatos e Duplicidades (as outras filas dependem de perfil público).
 
+## Pedidos de inclusão (empresa cadastrada pelo dono — F1-08, migração 0022)
+
+Chegam na aba **Pedidos de posse** com o selo **"Empresa nova, cadastrada pelo dono"** — também em cidade em
+preparação (é o onboarding antes de abrir). É o único caminho de um **MEI** entrar no guia (decisão do dono, 29/11/2026).
+
+1. Abra os documentos (cartão CNPJ ou CCMEI + documento com foto) e confira que o CNPJ e o nome batem.
+2. Clique no nome da empresa para ver os dados informados (categoria, endereço — e se o dono pediu para mostrá-lo —,
+   contatos). Corrija nome/categoria/endereço/pin pelos **Dados cadastrais** antes de aprovar, se precisar.
+3. **Aprovar** = a pessoa vira responsável (perfil **verificado**) **e** a empresa fica aprovada para o guia: vai ao ar
+   na hora em cidade aberta; em cidade em preparação, entra na abertura. **Rejeitar** (com motivo, que a pessoa lê)
+   arquiva o cadastro. Se a pessoa cancelar, também arquiva.
+4. Se o CNPJ já era de um candidato importado, o pedido chega como **posse comum** desse candidato (não cria outro).
+5. Nome de empresa falida/em liquidação é recusado já no pedido (ADR 0014); CNPJ suprimido manda a pessoa ao suporte.
+
 ## Candidatos (cadastros importados)
 
 Nada importado vai ao ar sozinho. Para cada candidato:

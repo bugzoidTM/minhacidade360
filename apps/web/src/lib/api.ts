@@ -87,3 +87,15 @@ export const getSitemapPage = (city: string, cursor: string | null) =>
     (d) => SitemapResponse.parse(d),
     `/v1/cities/${encodeURIComponent(city)}/sitemap?limit=1000${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
   );
+
+/** Cidades que aceitam cadastro de empresa (abertas e em preparação) — F1-08. */
+export async function getOnboardingCities(): Promise<
+  { slug: string; name: string; uf: string; open: boolean }[]
+> {
+  const res = await fetch(`${apiBase()}/v1/empresas/cidades`, { next: { revalidate: 300 } });
+  if (!res.ok) throw new Error(`API respondeu ${res.status} em /v1/empresas/cidades`);
+  const body = (await res.json()) as {
+    cities?: { slug: string; name: string; uf: string; open: boolean }[];
+  };
+  return Array.isArray(body.cities) ? body.cities : [];
+}

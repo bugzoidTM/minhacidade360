@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Field } from '@mc360/ui';
 import { useState, type FormEvent } from 'react';
 import { api, go, type SessionPayload } from '../lib/browser-api';
 import { safeNext } from '../lib/safe-next';
+import { QrCode } from './QrCode';
 
 type Navigate = (path: string) => void;
 type Step = 'inicio' | 'configurar' | 'codigos';
@@ -114,7 +115,15 @@ function TwoFactor({
               Authy ou Aegis).
             </li>
             <li>
-              No aplicativo, adicione uma conta digitando esta chave (escolha “baseada em tempo”):
+              No aplicativo, leia este QR code com a câmera:
+              <QrCode
+                text={enrolled.otpauthUri}
+                label="QR code para cadastrar o MinhaCidade360 no aplicativo autenticador"
+                size={176}
+              />
+            </li>
+            <li>
+              Sem câmera? Adicione uma conta digitando esta chave (escolha “baseada em tempo”):
               <code className="secret-box" data-testid="chave-2fa">
                 {groupSecret(enrolled.secret)}
               </code>

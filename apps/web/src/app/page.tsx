@@ -12,6 +12,10 @@ export default function Home() {
         O MinhaCidade360 ainda está em construção e não está aberto ao público. Quando abrir, você
         poderá buscar empresas, serviços e contatos de Teixeira de Freitas em um só lugar.
       </p>
+      <p>
+        Tem uma empresa em Teixeira de Freitas?{' '}
+        <a href="/para-empresas">Coloque no guia de graça</a>.
+      </p>
       {prototype && (
         <p>
           <LinkButton variant="primary" href="/prototipo">

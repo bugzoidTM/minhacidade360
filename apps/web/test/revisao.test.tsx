@@ -398,7 +398,7 @@ describe('duplicidades', () => {
 });
 
 describe('painel da cidade em preparação', () => {
-  it('só mostra candidatos e duplicidades e abre na fila de candidatos', async () => {
+  it('mostra posse (pedidos de inclusão chegam antes de abrir), candidatos e duplicidades; abre em candidatos', async () => {
     const calls = mockApi({
       'GET /v1/cities/cidade-demo/moderation/overview': () => json(200, overview()),
       'GET /v1/cities/cidade-demo/candidates': page([]),
@@ -411,7 +411,8 @@ describe('painel da cidade em preparação', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Candidatos', 'Duplicidades']);
+    ).toEqual(['Pedidos de posse', 'Candidatos', 'Duplicidades']);
+    // A fila de posse só carrega quando a aba é aberta.
     expect(calls.some((c) => c.key.endsWith('/claims'))).toBe(false);
     click('Duplicidades');
     expect(await screen.findByText(/Nenhuma suspeita de duplicidade/)).toBeInTheDocument();

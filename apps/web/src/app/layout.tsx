@@ -54,7 +54,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {children}
         </div>
         <footer className="site-footer">
-          <div className="mc-container">MinhaCidade360 é um produto NUTEF. Em construção.</div>
+          <div className="mc-container mc-cluster">
+            <span>MinhaCidade360 é um produto NUTEF. Em construção.</span>
+            <a href="/para-empresas">Para empresas</a>
+          </div>
         </footer>
       </body>
     </html>

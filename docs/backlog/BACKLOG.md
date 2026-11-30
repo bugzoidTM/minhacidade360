@@ -51,6 +51,8 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 | F1-07d | Auditoria WCAG 2.2 AA manual (leitor de tela, teclado, zoom) | F1-04b | M | 5 | Meta do PRD |
 | F1-07e | CSP com *nonce* (remover `unsafe-inline`) | F1-04b | M | 5 | Pendência ADR 0001 |
 | F1-08 | Landing para anunciantes, tutorial, QR/link, suporte; **perfil gratuito sem pagamento** | F1-05b | M | 5 | Piloto só após aprovação NUTEF |
+| F1-08a | "Cadastrar minha empresa": inclusão pelo próprio dono (MEI só assim), decidida como posse; candidato importado vira reivindicação (migração 0022) | F1-05b, decisão do dono | M | 5 | Nada vai ao ar sem a moderação |
+| F1-08b | Página Para empresas (tutorial, perguntas, suporte), link e QR code do perfil, QR no 2º fator | F1-08a | S | 5 | Perfil gratuito sem pagamento |
 | F1-T1 | OpenAPI dos endpoints públicos e privados | F1-02a | S | 3 | Contratos formalizados |
 | F1-T2 | E2E críticos (busca→perfil, reivindicação, moderação) | F1-05b | M | 5 | Gate técnico F1 |
 | F1-T3 | CI real: repositório remoto, ações fixadas por SHA | decisão 7 | S | 1 | CI verde |

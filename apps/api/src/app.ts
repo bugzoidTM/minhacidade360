@@ -8,6 +8,7 @@ import { registerAuthRoutes, type AuthApi, type AuthDeps } from './auth/routes';
 import { registerClaimRoutes } from './claims/routes';
 import { registerModerationRoutes } from './moderation/routes';
 import { registerAnalyticsRoutes } from './analytics/routes';
+import { registerInclusionRoutes } from './claims/inclusion';
 import { registerReviewRoutes } from './review/routes';
 import { registerDirectoryRoutes } from './directory/routes';
 import { errorBody } from './http';
@@ -147,6 +148,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       key: deps.auth.key,
       rateMax: deps.auth.entryRateMax,
     });
+    await registerInclusionRoutes(app, { db: deps.db, authApi, rateMax: deps.auth.entryRateMax });
     await registerModerationRoutes(app, { db: deps.db, authApi, rateMax: deps.auth.entryRateMax });
     await registerReviewRoutes(app, { db: deps.db, authApi, rateMax: deps.auth.entryRateMax });
     // Métricas de uso sem dado pessoal (F1-07c): o evento é anônimo; o resumo é da moderação.

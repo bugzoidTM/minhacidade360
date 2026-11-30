@@ -11,7 +11,10 @@ export interface ClaimItem {
   decisionReason: string | null;
   createdAt: string;
   decidedAt: string | null;
-  business: { id: string; slug: string; name: string; city: string };
+  /** `public`: a página do perfil existe (está no ar). */
+  business: { id: string; slug: string; name: string; city: string; public?: boolean };
+  /** `inclusao` = empresa cadastrada pelo próprio dono, ainda não existia no guia (F1-08a). */
+  kind?: 'posse' | 'inclusao';
   evidenceCount: number;
   /** Só a moderação recebe. */
   requester?: { name: string | null; email: string };

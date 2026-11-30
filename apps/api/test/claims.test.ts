@@ -346,11 +346,11 @@ describe('listas e detalhe', () => {
     expect(new Set(seen).size).toBe(seen.length);
 
     const plain = await signUp(target);
-    expect((await plain.b.get('/v1/cities/cidade-claims/claims')).status).toBe(403);
+    // Quem não modera recebe 404 (não revela se a cidade existe; mesmo padrão das filas de revisão — 0022).
+    expect((await plain.b.get('/v1/cities/cidade-claims/claims')).status).toBe(404);
     const foreign = await newModerator(otherCityId, 'Fora');
-    expect((await foreign.b.get('/v1/cities/cidade-claims/claims')).body.error.code).toBe(
-      'claim_sem_permissao',
-    );
+    // Moderador de OUTRA cidade também não enxerga esta (404, nunca a lista).
+    expect((await foreign.b.get('/v1/cities/cidade-claims/claims')).status).toBe(404);
     expect((await mod.b.get('/v1/cities/cidade-claims/claims?cursor=lixo')).status).toBe(400);
     expect((await mod.b.get('/v1/cities/cidade-claims/claims?status=inventado')).status).toBe(400);
     expect((await mod.b.get('/v1/cities/cidade-fantasma/claims')).status).toBe(404);

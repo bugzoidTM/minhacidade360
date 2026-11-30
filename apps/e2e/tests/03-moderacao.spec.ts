@@ -18,9 +18,10 @@ const candidate = (page: Page, name: string) =>
 test('aprova candidato; nome de empresa falida é recusado e vai para o arquivo', async ({
   page,
 }) => {
-  // Cidade em preparação: as filas que dependem de perfil público nem aparecem.
+  // Cidade em preparação: só as filas que fazem sentido antes de abrir (posse = pedidos de inclusão, 0022).
   await expect(page.getByRole('button', { name: 'Candidatos' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pedidos de posse' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pedidos de posse' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Correções' })).toHaveCount(0);
 
   const mercearia = candidate(page, 'Mercearia Boa Vista');
   await mercearia.getByRole('button', { name: 'Aprovar…' }).click();

@@ -200,10 +200,21 @@ function ClaimCard({ claim, onChanged }: { claim: ClaimItem; onChanged: () => vo
         <span className="mc-small mc-muted">Pedido de {formatDateTime(claim.createdAt)}</span>
       </div>
       <h3 id={`pedido-${claim.id}`} className="mc-card__title">
-        <a href={`/${claim.business.city}/empresas/${claim.business.slug}`}>
-          {claim.business.name}
-        </a>
+        {claim.business.public === false ? (
+          claim.business.name
+        ) : (
+          <a href={`/${claim.business.city}/empresas/${claim.business.slug}`}>
+            {claim.business.name}
+          </a>
+        )}
       </h3>
+      {claim.kind === 'inclusao' && (
+        <p className="mc-small">
+          <Badge tone="info">Cadastro de empresa nova</Badge>{' '}
+          {claim.business.public === false &&
+            'O perfil só aparece no guia depois da aprovação (e da abertura da cidade).'}
+        </p>
+      )}
       <p className="mc-small">
         Vínculo informado: {RELATIONSHIP_LABEL[claim.relationship] ?? claim.relationship} ·
         Documentos enviados: {count}

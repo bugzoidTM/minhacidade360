@@ -433,7 +433,8 @@ export function SuspendedList({ city }: { city: string }) {
 
 type Tab = 'posse' | 'correcoes' | 'denuncias' | 'candidatos' | 'duplicidades' | 'fora' | 'numeros';
 const TABS: { id: Tab; label: string; publicOnly: boolean }[] = [
-  { id: 'posse', label: 'Pedidos de posse', publicOnly: true },
+  // Também em cidade em preparação: pedidos de inclusão (empresa cadastrada pelo dono) chegam antes de abrir (0022).
+  { id: 'posse', label: 'Pedidos de posse', publicOnly: false },
   { id: 'correcoes', label: 'Correções', publicOnly: true },
   { id: 'denuncias', label: 'Denúncias', publicOnly: true },
   { id: 'candidatos', label: 'Candidatos', publicOnly: false },
