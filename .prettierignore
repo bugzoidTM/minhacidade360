@@ -9,3 +9,5 @@ docs/prd/
 *.sql
 apps/web/public/vendor
 apps/web/src/prototype/tdf-boundary.json
+# gerado por apps/api/openapi/gerar.ts (pnpm --filter @mc360/api run openapi)
+docs/api/openapi.json

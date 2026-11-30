@@ -23,7 +23,7 @@ const opt = (max: number) =>
     .optional()
     .nullable()
     .transform((v) => (v ? v : null));
-const Body = z.object({
+export const Body = z.object({
   cidade: z.string().max(80).regex(SLUG),
   nome: z.string().trim().min(2).max(120),
   cnpj: z.string().trim().max(24),

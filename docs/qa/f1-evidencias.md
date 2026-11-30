@@ -29,11 +29,11 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-07d Auditoria WCAG 2.2 AA | 🟡 **automatizada ✅ · manual ⏳** | axe em todas as telas (computador e celular), teclado, foco, alto contraste, reflow, contraste de componentes, espaçamento e texto a 200% — ver §18; leitor de tela e celular real: roteiro `docs/qa/wcag-roteiro-manual.md` (dono) |
 | F1-07e CSP com nonce (sem `'unsafe-inline'` em scripts) | ✅ | `apps/web/src/proxy.ts`, `src/lib/csp.ts`, `test/csp.test.ts` (ADR 0013) — ver §10 |
 | F1-08 Lançamento e onboarding (landing, tutorial, QR/link, suporte; cadastro pelo dono) | ✅ | migração 0022, `apps/api/src/claims/inclusion.ts`, `/para-empresas`, `SharePanel`/`QrCode` — ver §17. Canal de suporte por e-mail depende do dono (`MC_SUPPORT_EMAIL`) |
-| F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
+| F1-T1 OpenAPI | ✅ | `docs/api/openapi.json` (OpenAPI 3.1, 62 rotas) gerado de `apps/api/openapi/spec.ts` com os esquemas que a API usa para validar; `apps/api/test/openapi.test.ts` reprova rota sem documentação e arquivo desatualizado — ver §19 |
 | F1-T2 E2E críticos | ✅ | `apps/e2e` (Playwright 1.61.1): 11 fluxos no navegador + 5 do visitante no celular, no `pnpm verify` e no CI — ver §15 |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: a parte manual da acessibilidade (roteiro pronto) e o OpenAPI.
+Falta da engenharia: nada de F1 além de fixar as ações do GitHub por SHA; do dono: o roteiro manual de acessibilidade, a revisão dos candidatos e as decisões de lançamento.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -345,3 +345,17 @@ teste, regras WCAG 2.0/2.1/2.2 A e AA; nenhuma dependência nova de terceiros).
   3 s depois, página normal (200).
 - **Falta (pessoa):** leitor de tela de verdade (NVDA/TalkBack), celular real e se a ordem de leitura faz sentido —
   roteiro de ~40 min em `docs/qa/wcag-roteiro-manual.md`, com a tabela do que cada verificação cobre.
+
+## 19. OpenAPI 3.1 (F1-T1) — 30/11/2026
+
+- `docs/api/openapi.json`: **62 rotas** (saúde, diretório público, métricas, conta e e-mail, posse e cadastro de empresa,
+  perfil, correções/denúncias, moderação, revisão, duplicidades e abertura da cidade), segurança por cookie de sessão
+  e `x-csrf-token`, erro padrão `{ error: { code, message, requestId } }`.
+- **Mesma fonte da validação:** os esquemas de consulta e corpo são os objetos Zod que as rotas usam (exportados dos
+  módulos, sem mudar comportamento) convertidos com o `z.toJSONSchema` do próprio Zod 4; respostas públicas pelos
+  contratos de `packages/contracts`. Nenhuma dependência nova; custo R$ 0.
+- **Não fica velho:** a API registra a lista das próprias rotas (`routeList`); `apps/api/test/openapi.test.ts` (4
+  testes) reprova rota sem documentação, documentação sem rota, arquivo versionado desatualizado e estrutura inválida
+  (parâmetros de caminho, referências, respostas). Gerar: `pnpm --filter @mc360/api run openapi`.
+- **Limite:** respostas das rotas privadas estão descritas em texto (objeto JSON), não com esquema completo — os
+  contratos delas vivem nos tipos da tela (`apps/web/src/lib`). Formalizar quando houver um consumidor externo.

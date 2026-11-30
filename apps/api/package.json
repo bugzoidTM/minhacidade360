@@ -10,7 +10,8 @@
     "build": "tsup",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json",
-    "perf:busca": "tsx perf/busca-carga.ts"
+    "perf:busca": "tsx perf/busca-carga.ts",
+    "openapi": "tsx openapi/gerar.ts"
   },
   "dependencies": {
     "@fastify/helmet": "13.2.0",

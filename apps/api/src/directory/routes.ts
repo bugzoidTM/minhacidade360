@@ -16,9 +16,9 @@ import {
 } from './repository';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const slugParam = z.string().max(80).regex(SLUG);
+export const slugParam = z.string().max(80).regex(SLUG);
 
-const listQuery = z.object({
+export const listQuery = z.object({
   q: z.string().trim().max(80).default(''),
   category: slugParam.optional(),
   neighborhood: z.string().trim().min(1).max(80).optional(),
@@ -26,14 +26,14 @@ const listQuery = z.object({
   cursor: z.string().max(400).optional(),
 });
 
-const pinsQuery = z.object({
+export const pinsQuery = z.object({
   bbox: z.string().max(100),
   q: z.string().trim().max(80).default(''),
   category: slugParam.optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(500),
 });
 
-const sitemapQuery = z.object({
+export const sitemapQuery = z.object({
   limit: z.coerce.number().int().min(1).max(5000).default(1000),
   cursor: slugParam.optional(),
 });

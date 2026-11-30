@@ -15,8 +15,8 @@ import * as repo from './repository';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const uuid = z.string().regex(UUID);
-const slug = z.string().max(80).regex(SLUG);
+export const uuid = z.string().regex(UUID);
+export const slug = z.string().max(80).regex(SLUG);
 
 const MAX_FILE = 2 * 1024 * 1024;
 const MAGIC: Record<string, (b: Buffer) => boolean> = {
@@ -32,11 +32,11 @@ const EXTENSION: Record<string, string> = {
   'image/png': 'png',
 };
 
-const CreateBody = z.object({
+export const CreateBody = z.object({
   relationship: z.enum(['proprietario', 'socio', 'representante_legal']),
   message: z.string().trim().max(1000).optional(),
 });
-const EvidenceBody = z.object({
+export const EvidenceBody = z.object({
   filename: z.string().trim().min(1).max(120),
   contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
   dataBase64: z
@@ -44,11 +44,11 @@ const EvidenceBody = z.object({
     .min(8)
     .max(Math.ceil((MAX_FILE * 4) / 3) + 1024),
 });
-const DecisionBody = z.object({
+export const DecisionBody = z.object({
   decision: z.enum(['aprovar', 'rejeitar']),
   reason: z.string().trim().max(500).optional(),
 });
-const QueueQuery = z.object({
+export const QueueQuery = z.object({
   status: z.enum(['pendente', 'aprovada', 'rejeitada', 'cancelada']).default('pendente'),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   cursor: z.string().max(200).optional(),

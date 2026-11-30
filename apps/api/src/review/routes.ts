@@ -13,8 +13,8 @@ import * as repo from './repository';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const uuid = z.string().regex(UUID);
-const slug = z.string().max(80).regex(SLUG);
+export const uuid = z.string().regex(UUID);
+export const slug = z.string().max(80).regex(SLUG);
 const text = (max: number) =>
   z
     .string()
@@ -24,30 +24,30 @@ const text = (max: number) =>
     .optional()
     .transform((v) => (v === undefined || v === null || v === '' ? null : v));
 
-const CandidateQuery = z.object({
+export const CandidateQuery = z.object({
   filter: z.enum(['revisar', 'aprovados']).default('revisar'),
   category: slug.optional(),
   q: z.string().trim().max(80).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().max(200).optional(),
 });
-const ReviewBody = z.object({
+export const ReviewBody = z.object({
   decision: z.enum(['aprovar', 'arquivar', 'suprimir']),
   publishAddress: z.boolean().optional(),
   reason: z.string().trim().max(500).optional(),
   suppression: z.enum(['residencial', 'fora_de_escopo', 'solicitacao_titular', 'outro']).optional(),
 });
-const DuplicateQuery = z.object({
+export const DuplicateQuery = z.object({
   status: z.enum(['aberta', 'mesma_empresa', 'distintas']).default('aberta'),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().max(200).optional(),
 });
-const DuplicateDecision = z.object({
+export const DuplicateDecision = z.object({
   decision: z.enum(['mesma_empresa', 'distintas']),
   keep: uuid.optional(),
   reason: z.string().trim().max(500).optional(),
 });
-const CoreBody = z.object({
+export const CoreBody = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   category: slug.optional(),
   address: z

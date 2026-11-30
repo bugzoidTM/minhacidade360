@@ -62,26 +62,26 @@ export interface AuthContext {
 }
 
 const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
-const email = z
+export const email = z
   .string()
   .trim()
   .max(254)
   .regex(EMAIL)
   .transform((v) => v.toLowerCase());
-const Register = z.object({
+export const Register = z.object({
   email,
   name: z.string().trim().min(2).max(80),
   password: z.string().max(256),
 });
-const Login = z.object({ email, password: z.string().min(1).max(256) });
-const Code = z.object({ code: z.string().trim().min(6).max(12) });
-const Verify = z
+export const Login = z.object({ email, password: z.string().min(1).max(256) });
+export const Code = z.object({ code: z.string().trim().min(6).max(12) });
+export const Verify = z
   .object({
     code: z.string().trim().max(12).optional(),
     recoveryCode: z.string().trim().max(24).optional(),
   })
   .refine((v) => (v.code === undefined) !== (v.recoveryCode === undefined));
-const ChangePassword = z.object({
+export const ChangePassword = z.object({
   currentPassword: z.string().min(1).max(256),
   newPassword: z.string().max(256),
 });

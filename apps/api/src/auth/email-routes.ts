@@ -32,10 +32,10 @@ const PAGE: Record<Purpose, string> = {
 const run = <T>(db: SqlExecutor, fn: (tx: SqlExecutor) => Promise<T>) =>
   runInSession(db, { role: 'mc_app' }, fn, { commit: true });
 
-const Token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-const Forgot = z.object({ email: z.string().trim().min(3).max(254) });
-const Reset = z.object({ token: Token, password: z.string().max(256) });
-const VerifyEmail = z.object({ token: Token });
+export const Token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const Forgot = z.object({ email: z.string().trim().min(3).max(254) });
+export const Reset = z.object({ token: Token, password: z.string().max(256) });
+export const VerifyEmail = z.object({ token: Token });
 
 const LINK_INVALIDO =
   'Este link não vale mais: ele já foi usado, venceu ou foi trocado por um mais novo. Peça outro link.';

@@ -15,8 +15,8 @@ import * as repo from './repository';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const uuid = z.string().regex(UUID);
-const slug = z.string().max(80).regex(SLUG);
+export const uuid = z.string().regex(UUID);
+export const slug = z.string().max(80).regex(SLUG);
 
 /**
  * Valor de contato utilizável. Espelha `apps/web/src/lib/contacts.ts` (o que a página consegue transformar num
@@ -57,7 +57,7 @@ export function validContact(channel: string, raw: string): boolean {
   }
 }
 
-const Contact = z
+export const Contact = z
   .object({
     channel: z.enum(['telefone', 'whatsapp', 'email', 'site', 'instagram', 'facebook']),
     value: z.string().trim().min(1).max(200),
@@ -67,17 +67,17 @@ const Contact = z
     message: 'contato_invalido',
     path: ['value'],
   });
-const HHMM = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
-const Hour = z
+export const HHMM = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
+export const Hour = z
   .object({ weekday: z.number().int().min(0).max(6), opens: HHMM, closes: HHMM })
   .refine((h) => h.opens !== h.closes, { message: 'horario_invalido', path: ['closes'] });
-const ProfileBody = z.object({
+export const ProfileBody = z.object({
   description: z.string().max(2000).nullable(),
   contacts: z.array(Contact).max(8),
   hours: z.array(Hour).max(14),
 });
-const ReasonBody = z.object({ reason: z.string().trim().min(1).max(500) });
-const CorrectionBody = z.object({
+export const ReasonBody = z.object({ reason: z.string().trim().min(1).max(500) });
+export const CorrectionBody = z.object({
   field: z.enum([
     'nome',
     'categoria',
@@ -91,11 +91,11 @@ const CorrectionBody = z.object({
   proposed: z.string().trim().min(1).max(500),
   note: z.string().trim().max(500).optional(),
 });
-const CorrectionDecision = z.object({
+export const CorrectionDecision = z.object({
   decision: z.enum(['aceitar', 'rejeitar']),
   reason: z.string().trim().max(500).optional(),
 });
-const ReportBody = z.object({
+export const ReportBody = z.object({
   reason: z.enum([
     'empresa_inexistente',
     'dados_pessoais',
@@ -106,17 +106,17 @@ const ReportBody = z.object({
   ]),
   details: z.string().trim().max(500).optional(),
 });
-const ReportDecision = z.object({
+export const ReportDecision = z.object({
   decision: z.enum(['procedente', 'improcedente']),
   reason: z.string().trim().min(1).max(500),
   suspend: z.boolean().optional(),
 });
-const CorrectionQueue = z.object({
+export const CorrectionQueue = z.object({
   status: z.enum(['aberta', 'aceita', 'rejeitada', 'cancelada']).default('aberta'),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   cursor: z.string().max(200).optional(),
 });
-const ReportQueue = z.object({
+export const ReportQueue = z.object({
   status: z.enum(['aberta', 'procedente', 'improcedente']).default('aberta'),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   cursor: z.string().max(200).optional(),

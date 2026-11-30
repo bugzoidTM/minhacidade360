@@ -15,7 +15,7 @@ import { findStaffCity } from '../review/repository';
 import { DailyDedup, countable } from './filter';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const NumbersQuery = z.object({ dias: z.coerce.number().int().min(1).max(366).default(30) });
+export const NumbersQuery = z.object({ dias: z.coerce.number().int().min(1).max(366).default(30) });
 const header = (req: FastifyRequest, name: string) => {
   const v = req.headers[name];
   return typeof v === 'string' ? v : undefined;

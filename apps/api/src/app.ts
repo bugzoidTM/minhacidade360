@@ -33,6 +33,8 @@ export interface AppDeps {
 export interface BuiltApp extends FastifyInstance {
   /** Resolve a sessão do pedido para as rotas protegidas (null se não há autenticação configurada). */
   authApi: AuthApi | null;
+  /** Rotas registradas ("MÉTODO /caminho"): o teste do OpenAPI confere que todas estão documentadas (F1-T1). */
+  routeList: string[];
 }
 
 export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
@@ -49,6 +51,11 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
         : randomUUID();
     },
     trustProxy: true, // atrás do Traefik: IP real vem do X-Forwarded-For
+  });
+  const routeList: string[] = [];
+  app.addHook('onRoute', (r) => {
+    for (const m of ([] as string[]).concat(r.method))
+      if (m !== 'HEAD' && m !== 'OPTIONS') routeList.push(`${m} ${r.url}`);
   });
 
   await app.register(helmet);
@@ -163,7 +170,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       eventRateMax: Math.max(120, deps.auth.entryRateMax),
     });
   }
-  return Object.assign(app, { authApi }) as unknown as BuiltApp;
+  return Object.assign(app, { authApi, routeList }) as unknown as BuiltApp;
 }
 
 function schemaVersionHint(deps: AppDeps): string | null {
