@@ -29,3 +29,7 @@ data/staging/
 apps/web/public/vendor/
 # Mapa-base copiado da VPS só para ver localmente (o oficial fica em /root/minhacidade360-tiles/publico).
 apps/web/public/tiles/
+
+# testes E2E (Playwright): relatórios e rastros de falha
+apps/e2e/test-results/
+apps/e2e/playwright-report/

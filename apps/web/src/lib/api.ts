@@ -14,7 +14,11 @@ import {
 } from '@mc360/contracts';
 import { apiBase } from './site';
 
-const REVALIDATE_SECONDS = 30;
+/** Cache de dados das páginas públicas. `MC_PUBLIC_REVALIDATE=0` desliga (só nos testes E2E: veem a mudança na hora). */
+const REVALIDATE_SECONDS = (() => {
+  const v = Number(process.env.MC_PUBLIC_REVALIDATE ?? 30);
+  return Number.isInteger(v) && v >= 0 && v <= 3600 ? v : 30;
+})();
 
 async function get<T>(parse: (data: unknown) => T, path: string): Promise<T | null> {
   const res = await fetch(`${apiBase()}${path}`, { next: { revalidate: REVALIDATE_SECONDS } });

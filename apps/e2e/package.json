@@ -1,0 +1,16 @@
+{
+  "name": "@mc360/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Testes de ponta a ponta (Playwright) dos fluxos críticos, contra a API local (banco em memória) e o site em modo produção.",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "24",
+    "typescript": "5.9.3"
+  }
+}

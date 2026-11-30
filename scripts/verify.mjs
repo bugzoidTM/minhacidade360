@@ -18,6 +18,8 @@ const STEPS = [
   ['typecheck', ['run', 'typecheck']],
   ['test', ['run', 'test']],
   ['build', ['run', 'build']],
+  // E2E no navegador (Playwright) contra a API local e o site do build acima: precisa do passo build.
+  ['e2e', ['--filter', '@mc360/e2e', 'run', 'e2e']],
   ['smoke', ['--filter', '@mc360/api', 'exec', 'tsx', 'test/bundle-smoke.ts']],
   ['secrets', ['run', 'audit:secrets']],
   ['licenses', ['run', 'audit:licenses']],

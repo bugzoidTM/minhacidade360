@@ -12,13 +12,8 @@ import { seedAll } from '@mc360/db';
 import { createTestDb } from '@mc360/db/testing';
 import { buildApp } from '../src/app';
 import { AuthKey } from '../src/auth/keys';
+import { ADMIN, MODERATOR } from './contas-locais';
 
-// Conta de moderação só desta API local (valores de teste; a base some ao encerrar).
-const MODERATOR = {
-  email: 'moderador@exemplo.test',
-  name: 'Moda Moderadora',
-  password: 'cavalo bateria grampo certo',
-};
 const PORT = Number(process.env.DEV_API_PORT ?? 4360);
 
 delete process.env.TEST_DATABASE_URL; // sempre o banco embutido: este script nunca toca um PostgreSQL de verdade
@@ -126,6 +121,8 @@ const CANDIDATES: [
   ['Maria Doces Caseiros', 'Rua do Sol', '45', ['possivel_pessoa_fisica'], null],
   ['Auto Peças Avenida', 'Avenida Central', '900', ['filial'], '(73) 3000-0101'],
   ['Auto Pecas Avenida Ltda', 'Avenida Central', '900', [], '73 3000-0101'],
+  // Nome de empresa falida (ADR 0014): a importação de verdade nem a traria; aqui mostra a recusa na aprovação.
+  ['Eletro Exemplo Ltda - Massa Falida', 'Rua do Comércio', '7', [], null],
 ];
 for (const [i, [name, street, number, flags, phone]] of CANDIDATES.entries()) {
   const id = (
@@ -196,12 +193,19 @@ for (const [i, [name, lng, lat]] of (
   await sql(`UPDATE mc.businesses SET status = 'publicado' WHERE id = $1`, [id]);
 }
 
+const adm = await app.inject({ method: 'POST', url: '/v1/auth/register', payload: ADMIN });
+if (adm.statusCode !== 201) throw new Error(`cadastro do administrador falhou: ${adm.statusCode}`);
+await sql(
+  `INSERT INTO mc.memberships (user_id, role, city_id) VALUES ($1, 'administrador', NULL)`,
+  [(JSON.parse(adm.body) as { user: { id: string } }).user.id],
+);
+
 await app.listen({ host: '127.0.0.1', port: PORT });
 console.log(
   `API local pronta em http://127.0.0.1:${PORT} — cidade-demo com ${BUSINESSES.length} empresas sintéticas.`,
 );
 console.log(
-  `Moderação: ${MODERATOR.email} (senha no topo de apps/api/dev/dev-local.ts). Base em memória: some ao encerrar.`,
+  `Moderação: ${MODERATOR.email}; administrador: ${ADMIN.email} (senhas em apps/api/dev/contas-locais.ts). Base em memória: some ao encerrar.`,
 );
 
 const stop = async () => {

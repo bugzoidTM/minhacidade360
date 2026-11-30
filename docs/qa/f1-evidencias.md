@@ -28,10 +28,10 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-07e CSP com nonce (sem `'unsafe-inline'` em scripts) | ✅ | `apps/web/src/proxy.ts`, `src/lib/csp.ts`, `test/csp.test.ts` (ADR 0013) — ver §10 |
 | F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
-| F1-T2 E2E críticos | 🟡 | verificador público (web+API) na VPS; fluxo de reivindicação/moderação **feito à mão no navegador** (§6), ainda sem E2E automatizado (Playwright) |
+| F1-T2 E2E críticos | ✅ | `apps/e2e` (Playwright 1.61.1): 11 fluxos no navegador + 5 do visitante no celular, no `pnpm verify` e no CI — ver §15 |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: PWA/analytics/WCAG manual, OpenAPI, E2E e o onboarding.
+Faltam: PWA/analytics/WCAG manual, OpenAPI e o onboarding.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -229,3 +229,25 @@ migração 0020.
 - **Limites:** a frase nova do histórico ("A importação retirou o perfil da fila…") foi provada por teste de
   componente, não vista no navegador; empresa arquivada pelo importador que reabrir não volta sozinha (a moderação
   reabre).
+
+## 15. E2E dos fluxos críticos (F1-T2) — 29/11/2026
+
+`apps/e2e` (Playwright **1.61.1**, Chromium 1228): o navegador de verdade contra a **API local** (PostgreSQL+PostGIS em
+memória, dados fictícios, `apps/api/dev/dev-local.ts`) e o **site em modo produção** (`next start` do build, CSP de
+produção), em portas próprias (4362/3362). Sem rede externa e sem dado real. Rodar: `pnpm build` e
+`pnpm --filter @mc360/e2e run e2e`; faz parte do `pnpm verify` (passo `e2e`, depois do `build`) e do CI.
+
+| Arquivo | O que prova |
+|---|---|
+| `01-visitante` (desktop **e celular**, Pixel 7) | busca → perfil; estado vazio; mapa com a lista acessível; cidade em preparação e inexistente = 404 (página e API); `noindex` e faixa de "dados fictícios" fora de produção; sem JSON-LD fora de produção indexável; **todo `<script>` com o nonce da requisição e nonce diferente a cada requisição** |
+| `02-posse` | cadastro → "Sou o dono" com PDF → a moderação (outra sessão) vê o documento e aprova → o novo responsável edita a descrição → o visitante vê na hora; correção sugerida e denúncia chegando às filas |
+| `03-moderacao` | cidade em preparação: só as filas de candidatos e duplicidades; aprovar; **nome de empresa falida recusado** com a mensagem e arquivado; duplicidade decidida como "empresas diferentes"; cidade aberta: tirar um perfil do ar (404 na hora para o visitante) e devolver |
+| `04-abertura` | administrador: 1º login obriga o **2º fator** (código TOTP calculado da chave na tela), códigos de recuperação; prévia → **abrir a cidade** (aprovado vai ao ar) → **tirar a cidade do ar** (404 de novo) |
+
+- **Guarda em toda página:** violação de CSP ou erro de JavaScript na página reprova o teste.
+- **Resultado:** 16/16 (11 desktop + 5 celular) em ~30 s depois da subida dos servidores (~1 min).
+- Para ver a mudança na hora, o site do E2E roda com `MC_PUBLIC_REVALIDATE=0` (cache de dados das páginas públicas
+  desligado só ali; padrão continua 30 s). Contas da API local em `apps/api/dev/contas-locais.ts` (agora com um
+  administrador e um candidato "Massa Falida" na cidade em preparação).
+- **Limites:** só Chromium (sem Firefox/Safari); o mapa é conferido pela lista acessível, não pelo desenho (WebGL); o
+  e-mail do sistema não é exercitado (a API local não tem SMTP); leitor de tela e celular real continuam na F1-07d.

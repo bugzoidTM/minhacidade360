@@ -1,6 +1,5 @@
-# CI do MinhaCidade360. Este arquivo vale quando o produto vive na RAIZ de um repositório (espelho
-# `minhacidade360`, ainda NÃO criado — decisão do dono). Dentro do monorepo El-OS, copie-o para a
-# raiz do El-OS e acrescente `defaults.run.working-directory: 05-projetos/minhacidade360` aos jobs.
+# CI do MinhaCidade360. Vale no espelho privado `bugzoidTM/minhacidade360` (o produto na RAIZ do repositório,
+# sincronizado do master do El-OS por `git subtree split`).
 #
 # O que roda aqui é o MESMO portão local (`pnpm verify`) + o que só um PostgreSQL REAL prova.
 name: ci
@@ -19,9 +18,9 @@ concurrency:
 
 jobs:
   verify:
-    name: Portão de qualidade (lint, tipos, testes, build, segredos, licenças)
+    name: Portão de qualidade (lint, tipos, testes, build, E2E, segredos, licenças)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,7 +31,18 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Navegador do E2E (só o Chromium sem interface, na versão fixada pelo @playwright/test).
+      - run: pnpm --filter @mc360/e2e exec playwright install --with-deps --only-shell chromium
       - run: pnpm verify
+      - name: Relatório do E2E (só quando falha)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-relatorio
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+          retention-days: 7
 
   db-real:
     name: Banco e API contra PostgreSQL+PostGIS REAL (e teste de restauração)

@@ -14,7 +14,13 @@ const SKIP = new Set(['node_modules', 'dist', '.next', '.data', '.turbo', 'cover
  * Gerados ou copiados (ficam fora do Git de propósito): o worker do MapLibre e a cópia LOCAL do mapa-base (o oficial
  * mora na VPS, em /root/minhacidade360-tiles/publico — ver docs/runbooks/staging-deploy.md).
  */
-const GENERATED_DIRS = new Set(['apps/web/public/vendor', 'apps/web/public/tiles']);
+const GENERATED_DIRS = new Set([
+  'apps/web/public/vendor',
+  'apps/web/public/tiles',
+  // relatórios e rastros de falha do E2E (Playwright)
+  'apps/e2e/test-results',
+  'apps/e2e/playwright-report',
+]);
 const GENERATED_FILES = new Set(['apps/web/next-env.d.ts']);
 const SOURCE = /\.(ts|tsx|mts|cts|mjs|cjs|js|sql|json|ya?ml|sh|css|md|html)$/;
 
