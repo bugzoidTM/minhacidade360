@@ -5,6 +5,7 @@ import { CityMap } from '../../../components/CityMap';
 import { getBoundary, getCategories, getCity } from '../../../lib/api';
 import { basemapFor } from '../../../lib/basemap';
 import { filtersHref } from '../../../lib/map';
+import { TrackView } from '../../../components/Track';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +66,7 @@ export default async function CityMapPage({ params, searchParams }: Props) {
 
   return (
     <main className="mc-container page">
+      <TrackView event={{ tipo: 'visita', cidade: city.slug, pagina: 'mapa' }} />
       <h1>Mapa de empresas em {city.name}</h1>
       <form method="get" action={base} role="search" className="mc-stack">
         <Field

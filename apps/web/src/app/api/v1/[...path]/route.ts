@@ -17,6 +17,11 @@ const FORWARD_REQUEST = [
   'origin',
   'x-forwarded-for',
   'x-request-id',
+  // Métricas (F1-07c): a API filtra robôs e pedidos de fora da página por estes cabeçalhos do navegador.
+  'user-agent',
+  'sec-fetch-site',
+  'sec-gpc',
+  'dnt',
 ];
 const FORWARD_RESPONSE = [
   'content-type',

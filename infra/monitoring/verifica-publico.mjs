@@ -287,6 +287,49 @@ check(
   `${pinBody.pins.length} pins, ${pins.ms} ms`,
 );
 
+// PWA (F1-07b): manifesto, service worker com CSP própria e sem cache longo, página offline sem dado de empresa.
+const manifest = await get(`${web}/manifest.webmanifest`);
+check(
+  manifest.status === 200 &&
+    /"display":"standalone"/.test(manifest.text) &&
+    /icone-512\.png/.test(manifest.text),
+  'PWA: manifesto instalável (/manifest.webmanifest)',
+  `${manifest.status}`,
+);
+const sw = await get(`${web}/sw.js`);
+check(
+  sw.status === 200 &&
+    /javascript/.test(sw.headers.get('content-type') ?? '') &&
+    /no-cache/.test(sw.headers.get('cache-control') ?? '') &&
+    /script-src 'self'/.test(sw.headers.get('content-security-policy') ?? ''),
+  'PWA: service worker servido com CSP própria e sempre revalidado',
+  `${sw.status}, ${sw.headers.get('cache-control')}`,
+);
+const offline = await get(`${web}/offline`);
+check(
+  offline.status === 200 && /Sem internet no momento/.test(offline.text),
+  'PWA: página "Sem internet" (/offline)',
+  `${offline.status}`,
+);
+
+// Métricas sem dado pessoal (F1-07c): evento fora do contrato é 400; o válido vindo daqui (não é navegador) é 204 e
+// NÃO conta; o resumo da cidade é só da moderação.
+const event = (body) =>
+  fetch(`${api}/v1/eventos`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+check((await event({ tipo: 'clique' })).status === 400, 'métricas: evento fora do contrato => 400');
+check(
+  (await event({ tipo: 'visita', cidade: city, pagina: 'cidade' })).status === 204,
+  'métricas: evento válido => 204 (deste verificador não conta: não é navegador)',
+);
+check(
+  (await get(`${api}/v1/cities/${city}/numeros`)).status === 401,
+  'métricas: o resumo da cidade exige sessão da moderação (401 anônimo)',
+);
+
 console.log(
   failures === 0 ? '\nVerificação pública: OK' : `\n${failures} verificação(ões) falharam.`,
 );

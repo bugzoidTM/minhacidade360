@@ -65,6 +65,13 @@ for (const [i, name] of BUSINESSES.entries()) {
       i === 3 ? 'aproximada' : 'exata',
     ],
   );
+  // Um canal de contato público (F1-07c: o clique vira "contato iniciado" na aba Números).
+  if (name === 'Oficina do Zé')
+    await sql(
+      `INSERT INTO mc.business_contacts (business_id, city_id, channel, value, visibility, source)
+       VALUES ($1, $2, 'telefone', '(73) 3000-0004', 'publica', 'sintetico')`,
+      [id, cityId],
+    );
   await sql(`UPDATE mc.businesses SET status = 'em_revisao' WHERE id = $1`, [id]);
   await sql(`UPDATE mc.businesses SET status = 'publicado' WHERE id = $1`, [id]);
 }

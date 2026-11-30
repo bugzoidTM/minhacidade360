@@ -87,6 +87,7 @@ describe('proxy', () => {
       '/cidade-demo/empresas/x',
       '/conta',
       '/moderacao/x',
+      '/offline',
     ])
       expect(matches(url), url).toBe(true);
     for (const url of [
@@ -97,6 +98,9 @@ describe('proxy', () => {
       '/robots.txt',
       '/sitemap.xml',
       '/favicon.ico',
+      '/sw.js',
+      '/manifest.webmanifest',
+      '/icons/icone-192.png',
     ])
       expect(matches(url), url).toBe(false);
     expect(matches('/cidade-demo', { 'next-router-prefetch': '1' })).toBe(false);

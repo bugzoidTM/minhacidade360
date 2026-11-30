@@ -26,7 +26,7 @@ export const config = {
   matcher: [
     {
       source:
-        '/((?!api/|_next/static|_next/image|vendor/|favicon\\.ico|healthz|robots\\.txt|sitemap\\.xml).*)',
+        '/((?!api/|_next/static|_next/image|vendor/|icons/|favicon\\.ico|healthz|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|sw\\.js).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

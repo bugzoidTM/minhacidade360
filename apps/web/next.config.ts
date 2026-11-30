@@ -37,6 +37,14 @@ const nextConfig: NextConfig = {
               headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
             },
           ]),
+      // Service worker da PWA: contexto próprio, sem inline, e sempre revalidado (versão nova chega na hora).
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Content-Security-Policy', value: STATIC_CSP },
+          { key: 'Cache-Control', value: 'no-cache' },
+        ],
+      },
       {
         source: '/vendor/:path*',
         headers: [{ key: 'Content-Security-Policy', value: STATIC_CSP }],

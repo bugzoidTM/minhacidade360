@@ -183,3 +183,59 @@ export const CityConfig = z
   })
   .passthrough();
 export type CityConfig = z.infer<typeof CityConfig>;
+
+// ---------------------------------------------------------------------------------------------------
+// Métricas de uso SEM dado pessoal (F1-07c, ADR 0015): o navegador manda o evento; o banco só guarda contadores.
+// ---------------------------------------------------------------------------------------------------
+const slugField = z
+  .string()
+  .max(120)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const CONTACT_CHANNELS = [
+  'telefone',
+  'whatsapp',
+  'email',
+  'site',
+  'instagram',
+  'facebook',
+  // "Traçar rota" até a empresa também é intenção de contato (PRD F2-04: telefone/WhatsApp/rotas).
+  'rota',
+] as const;
+export const AnalyticsEvent = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('visita'), cidade: slugField, pagina: z.enum(['cidade', 'mapa']) }),
+  z.object({ tipo: z.literal('perfil'), cidade: slugField, empresa: slugField }),
+  z.object({
+    tipo: z.literal('contato'),
+    cidade: slugField,
+    empresa: slugField,
+    canal: z.enum(CONTACT_CHANNELS),
+  }),
+  z.object({ tipo: z.literal('busca'), cidade: slugField, resultado: z.enum(['com', 'sem']) }),
+]);
+export type AnalyticsEvent = z.infer<typeof AnalyticsEvent>;
+
+/** Resumo da cidade para a moderação (aba "Números"). */
+export const CityNumbersResponse = z.object({
+  from: z.string(),
+  to: z.string(),
+  days: z.array(
+    z.object({
+      day: z.string(),
+      visits: z.number().int(),
+      profiles: z.number().int(),
+      contacts: z.number().int(),
+      searchesWithResults: z.number().int(),
+      searchesWithoutResults: z.number().int(),
+    }),
+  ),
+  contactsByChannel: z.record(z.string(), z.number().int()),
+  businesses: z.array(
+    z.object({
+      slug: z.string(),
+      name: z.string(),
+      profiles: z.number().int(),
+      contacts: z.number().int(),
+    }),
+  ),
+});
+export type CityNumbersResponse = z.infer<typeof CityNumbersResponse>;

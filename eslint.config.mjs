@@ -35,6 +35,11 @@ export default tseslint.config(
     },
   },
   {
+    // Service worker da PWA (F1-07b): roda no contexto de worker (self, caches, clients).
+    files: ['apps/web/public/sw.js'],
+    languageOptions: { globals: { ...globals.serviceworker } },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.es2023 } },
     plugins: { 'jsx-a11y': jsxA11y, 'react-hooks': reactHooks },

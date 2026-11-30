@@ -14,7 +14,7 @@ Este mapa registra o que **será** tratado, para a revisão de privacidade exigi
 | Trilha de auditoria | Usuários | Sistema | Segurança e prestação de contas | Legítimo interesse/obrigação | `audit_logs` (sem PII: só colunas listadas) | Administrador (MFA) | 90 dias operacional; trilha legal a definir ⚖️ |
 | Localização do consumidor | Consumidor | Dispositivo (opcional) | Ordenar por distância | Consentimento | **Sessão apenas** (não persistida) | Ninguém | — |
 | Evidências de reivindicação (F1) | Comerciante | Comerciante | Comprovar vínculo | Execução/consentimento | Armazenamento privado | Moderação | 90 dias após a decisão (proposta) |
-| Eventos de uso (F1) | Visitantes | Navegador | Métrica norte | Legítimo interesse | Agregados, sem ID pessoal | Equipe | 12 meses agregados |
+| Eventos de uso (F1-07c, **implementado**, ADR 0015) | Visitantes | Navegador (só se não pedir "não me acompanhe") | Métrica norte (contato iniciado), visitas, perfis vistos, buscas com/sem resultado | Legítimo interesse | `analytics_daily`: **só contadores por dia** — sem IP, navegador, cookie, identificador ou texto de busca; deduplicação em memória com sal diário, nunca gravada | Moderação da cidade (aba "Números") | 12 meses (expurgo diário) |
 
 ## Operadores/fornecedores (previstos)
 

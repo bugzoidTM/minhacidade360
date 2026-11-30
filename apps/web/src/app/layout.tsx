@@ -7,6 +7,7 @@ import { Logo, SkipLink } from '@mc360/ui';
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
+import { ServiceWorkerRegister } from '../components/pwa';
 import { AccountNav } from '../components/session';
 import { environmentNotice, indexingAllowed } from '../lib/site';
 
@@ -16,6 +17,9 @@ export function generateMetadata(): Metadata {
     title: { default: 'MinhaCidade360', template: '%s · MinhaCidade360' },
     description: 'Tudo o que você procura, na sua cidade.',
     robots: indexingAllowed() ? { index: true, follow: true } : { index: false, follow: false },
+    // PWA (F1-07b): o manifesto vem de app/manifest.ts; ícones gerados de public/icons/*.svg.
+    icons: { icon: '/icons/icone-192.png', apple: '/icons/apple-touch-icon.png' },
+    appleWebApp: { capable: true, title: 'MinhaCidade360', statusBarStyle: 'default' },
   };
 }
 
@@ -33,6 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="pt-BR">
       <body>
         <SkipLink />
+        <ServiceWorkerRegister />
         {notice && (
           <aside className="mc-proto-banner env-banner" role="note" aria-label="Ambiente de teste">
             {notice}

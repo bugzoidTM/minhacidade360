@@ -18,6 +18,7 @@ import {
 import { ModerationQueue } from './Moderation';
 import { ReasonForm } from './ReasonForm';
 import { CandidatesQueue, DuplicatesQueue } from './ReviewQueues';
+import { CityNumbers } from './Numbers';
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -430,7 +431,7 @@ export function SuspendedList({ city }: { city: string }) {
   );
 }
 
-type Tab = 'posse' | 'correcoes' | 'denuncias' | 'candidatos' | 'duplicidades' | 'fora';
+type Tab = 'posse' | 'correcoes' | 'denuncias' | 'candidatos' | 'duplicidades' | 'fora' | 'numeros';
 const TABS: { id: Tab; label: string; publicOnly: boolean }[] = [
   { id: 'posse', label: 'Pedidos de posse', publicOnly: true },
   { id: 'correcoes', label: 'Correções', publicOnly: true },
@@ -438,6 +439,7 @@ const TABS: { id: Tab; label: string; publicOnly: boolean }[] = [
   { id: 'candidatos', label: 'Candidatos', publicOnly: false },
   { id: 'duplicidades', label: 'Duplicidades', publicOnly: false },
   { id: 'fora', label: 'Perfis fora do ar', publicOnly: true },
+  { id: 'numeros', label: 'Números', publicOnly: true },
 ];
 
 /**
@@ -470,6 +472,7 @@ export function ModerationPanel({
       {tab === 'candidatos' && <CandidatesQueue city={city} cityName={cityName} />}
       {tab === 'duplicidades' && <DuplicatesQueue city={city} cityName={cityName} />}
       {tab === 'fora' && <SuspendedList city={city} />}
+      {tab === 'numeros' && <CityNumbers city={city} />}
     </div>
   );
 }

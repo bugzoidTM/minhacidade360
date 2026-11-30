@@ -5,6 +5,7 @@ import { getCategories, getCity, searchBusinesses } from '../../lib/api';
 import { SOURCE_TEXT, formatDate } from '../../lib/format';
 import { filtersHref } from '../../lib/map';
 import { indexingAllowed, siteUrl } from '../../lib/site';
+import { TrackView } from '../../components/Track';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +81,16 @@ export default async function CityPage({ params, searchParams }: Props) {
 
   return (
     <main className="mc-container page">
+      <TrackView event={{ tipo: 'visita', cidade: city.slug, pagina: 'cidade' }} />
+      {q && !cursor && result && (
+        <TrackView
+          event={{
+            tipo: 'busca',
+            cidade: city.slug,
+            resultado: result.items.length > 0 ? 'com' : 'sem',
+          }}
+        />
+      )}
       <h1>Empresas em {city.name}</h1>
       <form method="get" action={`/${city.slug}`} role="search" className="mc-stack">
         <Field

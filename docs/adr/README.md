@@ -20,5 +20,6 @@ código não presume a escolha.
 | [0012](0012-revisao-candidatos-duplicidades-cadastro.md) | Revisão de candidatos, duplicidades (com redirecionamento) e dados cadastrais pela moderação | Aceita | engenharia |
 | [0013](0013-csp-com-nonce.md) | CSP com nonce por requisição (scripts sem `'unsafe-inline'`) | Aceita | engenharia |
 | [0014](0014-empresa-em-encerramento-e-retirada-pelo-importador.md) | Empresa falida ou em liquidação fora do guia; o importador retira o que saiu da fonte | Aceita | **dono** (29/11/2026) |
+| [0015](0015-pwa-e-metricas-sem-dado-pessoal.md) | PWA só com a "casca" do site; métricas de uso sem dado pessoal | Aceita | engenharia |
 
 Mudança de decisão = nova ADR que **substitui** a anterior (não se reescreve ADR aceita).

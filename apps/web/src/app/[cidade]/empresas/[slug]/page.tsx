@@ -7,6 +7,7 @@ import { CHANNEL_LABEL, contactHref } from '../../../../lib/contacts';
 import { CLAIM_TEXT, SOURCE_TEXT, formatDate, weekdayName } from '../../../../lib/format';
 import { isIndexableProfile, jsonLdScript, localBusinessJsonLd } from '../../../../lib/jsonld';
 import { indexingAllowed, siteUrl } from '../../../../lib/site';
+import { ContactTracker, TrackView } from '../../../../components/Track';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +76,8 @@ export default async function ProfilePage({ params }: Props) {
 
   return (
     <main className="mc-container page">
+      <TrackView event={{ tipo: 'perfil', cidade: profile.city.slug, empresa: profile.slug }} />
+      <ContactTracker city={profile.city.slug} business={profile.slug} />
       {jsonLd && (
         <script
           nonce={nonce}
@@ -135,6 +138,7 @@ export default async function ProfilePage({ params }: Props) {
                     {' · '}
                     <a
                       href={`https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`}
+                      data-mc-contato="rota"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -187,6 +191,7 @@ export default async function ProfilePage({ params }: Props) {
                         <a
                           className="mc-btn mc-btn--secondary"
                           href={href}
+                          data-mc-contato={c.channel}
                           {...(href.startsWith('http')
                             ? { target: '_blank', rel: 'noopener noreferrer nofollow' }
                             : {})}
