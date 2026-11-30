@@ -48,6 +48,12 @@ export function CityNumbers({ city }: { city: string }) {
     list.reduce((n, d) => n + (typeof d[k] === 'number' ? (d[k] as number) : 0), 0);
   const last7 = data?.days.slice(-7) ?? [];
   const searches = sum('searchesWithResults') + sum('searchesWithoutResults');
+  const activeDays = [...(data?.days ?? [])]
+    .reverse()
+    .filter(
+      (d) =>
+        d.visits + d.profiles + d.contacts + d.searchesWithResults + d.searchesWithoutResults > 0,
+    );
 
   return (
     <section className="mc-stack" aria-labelledby="numeros-titulo">
@@ -109,55 +115,80 @@ export function CityNumbers({ city }: { city: string }) {
               Os números aparecem conforme os visitantes abrem os perfis.
             </StateBlock>
           ) : (
-            <table className="states-table">
-              <caption className="mc-sr-only">Empresas mais procuradas no período</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Empresa</th>
-                  <th scope="col">Contatos iniciados</th>
-                  <th scope="col">Perfil visto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.businesses.map((b) => (
-                  <tr key={b.slug}>
-                    <td>
-                      <a href={`/${city}/empresas/${b.slug}`}>{b.name}</a>
-                    </td>
-                    <td>{fmt(b.contacts)}</td>
-                    <td>{fmt(b.profiles)}</td>
+            <div
+              className="table-wrap"
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- região que rola precisa de foco pelo teclado (WCAG 2.1.1)
+              tabIndex={0}
+              role="region"
+              aria-label="Empresas mais procuradas"
+            >
+              <table className="states-table">
+                <caption className="mc-sr-only">Empresas mais procuradas no período</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Empresa</th>
+                    <th scope="col">Contatos iniciados</th>
+                    <th scope="col">Perfil visto</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.businesses.map((b) => (
+                    <tr key={b.slug}>
+                      <td>
+                        <a href={`/${city}/empresas/${b.slug}`}>{b.name}</a>
+                      </td>
+                      <td>{fmt(b.contacts)}</td>
+                      <td>{fmt(b.profiles)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
           <h3>Dia a dia</h3>
-          <table className="states-table">
-            <caption className="mc-sr-only">
-              Contagens por dia, do mais recente ao mais antigo
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Dia</th>
-                <th scope="col">Visitas</th>
-                <th scope="col">Perfis</th>
-                <th scope="col">Contatos</th>
-                <th scope="col">Buscas sem resultado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...data.days].reverse().map((d) => (
-                <tr key={d.day}>
-                  <th scope="row">{dayLabel(d.day)}</th>
-                  <td>{fmt(d.visits)}</td>
-                  <td>{fmt(d.profiles)}</td>
-                  <td>{fmt(d.contacts)}</td>
-                  <td>{fmt(d.searchesWithoutResults)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {activeDays.length === 0 ? (
+            <p className="mc-muted">Nenhum movimento no período.</p>
+          ) : (
+            <>
+              <div
+                className="table-wrap"
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- região que rola precisa de foco pelo teclado (WCAG 2.1.1)
+                tabIndex={0}
+                role="region"
+                aria-label="Dia a dia"
+              >
+                <table className="states-table">
+                  <caption className="mc-sr-only">
+                    Contagens por dia com movimento, do mais recente ao mais antigo
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Dia</th>
+                      <th scope="col">Visitas</th>
+                      <th scope="col">Perfis</th>
+                      <th scope="col">Contatos</th>
+                      <th scope="col">Buscas sem resultado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeDays.map((d) => (
+                      <tr key={d.day}>
+                        <th scope="row">{dayLabel(d.day)}</th>
+                        <td>{fmt(d.visits)}</td>
+                        <td>{fmt(d.profiles)}</td>
+                        <td>{fmt(d.contacts)}</td>
+                        <td>{fmt(d.searchesWithoutResults)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {activeDays.length < data.days.length && (
+                <p className="mc-small mc-muted">Dias sem nenhum movimento ficam de fora.</p>
+              )}
+            </>
+          )}
         </>
       )}
     </section>

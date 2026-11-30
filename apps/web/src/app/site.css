@@ -399,3 +399,13 @@ a.mc-chip[aria-current='true'] {
     overflow-y: auto;
   }
 }
+
+/* tabelas largas (aba Números, F1-07c): rolam dentro da moldura, a página não rola de lado no celular */
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.table-wrap:focus-visible {
+  outline: 3px solid var(--mc-focus, #0a4c8c);
+  outline-offset: 2px;
+}
