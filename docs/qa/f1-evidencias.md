@@ -9,7 +9,7 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 |---|---|---|
 | F1-01a Persistência idempotente do ETL (`mc_worker`, quarentena, proveniência) | ✅ | `packages/etl/test/persist.test.ts` (8 testes); na VPS: 12.445 empresas na 1ª carga, **0 novas/0 alteradas/12.445 inalteradas** na 2ª |
 | F1-01b Importador por cidade (CLI no bundle da API, retomável, sem pico) | ✅ | `etl.js importar`; carga **real** do CNPJ recusada sem autorização; sintético recusado em produção (smoke) |
-| F1-01c Carga real autorizada + amostra de 100 auditada | ⏳ | exige parecer jurídico (CC BY-ND) + autorização do dono |
+| F1-01c Carga real autorizada + amostra de 100 auditada | ✅ | autorização do dono (29/11/2026); 1.545 candidatos de Teixeira de Freitas, amostra de 100 auditada — ver §13 (e §14: 3 de falida/em liquidação retirados) |
 | F1-02a Busca (trigramas + unaccent), `GET /v1/cities/{id}/businesses` com cursor e filtros | ✅ | `apps/api/test/directory.test.ts` (20 testes) |
 | F1-02b 50 consultas locais ≥ 85% | 🟡 **mecanismo ✅, dados reais ⏳** | 50/50 com resultado relevante no top 5, **mas em dados sintéticos** (os nomes sintéticos já contêm o termo): vale como teste de regressão, **não** como prova de relevância real |
 | F1-03a Mapa com dados reais: pins por *viewport*, filtros, precisão | ✅ | `GET .../map/pins?bbox=` + `GET .../boundary`; tela `/<cidade>/mapa` com lista da área (`apps/web/test/mapa.test.tsx`) — ver §9. Mapa-base com ruas: F1-03b (§11) |
@@ -28,12 +28,12 @@ real (`mc_app` anônimo), dados **100% sintéticos**. Detalhe da infra e do que 
 | F1-07c Analytics sem dado pessoal | ✅ | migração 0021, `apps/api/src/analytics`, aba "Números" (ADR 0015) — ver §16 |
 | F1-07d WCAG manual | ⏳ | não iniciado (leitor de tela, celular real) |
 | F1-07e CSP com nonce (sem `'unsafe-inline'` em scripts) | ✅ | `apps/web/src/proxy.ts`, `src/lib/csp.ts`, `test/csp.test.ts` (ADR 0013) — ver §10 |
-| F1-08 Landing para anunciantes / onboarding | ⏳ | depende de F1-05b |
+| F1-08 Lançamento e onboarding (landing, tutorial, QR/link, suporte; cadastro pelo dono) | ✅ | migração 0022, `apps/api/src/claims/inclusion.ts`, `/para-empresas`, `SharePanel`/`QrCode` — ver §17. Canal de suporte por e-mail depende do dono (`MC_SUPPORT_EMAIL`) |
 | F1-T1 OpenAPI | ⏳ | contratos Zod prontos; geração do OpenAPI não feita |
 | F1-T2 E2E críticos | ✅ | `apps/e2e` (Playwright 1.61.1): 11 fluxos no navegador + 5 do visitante no celular, no `pnpm verify` e no CI — ver §15 |
 
 **A Fase 1 NÃO está concluída.** Prontas: *dados → busca → perfil → SEO* (leitura pública), **autenticação**, **reivindicação**, **edição auditável do perfil, correções, denúncias e despublicação imediata**, e **as telas** desses fluxos.
-Faltam: WCAG manual, OpenAPI e o onboarding.
+Faltam: WCAG manual e OpenAPI.
 
 ## 2. Medição de busca (PRD: p95 ≤ 700 ms com 10 mil perfis a 20 req/s)
 
@@ -283,3 +283,34 @@ sem dado pessoal; métrica norte = contato iniciado, deduplicado, sem robôs; ag
 - **Limites:** número subestimado de propósito (Safari antigo sem `Sec-Fetch-Site`, "não me acompanhe", sem
   JavaScript; reinício da API no meio do dia pode contar alguém duas vezes); estatística para o próprio anunciante é a
   F2-04; página de empresa não abre sem internet (regra do PRD).
+
+## 17. Onboarding de empresas (F1-08): cadastrar minha empresa, Para empresas, link e QR code — 30/11/2026
+
+PRD F1-08: "landing para anunciantes, tutorial, QR/link compartilhável e canais de suporte; perfil gratuito não depende
+de pagamento". Decisão do dono (29/11/2026): **MEI só vai ao ar quando o próprio dono pedir** — até aqui não havia porta
+para isso (a reivindicação só existia para perfil já publicado).
+
+- **F1-08a — cadastrar minha empresa (migração 0022):** `mc.business_request` cria um pedido de posse do tipo
+  `inclusao` com a empresa invisível (`em_revisao`, origem `comerciante`, sinal `cadastro_pelo_dono`, endereço
+  **privado por padrão**); mesmos documentos cifrados, fila e decisão da reivindicação. Aprovar = posse **e** empresa
+  aprovada (no ar já em cidade aberta; em preparação, na abertura). Rejeitar/cancelar = arquivada. CNPJ de candidato
+  importado vira reivindicação dele; já no ar devolve o perfil; falida (ADR 0014), suprimido, outra cidade e "sem
+  conteúdo" recusados. Vale também em cidade em preparação (onboarding antes de abrir); a fila de posse da API passou
+  a resolver a cidade pela moderação (404 para quem não modera, em vez de 403).
+- **F1-08b:** `/para-empresas` (como funciona em 5 passos, 8 perguntas frequentes, suporte), `/para-empresas/cadastrar`,
+  link na página inicial e no rodapé; **"Divulgue seu perfil"** no editor do dono (link + QR code SVG para baixar);
+  QR code no cadastro do 2º fator (pendência pequena da F1-05c). QR desenhado no navegador (`qrcode-generator` 1.4.4,
+  MIT, sem dependências).
+- **Testes:** banco 8 (inclusão, candidato→posse, já no ar, recusas, aprovar em preparação e em cidade aberta,
+  rejeitar/cancelar arquiva, listagem com tipo, desfazer), API 5, tela 7 (formulário com axe, CNPJ inválido, envio com
+  documento, já no guia, 429 de regra), E2E 3 (Para empresas → login; cadastro em preparação aprovado e ainda 404;
+  cadastro em cidade aberta aprovado, perfil verificado no ar, endereço privado oculto, link e QR do dono).
+  `pnpm verify` ✔ — **684 testes + 22 E2E**.
+- **PostgreSQL 16 real** (VPS, `mc360-build:f19`): banco **216/216**, ETL **25/25**, API **136/136**.
+- **Staging** (`mc360-api:f19`, `mc360-web:f14`, esquema **0022**): verificador público **58/58** (3 novas: `/para-empresas`,
+  cidades que aceitam cadastro — Teixeira de Freitas entra, cidade de teste nunca —, cadastro exige conta). Prints da
+  página no staging público: 0 px de rolagem lateral no computador e no celular.
+- **Limites:** o staging tem o cadastro de contas FECHADO (`MC_REGISTRATION_OPEN=false`): só quem já tem conta consegue
+  testar o cadastro de empresa lá; o canal de suporte por e-mail aparece só com `MC_SUPPORT_EMAIL` (decisão do dono); a
+  duplicidade de uma empresa nova com um candidato de outro CNPJ não é procurada na hora (botão "Procurar duplicidades
+  agora" da moderação).
