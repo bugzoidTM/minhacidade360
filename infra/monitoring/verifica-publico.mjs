@@ -385,7 +385,10 @@ if (explorer) {
     "Explorer: CSP de script só da própria origem (sem 'unsafe-eval' nem inline)",
     scriptSrc,
   );
-  check(/noindex/i.test(pagina.headers.get('x-robots-tag') ?? ''), 'Explorer: X-Robots-Tag noindex');
+  check(
+    /noindex/i.test(pagina.headers.get('x-robots-tag') ?? ''),
+    'Explorer: X-Robots-Tag noindex',
+  );
   const swx = await get(`${explorer}/explorar/sw.js`);
   check(
     swx.status === 200 &&
