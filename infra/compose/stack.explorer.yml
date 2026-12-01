@@ -1,0 +1,44 @@
+# MinhaCidade360 Explorer (F1C-02, ADR 0016) — stack SEPARADO do mc360: sobe, volta versão ou sai do ar sem tocar no
+# guia, na API, no banco nem nos tiles.
+#
+#   MC_STAGING_HOST=minhacidade360.nutef.com MC_EXPLORER_IMAGE=mc360-explorer:<tag> \
+#     docker stack deploy -d --resolve-image never -c infra/compose/stack.explorer.yml mc360x
+#
+# Voltar à versão anterior:  docker service rollback mc360x_explorer
+# Tirar do ar (o guia segue): docker stack rm mc360x   (e tirar MC_EXPLORER_CIDADES do mc360_web, para sumir o link)
+# Runbook: docs/runbooks/explorer.md
+services:
+  explorer:
+    image: ${MC_EXPLORER_IMAGE:?defina MC_EXPLORER_IMAGE}
+    networks: [Nutef]
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      update_config: { order: start-first, failure_action: rollback }
+      rollback_config: { order: start-first }
+      restart_policy: { condition: any, delay: 5s }
+      resources:
+        limits: { memory: 32M, cpus: '0.25' }
+      labels:
+        traefik.enable: 'true'
+        traefik.docker.network: Nutef
+        # Regra mais longa que a do mc360-web (só Host) ⇒ prioridade maior para /explorar.
+        traefik.http.routers.mc360-explorer.rule: Host(`${MC_STAGING_HOST:?defina MC_STAGING_HOST}`) && PathPrefix(`/explorar`)
+        traefik.http.routers.mc360-explorer.entrypoints: websecure
+        traefik.http.routers.mc360-explorer.tls: 'true'
+        traefik.http.routers.mc360-explorer.tls.certresolver: letsencryptresolver
+        traefik.http.routers.mc360-explorer.service: mc360-explorer
+        traefik.http.services.mc360-explorer.loadbalancer.server.port: '8080'
+        # Limite por visitante: a 1ª abertura pede ~90 arquivos de uma vez (Cesium); folga de 200.
+        traefik.http.routers.mc360-explorer.middlewares: mc360-explorer-limite
+        traefik.http.middlewares.mc360-explorer-limite.ratelimit.average: '30'
+        traefik.http.middlewares.mc360-explorer-limite.ratelimit.burst: '200'
+        traefik.http.middlewares.mc360-explorer-limite.ratelimit.period: '1s'
+
+networks:
+  Nutef:
+    external: true

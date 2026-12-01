@@ -362,6 +362,54 @@ check(
   'onboarding: cadastrar empresa exige conta (401 anônimo)',
 );
 
+// Pins com área do tamanho do planeta: recortada pelos limites da cidade (antes: vazio ou erro 500).
+const planeta = await get(`${api}/v1/cities/${city}/map/pins?bbox=-180,-90,180,90&limit=5`);
+check(
+  planeta.status === 200 && JSON.parse(planeta.text).pins.length > 0,
+  'pins: área do tamanho do planeta => 200 com as empresas da cidade',
+);
+
+// Explorer 3D (F1C-02, ADR 0016) — só quando EXPLORER aponta para ele (ex.: https://<host> ou http://mc360x_explorer:8080).
+const explorer = process.env.EXPLORER?.replace(/\/+$/, '');
+if (explorer) {
+  const pagina = await get(`${explorer}/explorar/${city}`);
+  const csp = pagina.headers.get('content-security-policy') ?? '';
+  check(
+    pagina.status === 200 && pagina.text.includes('<div id="app">'),
+    `Explorer: /explorar/${city} serve a página`,
+    `${pagina.ms} ms`,
+  );
+  const scriptSrc = /script-src ([^;]*)/.exec(csp)?.[1] ?? '';
+  check(
+    scriptSrc.trim() === "'self' 'wasm-unsafe-eval'",
+    "Explorer: CSP de script só da própria origem (sem 'unsafe-eval' nem inline)",
+    scriptSrc,
+  );
+  check(/noindex/i.test(pagina.headers.get('x-robots-tag') ?? ''), 'Explorer: X-Robots-Tag noindex');
+  const swx = await get(`${explorer}/explorar/sw.js`);
+  check(
+    swx.status === 200 &&
+      /javascript/.test(swx.headers.get('content-type') ?? '') &&
+      /no-cache/.test(swx.headers.get('cache-control') ?? '') &&
+      swx.text.includes('/^\\/explorar\\/(assets|cesium)\\//'),
+    'Explorer: service worker revalidado e guardando só /explorar/assets e /explorar/cesium',
+  );
+  const js = /src="(\/explorar\/assets\/[^"]+\.js)"/.exec(pagina.text)?.[1];
+  if (js) {
+    const res = await fetch(`${explorer}${js}`, { headers: { 'accept-encoding': 'gzip' } });
+    await res.arrayBuffer();
+    check(
+      res.status === 200 &&
+        /immutable/.test(res.headers.get('cache-control') ?? '') &&
+        res.headers.get('content-encoding') === 'gzip',
+      'Explorer: código com cache imutável e comprimido',
+      js,
+    );
+  } else check(false, 'Explorer: a página referencia o código em /explorar/assets/');
+  const cesium = await get(`${explorer}/explorar/cesium/Assets/approximateTerrainHeights.json`);
+  check(cesium.status === 200, 'Explorer: arquivos do Cesium na própria origem');
+}
+
 console.log(
   failures === 0 ? '\nVerificação pública: OK' : `\n${failures} verificação(ões) falharam.`,
 );

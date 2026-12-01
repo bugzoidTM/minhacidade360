@@ -106,6 +106,8 @@ services:
       MC_PROTOTYPE: ${MC_PROTOTYPE:-0}
       # Cidades com recorte de ruas em /root/minhacidade360-tiles/publico (F1-03b). Só aparece em cidade ABERTA.
       MC_BASEMAP_CIDADES: ${MC_BASEMAP_CIDADES:-teixeira-de-freitas}
+      # Link "Ver no Explorer 3D" (F1B-06) só nas cidades listadas; vazio = guia como na Fase 1 (stack mc360x).
+      MC_EXPLORER_CIDADES: ${MC_EXPLORER_CIDADES:-}
       PORT: '3000'
       HOSTNAME: 0.0.0.0
     networks: [interna, Nutef]
