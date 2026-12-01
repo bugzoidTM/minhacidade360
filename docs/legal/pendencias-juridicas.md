@@ -16,5 +16,5 @@
 | 9 | **Termos de Uso e Política de Privacidade** | Rascunhos em `docs/legal/*-RASCUNHO.md` | — | Aprovar, completar CNPJ/endereço/foro/DPO e publicar | **Sim** |
 | 10 | **Encarregado (DPO) e canal do titular** | Proposta em `docs/legal/canal-de-suporte-RASCUNHO.md` | — | Nomear (ou assumir) e escolher o e-mail | **Sim** |
 | 11 | **Transferência internacional** | Servidor na Hostinger: país do datacenter a confirmar | — | Se fora do Brasil, base do art. 33 e menção na Política | Sim, se aplicável |
-| 12 | **Backup externo** | Hoje só cópia local cifrada na VPS (RPO 24 h sem cópia fora dela) | Orçamento R$ 0 (29/11/2026) | Escolher R2 (camada grátis) ou cópia diária no PC | Recomendado antes de dado real ir ao ar |
+| 12 | **Backup externo** | Hoje só cópia local cifrada na VPS (RPO 24 h sem cópia fora dela) | Orçamento R$ 0 (29/11/2026); **R2 grátis escolhido (01/12/2026)**; scripts prontos e testados | Dono: ativar o R2, criar bucket e token e rodar `configurar-r2.sh` na VPS (runbook de backup) | Recomendado antes de dado real ir ao ar |
 | 13 | **Retenção** | Expurgo diário (04:30) em funcionamento: documentos 90 dias, correções/denúncias/histórico 12 meses (`docs/privacy/retencao.md`) | Dono, 29/11/2026: 12 meses | Prazo da trilha legal de auditoria (`audit_logs`) | Não |

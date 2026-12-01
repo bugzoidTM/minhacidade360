@@ -17,7 +17,8 @@ lançamento e mensal.
 | Cópia física do diretório de dados restaurada em instância nova: **todas as tabelas idênticas**, RLS/papéis/auditoria íntegros, migrações sem pendência | `packages/db/test/backup-restore.test.ts` (PGlite) | ✔ **local** |
 | `pg_dump` → `pg_restore` em PostgreSQL de verdade, mesma comparação | `infra/backup/restore-test.sh` no job `db-real` do CI | ⏳ **ainda não executado** (sem Docker/`psql` neste PC; o CI não rodou) |
 | Sintaxe e LF dos scripts, ausência de segredos | `tests/tooling/infra.test.ts` | ✔ |
-| Restauração **na VPS** | staging | ⏳ aguarda autorização |
+| Restauração **na VPS** com o esquema atual | `infra/backup/restaurar-na-vps.sh` (staging, 01/12/2026) | ✔ **32 tabelas idênticas** |
+| Envio ao destino externo, retenção, download, conferência do SHA-256 e restauração da cópia baixada | `enviar-r2.sh` + `testar-r2.sh` na VPS com destino local no lugar do R2 (01/12/2026) | ✔ (falta só o R2 de verdade: token do dono) |
 
 ## Backup local diário (desde 29/11/2026)
 
@@ -27,14 +28,35 @@ contêiner do `mc360_db`, cópias cifradas em `/root/backups/mc360` (14 dias), c
 ⚠️ Sem cópia da chave fora da VPS, o backup externo não serve para nada: ao ligar o externo, guardar a chave no
 gerenciador de senhas do dono (nunca junto dos arquivos).
 
-## Backup externo — orçamento R$ 0 (dono, 29/11/2026)
+## Backup externo — Cloudflare R2, camada gratuita (dono, 29/11 e 01/12/2026)
 
-Sem cópia **fora da VPS**, perder a VPS perde tudo. Caminho escolhido dentro de R$ 0: **Cloudflare R2 na camada
-gratuita** (10 GB; o banco cifrado tem poucos MB). Falta o dono: habilitar o R2 na conta da Cloudflare (ela pede um
-meio de pagamento cadastrado mesmo sem cobrança), criar o bucket `mc360-backup` e um token de API **só desse bucket**
-com permissão de escrita. Depois a engenharia configura o `rclone` na VPS com esse token e liga o envio
-(`BACKUP_UPLOAD_CMD` no `backup-diario.sh`).
-Alternativa sem cadastro novo: o PC do dono puxa a cópia cifrada uma vez por dia (depende do PC ligado).
+Sem cópia **fora da VPS**, perder a VPS perde tudo. Escolha do dono (01/12/2026): **Cloudflare R2 na camada
+gratuita**. A engenharia já deixou pronto: `infra/backup/enviar-r2.sh` (envio da cópia cifrada + `.sha256`,
+conferência do tamanho no destino, retenção de 35 dias só dos arquivos do backup), `testar-r2.sh` (baixa o mais
+recente, confere o SHA-256 e restaura num banco temporário) e o `backup-diario.sh` liga o envio sozinho quando existe
+`/root/minhacidade360-segredos/rclone-r2.conf`. Ferramenta: `rclone` oficial em contêiner (`rclone/rclone:1.69.1`).
+
+### O que só o dono faz (≈ 10 min, uma vez)
+
+1. **Ativar o R2:** painel da Cloudflare → **R2 Object Storage** → ativar o plano. A Cloudflare pede um meio de
+   pagamento cadastrado mesmo na camada gratuita (sem cobrança dentro dos limites: 10 GB-mês, 1 milhão de operações de
+   escrita e 10 milhões de leitura por mês; sem taxa de saída). Nosso uso previsto: ~250 MB e ~5 operações por dia.
+2. **Criar o bucket** `mc360-backup`: local **automático**; classe de armazenamento **Standard** (a "Infrequent
+   Access" cobra por leitura e fica fora da camada gratuita).
+3. **Criar o token:** R2 → **Manage API tokens** → **Create API token** → permissão **Object Read & Write**, aplicado
+   **só ao bucket** `mc360-backup`, sem validade. A tela mostra uma única vez o **Access Key ID**, a **Secret Access
+   Key** e o endereço com o **Account ID** (`https://<account-id>.r2.cloudflarestorage.com`).
+4. **Na VPS, por SSH, você mesmo** (a chave não passa por conversa nem vai para o Git):
+   `sh /root/minhacidade360/infra/backup/configurar-r2.sh` — cole o Account ID, a Access Key ID e a Secret. O script
+   grava a configuração (0600), testa o acesso, envia o backup mais recente, baixa de volta e restaura num banco
+   temporário. No fim, oferece mostrar a **chave de criptografia** do backup.
+5. **Guardar a chave de criptografia no seu gerenciador de senhas** (`cat /root/minhacidade360-segredos/backup.key`):
+   sem ela, a cópia do R2 não abre se a VPS se perder. Nunca guardar a chave junto dos backups.
+
+Depois disso: o backup das 04:15 envia sozinho (log `/var/log/mc360-backup.log`, linha `r2: enviado …`). Teste
+mensal da cópia externa: `sh /root/minhacidade360/infra/backup/testar-r2.sh`. Trocar o token: rodar o
+`configurar-r2.sh` de novo. Desligar: apagar `/root/minhacidade360-segredos/rclone-r2.conf`.
+
 Regra: cópia criptografada **antes** de sair; a chave (`BACKUP_KEY_FILE`) **não** fica junto dos backups nem no Git.
 
 ## Rotina (após staging autorizado)
