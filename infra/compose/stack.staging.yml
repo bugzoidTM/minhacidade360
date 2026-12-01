@@ -65,7 +65,14 @@ services:
       MC_SMTP_PASSWORD_FILE: /run/secrets/mc360_smtp_pass
       MC_SMTP_TLS_SERVERNAME: mx.nutef.com
       MC_MAIL_FROM: MinhaCidade360 <nao-responda@nutef.com>
+      # Única rede confiável para X-Forwarded-For e para a isenção do limite por IP: a do stack (onde está o site).
+      # A API fica TAMBÉM na rede Nutef, mas só para falar com o servidor de e-mail; os ~77 contêineres de lá são
+      # tratados como clientes comuns (auditoria da Etapa 3, 01/12/2026). Descobrir a sub-rede:
+      #   docker network inspect mc360_interna --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+      MC_INTERNAL_NETS: ${MC_INTERNAL_NETS:?defina MC_INTERNAL_NETS (sub-rede da mc360_interna)}
     secrets: [mc360_db_app, mc360_auth_key, mc360_smtp_pass]
+    # Nutef só para o e-mail (Stalwart). SEM roteador no Traefik: o /api/v1 público passa pelo site (repasse com o
+    # X-Forwarded-For do visitante), que já tem o limite por visitante na borda.
     networks: [interna, Nutef]
     healthcheck:
       test:
@@ -83,24 +90,14 @@ services:
       resources:
         limits: { memory: 256M, cpus: '0.5' }
       labels:
-        traefik.enable: 'true'
-        traefik.docker.network: Nutef
-        # Só /api/v1/* é público; /healthz e /readyz ficam internos (o healthcheck do contêiner usa a rede interna).
-        traefik.http.routers.mc360-api.rule: Host(`${MC_STAGING_HOST:?defina MC_STAGING_HOST}`) && PathPrefix(`/api/v1`)
-        traefik.http.routers.mc360-api.middlewares: mc360-api-strip
-        traefik.http.middlewares.mc360-api-strip.stripprefix.prefixes: /api
-        traefik.http.routers.mc360-api.entrypoints: websecure
-        traefik.http.routers.mc360-api.tls: 'true'
-        traefik.http.routers.mc360-api.tls.certresolver: letsencryptresolver
-        traefik.http.routers.mc360-api.service: mc360-api
-        traefik.http.services.mc360-api.loadbalancer.server.port: '4000'
+        traefik.enable: 'false'
 
   web:
     image: ${MC_WEB_IMAGE:?defina MC_WEB_IMAGE}
     environment:
       NODE_ENV: production
       MC_ENV: staging
-      # Endereço INTERNO da API (o navegador usa /api/v1 pelo Traefik). Indexação nunca em staging.
+      # Endereço INTERNO da API: o navegador chama /api/v1 no próprio site, que repassa para cá (só /v1/…).
       MC_API_URL: http://mc360_api:4000
       # Protótipo (dados inventados de Teixeira de Freitas): NUNCA no staging público — pareceria real.
       MC_PROTOTYPE: ${MC_PROTOTYPE:-0}
@@ -137,7 +134,9 @@ services:
         traefik.http.services.mc360-web.loadbalancer.server.port: '3000'
         # Limite por visitante na borda (a montagem de páginas não tem limite por IP na API — ver apps/api/src/internal.ts).
         # 20 pedidos/s, folga de 100 (uma página com todos os arquivos estáticos).
-        traefik.http.routers.mc360-web.middlewares: mc360-web-limite
+        traefik.http.routers.mc360-web.middlewares: mc360-web-limite,mc360-hsts
+        # HTTPS obrigatório no navegador por 1 ano (o Traefik já redireciona http → https). Sem includeSubDomains.
+        traefik.http.middlewares.mc360-hsts.headers.stsSeconds: '31536000'
         traefik.http.middlewares.mc360-web-limite.ratelimit.average: '20'
         traefik.http.middlewares.mc360-web-limite.ratelimit.burst: '100'
         traefik.http.middlewares.mc360-web-limite.ratelimit.period: '1s'
@@ -166,6 +165,7 @@ services:
         traefik.http.routers.mc360-tiles.tls: 'true'
         traefik.http.routers.mc360-tiles.tls.certresolver: letsencryptresolver
         traefik.http.routers.mc360-tiles.service: mc360-tiles
+        traefik.http.routers.mc360-tiles.middlewares: mc360-hsts
         traefik.http.services.mc360-tiles.loadbalancer.server.port: '80'
 
 networks:

@@ -27,7 +27,7 @@
    docker service rm mc360_migrate        # repetir com o comando `seed` (idempotente)
    ```
 4. Conferir: `GET /healthz` (web e API) e `GET /readyz` (interno): deve ficar **pronto** (papel `mc_api` seguro, esquema 0014).
-   `/api/healthz` e `/api/readyz` **não** são públicos (só `/api/v1/*` passa pelo Traefik).
+   `/api/healthz` e `/api/readyz` **não** são públicos. Desde 01/12/2026 (auditoria da Etapa 3) a API **não tem roteador no Traefik**: o `/api/v1/*` público passa pelo site, e `MC_INTERNAL_NETS` (sub-rede da `mc360_interna`) é a única rede em que a API confia para `X-Forwarded-For` e para a isenção do limite. HSTS pelo middleware `mc360-hsts` (guia, mapas e Explorer).
 5. **Medir** CPU/memória por 24–72 h (`docker stats`, `sar`) e ajustar `deploy.resources.limits`
    (memória: o ETL pesado roda **fora do pico**; ver memória "teto de CPU da VPS": cota finita → `%steal`).
 6. Teste de restauração em staging (`docs/runbooks/backup-restauracao.md`).
@@ -79,7 +79,7 @@ Pedido do dono: "configure o minhacidade360.nutef.com via Cloudflare". Nada de d
 1. **DNS (Cloudflare, zona nutef.com):** CNAME `minhacidade360 → vps.nutef.com`, **sem proxy** (nuvem cinza), TTL automático — igual aos outros subdomínios (ex.: `agentos`). Criado pela API com o token do Traefik (`/root/cloudflare-dns.env`, só na VPS). **Crie o DNS ANTES** de ligar o roteador: o resolvedor `letsencryptresolver` usa desafio HTTP e o Traefik não insiste se falhar.
 2. **Mapa-base (F1-03b):** pasta `/root/minhacidade360-tiles/publico` (recorte `.pmtiles` + fontes + ícones + `LEIAME.txt`), servida pelo serviço `mc360_tiles` em `/tiles/`. Refazer/atualizar o recorte: `sh infra/tiles/gerar-recorte.sh <slug> <oeste,sul,leste,norte>`. Mudou `infra/tiles/nginx.conf`? Suba `MC_TILES_REV` (config do Swarm é imutável).
 3. **Deploy** (em `/root/minhacidade360`, código enviado por `git archive`):
-   `MC_STAGING_HOST=minhacidade360.nutef.com MC_DB_IMAGE=postgis/postgis:16-3.5-alpine MC_API_IMAGE=mc360-api:<tag> MC_WEB_IMAGE=mc360-web:<tag> MC_PAPEIS_REV=2 MC_TILES_REV=1 docker stack deploy -d --resolve-image never -c infra/compose/stack.staging.yml mc360`
+   `MC_INTERNAL_NETS=$(docker network inspect mc360_interna --format "{{range .IPAM.Config}}{{.Subnet}}{{end}}") MC_STAGING_HOST=minhacidade360.nutef.com MC_DB_IMAGE=postgis/postgis:16-3.5-alpine MC_API_IMAGE=mc360-api:<tag> MC_WEB_IMAGE=mc360-web:<tag> MC_PAPEIS_REV=2 MC_TILES_REV=1 docker stack deploy -d --resolve-image never -c infra/compose/stack.staging.yml mc360`
    O banco não reinicia (mesmo volume, segredos e config de papéis do teste interno). Migração nova: serviço de execução única `node dist/migrate.js migrate`, como na seção "Teste interno".
 4. **Conferir por fora:** `/healthz` 200; certificado Let's Encrypt; `http` → 301 `https`; CSP com nonce; `X-Robots-Tag: noindex`; `robots.txt` com `Disallow: /`; `/teixeira-de-freitas` e `/prototipo` = 404; `/api/healthz` e `/api/readyz` = 404 (só `/api/v1` passa); `/tiles/LEIAME.txt` = 200 e `/tiles/<slug>.pmtiles` com `Range` = 206.
 5. **Tirar do ar (voltar a interno):** `docker stack deploy` com `infra/compose/stack.teste-vps.yml` (sem Traefik), `docker service rm mc360_tiles` e apagar o CNAME pela API da Cloudflare.

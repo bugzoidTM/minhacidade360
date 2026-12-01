@@ -27,7 +27,9 @@ url_for() { # troca o nome do banco na URL administrativa
 # "SET transaction_timeout", que o 16 recusa) e a restauração quebra no meio. Falha cedo, com a causa.
 server_major="$(psql "$(url_for postgres)" -qAtc 'SHOW server_version_num')"
 server_major="$((server_major / 10000))"
-client_major="$(pg_restore --version | grep -oE '[0-9]+' | head -1)"
+# Sem `| head -1`: com pipefail, o head fecha o pipe e o grep morre de SIGPIPE (saída 141) ao escrever o 2º número
+# de "16.15" — o script abortava sem mensagem (Etapa 3, VPS, 01/12/2026). O awk lê tudo e devolve a 1ª linha.
+client_major="$(pg_restore --version | grep -oE '[0-9]+' | awk 'NR == 1')"
 if [ "$client_major" -gt "$server_major" ]; then
   echo "restore-test: pg_restore $client_major é mais novo que o servidor $server_major; use o cliente $server_major" \
     "(ex.: /usr/lib/postgresql/$server_major/bin no PATH)" >&2

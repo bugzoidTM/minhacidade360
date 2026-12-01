@@ -7,7 +7,7 @@
 import { createTestDb, type TestDb } from '@mc360/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type BuiltApp } from '../src/app';
-import { internalWithoutProxy } from '../src/internal';
+import { internalWithoutProxy, netsToCidrs, parseInternalNets } from '../src/internal';
 
 let t: TestDb;
 let app: BuiltApp;
@@ -67,5 +67,66 @@ describe('limite por IP', () => {
     for (const no of ['8.8.8.8', '172.32.0.1', '1270.0.0.1', '203.0.113.1', '::ffff:8.8.4.4'])
       expect(internalWithoutProxy(req(no)), no).toBe(false);
     expect(internalWithoutProxy(req('10.0.0.1', '1.2.3.4'))).toBe(false);
+  });
+});
+
+describe('MC_INTERNAL_NETS: só a rede do stack é confiável (auditoria da Etapa 3)', () => {
+  // Na VPS a API está em DUAS redes: a do stack (10.0.7.0/24, onde está o site) e a compartilhada Nutef (10.0.1.0/24,
+  // ~77 contêineres de outros serviços), só para falar com o servidor de e-mail.
+  let app2: BuiltApp;
+  beforeAll(async () => {
+    app2 = await buildApp({
+      db: t.db,
+      version: 't',
+      logLevel: 'silent',
+      rateLimitMax: 3,
+      internalNets: '10.0.7.0/24',
+    });
+  });
+  afterAll(async () => app2.close());
+  const call2 = (remoteAddress: string, xff?: string) =>
+    app2
+      .inject({
+        method: 'GET',
+        url: '/v1/version',
+        remoteAddress,
+        headers: xff ? { 'x-forwarded-for': xff } : {},
+      })
+      .then((r) => r.statusCode);
+
+  it('o site (rede do stack, sem X-Forwarded-For) continua fora do limite', async () => {
+    const codes = await Promise.all(Array.from({ length: 10 }, () => call2('10.0.7.5')));
+    expect(codes.every((c) => c === 200)).toBe(true);
+  });
+
+  it('vizinho da rede compartilhada entra no limite e NÃO forja o IP do visitante', async () => {
+    const a = [];
+    for (let i = 0; i < 5; i++) a.push(await call2('10.0.1.9', `198.51.100.${i}`));
+    expect(a.slice(0, 3)).toEqual([200, 200, 200]);
+    expect(a[3]).toBe(429); // trocar o X-Forwarded-For não cria balde novo
+  });
+
+  it('pelo site, cada visitante tem o próprio balde (X-Forwarded-For confiável)', async () => {
+    const a = [];
+    for (let i = 0; i < 4; i++) a.push(await call2('10.0.7.5', '203.0.113.77'));
+    expect(a[3]).toBe(429);
+    expect(await call2('10.0.7.5', '203.0.113.78')).toBe(200);
+  });
+
+  it('lê e devolve as redes; entrada inválida falha em vez de abrir tudo', () => {
+    expect(netsToCidrs(parseInternalNets(' 10.0.7.0/24 , 192.168.0.0/16'))).toEqual([
+      '10.0.7.0/24',
+      '192.168.0.0/16',
+    ]);
+    expect(netsToCidrs(parseInternalNets('10.0.7.9/24'))).toEqual(['10.0.7.0/24']);
+    expect(parseInternalNets('')).toEqual([]);
+    for (const ruim of ['10.0.7.0', '10.0.7.0/33', '300.0.0.0/8', 'rede', '10.0.7.0/4'])
+      expect(() => parseInternalNets(ruim), ruim).toThrow(/MC_INTERNAL_NETS/);
+    const req = (remoteAddress: string) => ({ headers: {}, socket: { remoteAddress } }) as never;
+    const nets = parseInternalNets('10.0.7.0/24');
+    expect(internalWithoutProxy(req('10.0.7.200'), nets)).toBe(true);
+    expect(internalWithoutProxy(req('::ffff:10.0.7.3'), nets)).toBe(true);
+    expect(internalWithoutProxy(req('10.0.1.9'), nets)).toBe(false);
+    expect(internalWithoutProxy(req('127.0.0.1'), nets)).toBe(false);
   });
 });

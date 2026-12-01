@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import { internalWithoutProxy } from './internal';
+import { internalWithoutProxy, netsToCidrs, parseInternalNets } from './internal';
 import type { HealthResponse, ReadyResponse } from '@mc360/contracts';
 import type { SqlExecutor } from '@mc360/db';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -20,6 +20,8 @@ export interface AppDeps {
   /** Último id de migração exigido (ex.: "0016"); ausente = apenas informa a versão. */
   expectedSchema?: string;
   rateLimitMax?: number;
+  /** MC_INTERNAL_NETS: redes do próprio stack (CIDR, vírgula). Vazio = qualquer endereço privado (dev/testes). */
+  internalNets?: string;
   logLevel?: string;
   /**
    * Papel cuja segurança será verificada. Padrão (produção): o papel de conexão (session_user).
@@ -39,6 +41,7 @@ export interface BuiltApp extends FastifyInstance {
 
 export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   const startedAt = Date.now();
+  const nets = parseInternalNets(deps.internalNets);
   const app = Fastify({
     logger: {
       level: deps.logLevel ?? 'info',
@@ -50,7 +53,9 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
         ? incoming
         : randomUUID();
     },
-    trustProxy: true, // atrás do Traefik: IP real vem do X-Forwarded-For
+    // IP real do visitante vem do X-Forwarded-For — mas só de quem está nas redes do stack (o site); sem a lista,
+    // confia em qualquer um (desenvolvimento). Ver apps/api/src/internal.ts.
+    trustProxy: nets.length > 0 ? netsToCidrs(nets) : true,
   });
   const routeList: string[] = [];
   app.addHook('onRoute', (r) => {
@@ -67,7 +72,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
     // passaria a mostrar erro (e uma pessoa sozinha conseguiria isso de propósito). O limite do site fica na borda
     // (Traefik, rótulos do stack); o da API, por visitante (X-Forwarded-For).
     allowList: (req) =>
-      req.url === '/healthz' || req.url === '/readyz' || internalWithoutProxy(req),
+      req.url === '/healthz' || req.url === '/readyz' || internalWithoutProxy(req, nets),
   });
 
   app.addHook('onSend', async (req, reply) => {

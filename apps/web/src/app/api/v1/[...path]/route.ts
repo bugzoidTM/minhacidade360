@@ -1,6 +1,6 @@
 /**
- * Proxy de `/api/v1/*` para a API. Em produção/staging o Traefik já leva `/api/v1` direto à API (este código nem
- * é chamado); aqui ele serve ao desenvolvimento e ao teste interno, onde só o web está exposto. Alvo FIXO
+ * Proxy de `/api/v1/*` para a API — o ÚNICO caminho público até ela, também no staging (desde a auditoria da Etapa
+ * 3, 01/12/2026, a API não tem roteador no Traefik; ver apps/api/src/internal.ts). Alvo FIXO
  * (`MC_API_URL`) e só `/v1/…`: não é um proxy aberto. Cookies e CSRF passam; a resposta volta com os mesmos
  * cabeçalhos de segurança (anexo, nosniff, CSP do download) e sem cache.
  */

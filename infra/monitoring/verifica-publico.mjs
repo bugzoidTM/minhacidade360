@@ -416,6 +416,27 @@ if (explorer) {
   check(cesium.status === 200, 'Explorer: arquivos do Cesium na própria origem');
 }
 
+// Pela BORDA (Traefik), com PUBLICO=https://<host> (auditoria da Etapa 3): HTTPS obrigatório no navegador (HSTS) no
+// guia, no Explorer, nos mapas e no /api/v1 — que agora só existe pelo site (a API não tem roteador próprio).
+const publico = process.env.PUBLICO?.replace(/\/+$/, '');
+if (publico) {
+  for (const path of ['/', '/explorar/', '/tiles/LEIAME.txt', '/api/v1/cities']) {
+    const res = await fetch(`${publico}${path}`, { redirect: 'manual' });
+    const sts = res.headers.get('strict-transport-security') ?? '';
+    check(
+      res.status === 200 && /max-age=\d{7,}/.test(sts),
+      `borda: ${path} com HSTS`,
+      `${res.status} ${sts || 'sem HSTS'}`,
+    );
+  }
+  const healthz = await fetch(`${publico}/api/healthz`, { redirect: 'manual' });
+  check(
+    healthz.status === 404,
+    'borda: sondas internas da API não são públicas',
+    `${healthz.status}`,
+  );
+}
+
 console.log(
   failures === 0 ? '\nVerificação pública: OK' : `\n${failures} verificação(ões) falharam.`,
 );

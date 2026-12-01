@@ -34,7 +34,8 @@ services:
         traefik.http.routers.mc360-explorer.service: mc360-explorer
         traefik.http.services.mc360-explorer.loadbalancer.server.port: '8080'
         # Limite por visitante: a 1ª abertura pede ~90 arquivos de uma vez (Cesium); folga de 200.
-        traefik.http.routers.mc360-explorer.middlewares: mc360-explorer-limite
+        # mc360-hsts é definido no stack do guia (stack.staging.yml, serviço web).
+        traefik.http.routers.mc360-explorer.middlewares: mc360-explorer-limite,mc360-hsts
         traefik.http.middlewares.mc360-explorer-limite.ratelimit.average: '30'
         traefik.http.middlewares.mc360-explorer-limite.ratelimit.burst: '200'
         traefik.http.middlewares.mc360-explorer-limite.ratelimit.period: '1s'

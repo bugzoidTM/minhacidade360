@@ -27,6 +27,8 @@ const Env = z.object({
   MC_COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   /** Origens aceitas em login/cadastro, separadas por vírgula. Obrigatória em produção. */
   MC_ALLOWED_ORIGINS: z.string().default(''),
+  /** Redes do próprio stack (CIDR IPv4, vírgula): únicas confiáveis para X-Forwarded-For e isenção do limite. */
+  MC_INTERNAL_NETS: z.string().default(''),
   MC_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
   MC_SESSION_IDLE_HOURS: z.coerce.number().int().min(1).max(168).default(24),
   MC_REGISTRATION_OPEN: z.enum(['true', 'false']).default('true'),
@@ -88,6 +90,7 @@ export function describeConfig(config: ApiConfig): Record<string, string | numbe
     port: config.API_PORT,
     logLevel: config.LOG_LEVEL,
     expectedSchema: config.MC_EXPECTED_SCHEMA ?? 'não exigido',
+    internalNets: config.MC_INTERNAL_NETS || 'qualquer endereço privado',
     mail: config.MC_SMTP_HOST
       ? `smtp ${config.MC_SMTP_HOST}:${config.MC_SMTP_PORT}`
       : config.MC_ENV === 'local'

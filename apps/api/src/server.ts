@@ -27,6 +27,7 @@ async function main(): Promise<void> {
     version: VERSION,
     expectedSchema: config.MC_EXPECTED_SCHEMA,
     rateLimitMax: config.RATE_LIMIT_MAX,
+    internalNets: config.MC_INTERNAL_NETS,
     logLevel: config.LOG_LEVEL,
     auth,
   });
