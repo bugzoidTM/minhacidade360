@@ -4,6 +4,7 @@
  */
 import type {
   BusinessProfile,
+  CityListResponse,
   CategoryListResponse,
   CityBoundaryResponse,
   MapPinsResponse,
@@ -28,6 +29,7 @@ async function obter<T>(caminho: string, signal?: AbortSignal): Promise<T> {
 }
 
 export const api = {
+  cidades: (signal?: AbortSignal) => obter<CityListResponse>('/cities', signal),
   cidade: (cidade: string, signal?: AbortSignal) => obter<PublicCity>(`/cities/${cidade}`, signal),
   limite: (cidade: string, signal?: AbortSignal) =>
     obter<CityBoundaryResponse>(`/cities/${cidade}/boundary`, signal),

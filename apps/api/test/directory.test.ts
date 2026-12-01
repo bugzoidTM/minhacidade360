@@ -469,6 +469,18 @@ describe('pins do mapa (F1-03)', () => {
     expect(limited.truncated).toBe(true);
   });
 
+  it('área do tamanho do planeta ou fora da cidade: nunca 500 (recorte pelos limites da cidade)', async () => {
+    // Antes: -180..180 devolvia vazio e ±90 dava erro 500 do PostGIS (envelope geography degenerado/inválido).
+    for (const bbox of ['-180,-90,180,90', '-180,-85,180,85', '-179.9,-89.9,179.9,89.9']) {
+      const res = await get(`/v1/cities/cidade-publica/map/pins?bbox=${bbox}`);
+      expect(res.status, bbox).toBe(200);
+      expect(MapPinsResponse.parse(res.body).pins, bbox).toHaveLength(2);
+    }
+    const fora = await get('/v1/cities/cidade-publica/map/pins?bbox=40,40,41,41');
+    expect(fora.status).toBe(200);
+    expect(MapPinsResponse.parse(fora.body).pins).toEqual([]);
+  });
+
   it('bbox inválida => 400', async () => {
     for (const bbox of ['', '1,2,3', 'a,b,c,d', '0.5,0.5,-0.5,-0.5', '-200,0,0,1', '0,0,0,0']) {
       const res = await get(`/v1/cities/cidade-publica/map/pins?bbox=${bbox}`);

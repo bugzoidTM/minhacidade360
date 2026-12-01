@@ -4,7 +4,7 @@
  * Ordem: lê o endereço → avalia o aparelho → busca os dados públicos → (3D) carrega o Cesium sob demanda e monta a
  * cena; (leve) mostra o caminho para o guia, sem baixar o Cesium.
  */
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
 import { ErroApi, api, type Categoria, type Cidade, type Perfil, type Pin } from './api';
 import {
   avaliarCapacidade,
@@ -22,8 +22,9 @@ import TelaLeve from './components/TelaLeve.vue';
 import type { CenaCidade } from './cena/cena';
 import type { Lote } from './cena/malha';
 
-const rota = lerRota(new URL(location.href), CIDADE_PADRAO);
-const teste = CIDADES_DE_DEMONSTRACAO.has(rota.cidade);
+const rota = reactive(lerRota(new URL(location.href), CIDADE_PADRAO));
+/** Cidade de demonstração (fictícia): todo marcador é "DADO DE TESTE". */
+const teste = computed(() => CIDADES_DE_DEMONSTRACAO.has(rota.cidade));
 const reduzir = movimentoReduzido();
 
 const estado = ref<'carregando' | '3d' | 'leve' | 'erro'>('carregando');
@@ -233,7 +234,7 @@ async function montar3d(
       palco.value,
       creditosCesium.value,
       c,
-      teste,
+      teste.value,
       {
         aoSelecionar: (slug) => void abrirPerfil(slug),
         aoTomarControle: () => (tourAtivo.value = false),
@@ -349,6 +350,12 @@ onMounted(async () => {
   const moduloDaCena = capacidade.tresD ? import('./cena/cena') : null;
   moduloDaCena?.catch(() => undefined); // tratado em montar3d
   try {
+    // Sem cidade no endereço (só /explorar/): a primeira cidade aberta ao público.
+    if (!rota.cidade) {
+      rota.cidade = (await api.cidades(abortar.signal)).items[0]?.slug ?? '';
+      if (!rota.cidade) throw new ErroApi(404, '/cities');
+      history.replaceState(null, '', `/explorar/${rota.cidade}${location.search}`);
+    }
     const c = await api.cidade(rota.cidade, abortar.signal);
     cidade.value = c;
     document.title = `Explorer 3D — ${c.name} — MinhaCidade360`;
@@ -466,8 +473,8 @@ onBeforeUnmount(() => {
       </header>
 
       <p v-if="teste" class="faixa-teste" role="note">
-        <span class="selo-teste">DADO DE TESTE</span> Demonstração com empresas fictícias sobre o
-        mapa de Teixeira de Freitas. Nenhuma empresa real aparece aqui.
+        <span class="selo-teste">DADO DE TESTE</span> Demonstração com empresas fictícias. Nenhuma
+        empresa real aparece aqui.
       </p>
       <p v-if="lento" class="faixa-lento" role="status">
         A visão 3D está lenta neste aparelho. <a :href="linkLeve">Usar a versão leve</a>

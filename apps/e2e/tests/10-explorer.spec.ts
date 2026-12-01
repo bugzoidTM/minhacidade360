@@ -227,4 +227,12 @@ test.describe('Explorer 3D (F1B)', () => {
     for (const u of guardados)
       expect(u, u).toMatch(/^mc360-explorer-\S+ \/explorar\/(assets|cesium)\//);
   });
+
+  test('sem cidade no endereço, abre a primeira cidade aberta ao público', async ({ page }) => {
+    await page.goto(EXPLORER + '/explorar/');
+    await expect
+      .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
+      .toMatch(/^\/explorar\/[a-z0-9-]+$/);
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Carregando…');
+  });
 });

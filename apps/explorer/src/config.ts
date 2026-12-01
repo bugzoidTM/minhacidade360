@@ -3,13 +3,22 @@
  */
 
 /** Cidade aberta quando o endereço não traz uma (dev/demonstração). */
-export const CIDADE_PADRAO = { cidade: import.meta.env.VITE_MC_CIDADE ?? 'explorer-demo' };
+export const CIDADE_PADRAO = {
+  // Vazio = a primeira cidade aberta ao público (API). No desenvolvimento local, a cidade fictícia do Explorer.
+  cidade: import.meta.env.VITE_MC_CIDADE ?? (import.meta.env.DEV ? 'explorer-demo' : ''),
+};
 
 /**
  * Cidades FICTÍCIAS de demonstração: todo marcador delas é "DADO DE TESTE" (PRD: nenhum dado sintético aparece como
  * real). Além disso, o cartão confere a fonte do perfil (`sintetico`).
  */
-export const CIDADES_DE_DEMONSTRACAO = new Set(['explorer-demo', 'mapa-local', 'cidade-demo']);
+export const CIDADES_DE_DEMONSTRACAO = new Set([
+  'explorer-demo',
+  'mapa-local',
+  'cidade-demo',
+  // staging público (dados sintéticos)
+  'cidade-sintetica',
+]);
 
 /** Recorte de ruas (PMTiles próprio, ADR 0003) que cobre cada cidade. Cidade fora da lista = sem ruas. */
 export const RECORTE_DA_CIDADE: Record<string, string> = {

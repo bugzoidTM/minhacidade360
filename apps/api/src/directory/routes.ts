@@ -46,6 +46,23 @@ function parseBbox(raw: string): [number, number, number, number] | null {
   return [w, s, e, n];
 }
 
+/**
+ * Recorta a área pedida pelos limites da cidade (com folga). Os pins são sempre de UMA cidade; sem o recorte, uma área
+ * do tamanho do planeta virava um envelope `geography` degenerado (lista vazia em -180..180) ou inválido nos polos
+ * (erro 500 do PostGIS). Fora da cidade = nada a consultar.
+ */
+export function bboxNaCidade(
+  pedido: readonly [number, number, number, number],
+  cidade: readonly [number, number, number, number],
+  folga = 0.05,
+): [number, number, number, number] | null {
+  const w = Math.max(pedido[0], cidade[0] - folga);
+  const s = Math.max(pedido[1], cidade[1] - folga);
+  const e = Math.min(pedido[2], cidade[2] + folga);
+  const n = Math.min(pedido[3], cidade[3] + folga);
+  return w < e && s < n ? [w, s, e, n] : null;
+}
+
 /** Dado público e de baixa mudança: cache curto (a despublicação precisa valer em segundos). */
 const PUBLIC_CACHE = 'public, max-age=10, stale-while-revalidate=20';
 
@@ -159,8 +176,11 @@ export async function registerDirectoryRoutes(
     const parsed = pinsQuery.safeParse(req.query);
     if (!parsed.success)
       return bad(req, reply, String(parsed.error.issues[0]?.path[0] ?? 'consulta'));
-    const bbox = parseBbox(parsed.data.bbox);
-    if (!bbox) return bad(req, reply, 'bbox');
+    const pedido = parseBbox(parsed.data.bbox);
+    if (!pedido) return bad(req, reply, 'bbox');
+    const bbox = bboxNaCidade(pedido, city.bbox);
+    if (!bbox)
+      return reply.header('cache-control', PUBLIC_CACHE).send({ pins: [], truncated: false });
     const result = await mapPins(deps.db, {
       cityId: city.id,
       bbox,
