@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acentuarNome,
   atendimentoPorCnae,
+  categoryForCnae,
   categoriaSugerida,
   categoriasPeloNome,
   chaveDeBairro,
@@ -20,6 +21,7 @@ describe('acentos', () => {
     expect(acentuarNome('MOVEIS E ELETRO').texto).toBe('MÓVEIS E ELETRO');
     expect(acentuarNome('Acougue do Ze').texto).toBe('Açougue do Zé');
     expect(acentuarNome('farmacia popular').texto).toBe('farmácia popular');
+    expect(acentuarNome('Estacao do Acai').texto).toBe('Estação do Açaí');
   });
 
   it('não mexe em palavra ambígua nem em palavra que já tem acento', () => {
@@ -115,6 +117,7 @@ describe('sinais do nome', () => {
     expect(sinaisDoNome('Ana Souza Servicos Medicos')).toContain('pj_de_profissional');
     expect(sinaisDoNome('Abc')).toContain('nome_curto');
     expect(sinaisDoNome('Dr. Pet Clinica Veterinaria')).not.toContain('nome_sigla');
+    expect(sinaisDoNome('Spe Teixeira de Freitas Eficiencia Energetica')).toContain('nome_b2b');
     expect(sinaisDoNome('Farmacia Popular')).toEqual([]);
   });
 });
@@ -245,5 +248,12 @@ describe('termos de atividade (busca)', () => {
     expect(termosDaAtividade('8640205')).toMatch(/^exames/);
     expect(termosDaAtividade('4781400')).toMatch(/loja de roupas/);
     expect(termosDaAtividade('0161003')).toBeNull();
+  });
+});
+
+describe('correções da auditoria de 01/12/2026', () => {
+  it('medicamento veterinário (4771704) é comércio geral (agropecuária/pet), não farmácia', () => {
+    expect(categoryForCnae('4771704')).toBe('comercio-geral');
+    expect(categoryForCnae('4771701')).toBe('farmacias-e-saude');
   });
 });

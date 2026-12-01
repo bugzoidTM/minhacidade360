@@ -150,7 +150,9 @@ export const PILOT_CATEGORIES: readonly CategorySeed[] = [
       'livraria',
       'presentes',
     ],
-    cnaePrefixes: ['4713', '475', '476', '4783', '4789'],
+    // 4771704 (medicamento veterinário): na cidade são as lojas agropecuárias/pet, não farmácias (auditoria de
+    // 01/12/2026). O prefixo mais longo vence o "4771" de Farmácias e saúde.
+    cnaePrefixes: ['4713', '475', '476', '4783', '4789', '4771704'],
   },
 ];
 

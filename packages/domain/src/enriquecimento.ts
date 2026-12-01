@@ -48,7 +48,9 @@ const PALAVRAS_ACENTUADAS = `
   acácio tomé noé moisés américo anísio aurélio bárbara cássio célia cícero cecília débora élio emília
   eugênio félix gérson hélio hércules horácio ícaro inês jéssica jônatas júlia júlio júnior lívia lúcio
   marília maurício natália olívia otávio patrícia plínio sílvia sílvio sônia tânia teófilo valéria vânia
-  zé zélia letícia tião`;
+  zé zélia letícia tião
+  recuperação delícia delícias amazônia própria próprio cópia cópias agropecuário agropecuários eficiência
+  energética energético estação universitária universitário topázio automóvel veículo mecânicos peça`;
 
 const ACENTOS: ReadonlyMap<string, string> = new Map(
   PALAVRAS_ACENTUADAS.split(/\s+/)
@@ -459,6 +461,7 @@ const PALAVRAS_B2B = new Set([
   'terceirizacao',
   'locacao',
   'engenharia',
+  'spe', // sociedade de propósito específico (auditoria de 01/12/2026)
 ]);
 const PALAVRAS_GENERICAS = new Set([
   'comercio',
@@ -854,7 +857,7 @@ const TERMOS_POR_CNAE: ReadonlyArray<readonly [string, string]> = [
   ['4771701', 'farmácia drogaria remédios'],
   ['4771702', 'farmácia de manipulação manipulados'],
   ['4771703', 'homeopatia farmácia homeopática'],
-  ['4771704', 'farmácia veterinária'],
+  ['4771704', 'farmácia veterinária agropecuária ração'],
   ['8610', 'hospital pronto atendimento'],
   ['8630501', 'clínica médica cirurgia'],
   ['8630502', 'clínica médica exames'],
