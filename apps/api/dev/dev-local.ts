@@ -156,6 +156,25 @@ for (const [i, [name, street, number, flags, phone]] of CANDIDATES.entries()) {
       [id, prepId, phone],
     );
 }
+// Sugestões do enriquecimento (Etapa 2, 0023) — FICTÍCIAS — para a fila "Por prioridade" e o painel do editor.
+// Ponto aproximado no meio do quadradinho em alto-mar (dentro do limite da cidade fictícia).
+for (const [slug, rank, priority, geo] of [
+  ['candidato-2', 1, 78, true], // Maria Doces Caseiros: nenhum outro teste decide este candidato
+  ['candidato-3', 2, 74, false],
+] as const) {
+  await sql(
+    `INSERT INTO mc.business_enrichment (business_id, city_id, source_version, cnae, public_service,
+       public_service_reason, priority, priority_reasons, signals, shortlist_rank, street_suggestion,
+       geo, geo_level, geo_confidence, geo_radius_m, geo_method, geo_source)
+     SELECT b.id, b.city_id, 'local', '1091102', 'loja', 'cnae_1091102', $3, '{atendimento:loja+40}', '{}', $2,
+            CASE WHEN $4 THEN 'Rua do Sol' END,
+            CASE WHEN $4 THEN ST_SetSRID(ST_MakePoint(-31.0, -20.0), 4326)::geography END,
+            CASE WHEN $4 THEN 'rua_bairro' END, CASE WHEN $4 THEN 'media' END, CASE WHEN $4 THEN 300 END,
+            CASE WHEN $4 THEN 'rua+bairro' END, CASE WHEN $4 THEN 'osm-recorte' END
+       FROM mc.businesses b WHERE b.city_id = $1 AND b.slug = $5`,
+    [prepId, rank, priority, geo, slug],
+  );
+}
 await sql(`SELECT mc.duplicates_detect($1)`, [prepId]);
 await sql(`INSERT INTO mc.memberships (user_id, role, city_id) VALUES ($1, 'moderador', $2)`, [
   userId,
