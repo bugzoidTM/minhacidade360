@@ -18,7 +18,7 @@ lançamento e mensal.
 | `pg_dump` → `pg_restore` em PostgreSQL de verdade, mesma comparação | `infra/backup/restore-test.sh` no job `db-real` do CI | ⏳ **ainda não executado** (sem Docker/`psql` neste PC; o CI não rodou) |
 | Sintaxe e LF dos scripts, ausência de segredos | `tests/tooling/infra.test.ts` | ✔ |
 | Restauração **na VPS** com o esquema atual | `infra/backup/restaurar-na-vps.sh` (staging, 01/12/2026) | ✔ **32 tabelas idênticas** |
-| Envio ao destino externo, retenção, download, conferência do SHA-256 e restauração da cópia baixada | `enviar-r2.sh` + `testar-r2.sh` na VPS com destino local no lugar do R2 (01/12/2026) | ✔ (falta só o R2 de verdade: token do dono) |
+| Envio ao destino externo, retenção, download, conferência do SHA-256 e restauração da cópia baixada | `enviar-r2.sh` + `testar-r2.sh` na VPS, primeiro com destino local e depois **no R2 de verdade** (01/12/2026) | ✔ cópia no R2 restaurada idêntica |
 
 ## Backup local diário (desde 29/11/2026)
 
@@ -36,7 +36,7 @@ conferência do tamanho no destino, retenção de 35 dias só dos arquivos do ba
 recente, confere o SHA-256 e restaura num banco temporário) e o `backup-diario.sh` liga o envio sozinho quando existe
 `/root/minhacidade360-segredos/rclone-r2.conf`. Ferramenta: `rclone` oficial em contêiner (`rclone/rclone:1.69.1`).
 
-**Estado (01/12/2026):** ✅ R2 ativado (US$ 0/mês, conta Cloudflare "Contato@apostileiros.com.br's Account", a única do login; Account ID `66e6b25fbe15327a8047a7ad42c4cb86`) e ✅ bucket `mc360-backup` criado (Standard, acesso público desabilitado, local automático — leste da América do Norte). **Falta:** passos 3 a 5 (token, `configurar-r2.sh`, guardar a chave).
+**Estado (01/12/2026): ✅ LIGADO.** R2 ativado (US$ 0/mês, conta Cloudflare do login, Account ID `66e6b25fbe15327a8047a7ad42c4cb86`), bucket `mc360-backup` (Standard, privado), token do dono gravado na VPS pelo `configurar-r2.sh`. Conferido: a cópia cifrada está no R2 e o `testar-r2.sh` baixou, conferiu o SHA-256 e restaurou num banco temporário idêntico à origem. A partir das 04:15 de 02/12 o envio é diário e automático.
 
 ### O que só o dono faz (≈ 10 min, uma vez)
 

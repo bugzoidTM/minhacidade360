@@ -46,7 +46,7 @@ ar `docker stack rm mc360x` — o guia não é afetado. Procedimento: `docs/runb
 
 | # | Pedido | Recomendação da engenharia |
 |---|---|---|
-| 1 | **Backup externo — R2 grátis escolhido (01/12/2026).** Falta você: ativar o R2 (pede meio de pagamento mesmo sem cobrança), criar o bucket `mc360-backup` (classe Standard) e um token só dele, e rodar na VPS `sh /root/minhacidade360/infra/backup/configurar-r2.sh`; guardar a chave de criptografia no gerenciador de senhas | Passo a passo em `docs/runbooks/backup-restauracao.md`; envio, retenção, download e restauração já testados na VPS com destino local |
+| 1 | ✅ **Backup externo LIGADO (01/12/2026)** no Cloudflare R2 grátis: cópia cifrada no bucket `mc360-backup`, restaurada a partir do R2 idêntica à origem; envio diário às 04:15. ~~**Backup externo — R2 grátis escolhido (01/12/2026).** Falta você: ativar o R2 (pede meio de pagamento mesmo sem cobrança), criar o bucket `mc360-backup` (classe Standard) e um token só dele, e rodar na VPS `sh /root/minhacidade360/infra/backup/configurar-r2.sh`; guardar a chave de criptografia no gerenciador de senhas~~ | Feito; a chave de criptografia precisa ficar FORA de qualquer pasta do Git (de preferência no gerenciador de senhas) |
 | 2 | **Abrir Teixeira de Freitas ao público** | Só depois de revisar os candidatos do recorte real (a fila da moderação é sua) |
 | 3 | **Marca no INPI** (o nome está decidido) | Consultar antes de investir em identidade visual |
 | 4 | **O stack continua ligado na VPS?** | Manter durante a F1 (~150 MB de RAM) |
