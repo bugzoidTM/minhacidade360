@@ -9,6 +9,7 @@ import {
   pontuarPrioridade,
   selecionarLista,
   sinaisDoNome,
+  termosDaAtividade,
   type EntradaDePrioridade,
   type ItemDaLista,
 } from '../src';
@@ -234,5 +235,15 @@ describe('lista curta', () => {
       { total: 10, minimoPorCategoria: 1, maximoPorCategoria: 10, notaMinima: 30 },
     );
     expect(lista.map((i) => i.chave)).toEqual(['e']);
+  });
+});
+
+describe('termos de atividade (busca)', () => {
+  it('dão as palavras com que o consumidor procura a atividade do CNAE (prefixo mais longo)', () => {
+    expect(termosDaAtividade('8630504')).toBe('dentista odontologia consultório odontológico');
+    expect(termosDaAtividade('8640202')).toMatch(/^laboratório/);
+    expect(termosDaAtividade('8640205')).toMatch(/^exames/);
+    expect(termosDaAtividade('4781400')).toMatch(/loja de roupas/);
+    expect(termosDaAtividade('0161003')).toBeNull();
   });
 });

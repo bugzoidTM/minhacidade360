@@ -22,5 +22,6 @@ código não presume a escolha.
 | [0014](0014-empresa-em-encerramento-e-retirada-pelo-importador.md) | Empresa falida ou em liquidação fora do guia; o importador retira o que saiu da fonte | Aceita | **dono** (29/11/2026) |
 | [0015](0015-pwa-e-metricas-sem-dado-pessoal.md) | PWA só com a "casca" do site; métricas de uso sem dado pessoal | Aceita | engenharia |
 | [0016](0016-explorer-com-componentes-do-gods-eye-view.md) | MinhaCidade360 Explorer com fork seletivo do God's Eye View (substitui a 0005) | **Aceita** (dono, 30/11/2026) | dono |
+| [0017](0017-enriquecimento-e-geocodificacao-sem-custo.md) | Enriquecimento dos candidatos e geocodificação sem custo (sugestão, nunca publicação) | Aceita (2 pendências do dono/jurídico) | engenharia |
 
 Mudança de decisão = nova ADR que **substitui** a anterior (não se reescreve ADR aceita).

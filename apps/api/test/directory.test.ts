@@ -299,6 +299,20 @@ describe('lista e busca (F1-02)', () => {
     expect(names(res.body).sort()).toEqual(['Auto Mecânica do Zé', 'Padaria Estrela do Sul']);
   });
 
+  it('termos de atividade do CNAE (0024) acham o tipo de negócio dentro da categoria; só de publicada', async () => {
+    await t.db.query(
+      `UPDATE mc.businesses SET activity_terms = 'padaria confeitaria pães bolos' WHERE name IN ('Padaria Pão Quente', 'Padaria Fantasma')`,
+    );
+    // Mesma categoria, sem termos: "confeitaria" só acha a padaria que declara a atividade.
+    const res = await get(
+      `/v1/cities/cidade-publica/businesses?q=${encodeURIComponent('confeitaria')}`,
+    );
+    expect(names(res.body)).toEqual(['Padaria Pão Quente']);
+    const bolos = await get(`/v1/cities/cidade-publica/businesses?q=bolos`);
+    expect(names(bolos.body)).toEqual(['Padaria Pão Quente']);
+    await t.db.query(`UPDATE mc.businesses SET activity_terms = NULL`);
+  });
+
   it('consulta sem resultado: lista vazia (não erro)', async () => {
     const res = await get('/v1/cities/cidade-publica/businesses?q=xyzxyzxyz');
     expect(res.status).toBe(200);

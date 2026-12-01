@@ -201,6 +201,14 @@ describe('gravação (0023) e fila da moderação', () => {
       [verificado],
     );
     expect(oficial).toEqual({ official_source: 'cnes', official_ref: '111', geo_level: 'oficial' });
+    // Termos de atividade (0024): o índice da busca de cada candidato com CNAE conhecido.
+    const comTermos = itens.filter((i) => i.termos !== null).length;
+    expect(comTermos).toBeGreaterThan(0);
+    const [termos] = await owner(
+      `SELECT count(*)::int AS n FROM mc.businesses WHERE city_id = $1 AND activity_terms IS NOT NULL`,
+      [cityId],
+    );
+    expect(termos!.n).toBe(comTermos);
     // Um candidato sai da fila (arquivado): a próxima gravação não o inclui e não deixa sobra.
     const alvo = itens[0]!;
     await owner(`UPDATE mc.businesses SET status = 'arquivado' WHERE city_id = $1 AND cnpj = $2`, [

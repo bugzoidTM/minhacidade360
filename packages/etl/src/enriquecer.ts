@@ -14,6 +14,7 @@ import {
   pontuarPrioridade,
   selecionarLista,
   sinaisDoNome,
+  termosDaAtividade,
   type Atendimento,
 } from '@mc360/domain';
 import type { RegistroOficial } from './fonte-oficial';
@@ -26,6 +27,8 @@ export interface Enriquecimento {
   nome: string;
   categoria: string;
   cnae: string;
+  /** Palavras de busca da atividade do CNAE (índice da busca, não aparece ao visitante). */
+  termos: string | null;
   /** Nome com os acentos devolvidos; null quando nada mudou. */
   nomeSugerido: string | null;
   categoriaSugerida: string | null;
@@ -121,6 +124,7 @@ export function enriquecerCandidatos(
       nome: c.name,
       categoria: c.categorySlug,
       cnae: c.cnae,
+      termos: termosDaAtividade(c.cnae),
       nomeSugerido: acentuado.trocas > 0 ? acentuado.texto : null,
       categoriaSugerida: outraCategoria,
       atendimento,

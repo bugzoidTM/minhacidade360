@@ -94,6 +94,13 @@ export async function persistirEnriquecimento(
               x.verificacao?.ref ?? null,
             ],
           );
+          // Termos de atividade (0024): índice da busca, derivado do CNAE público. Não aparece ao visitante e
+          // não muda nada do que a moderação decide; o RLS só deixa o worker mexer em candidato fora do ar.
+          await tx.query(
+            `UPDATE mc.businesses SET activity_terms = $2
+              WHERE id = $1 AND activity_terms IS DISTINCT FROM $2`,
+            [ids.get(x.cnpj), x.termos],
+          );
           rel.gravados += 1;
           if (x.lista !== null) rel.naLista += 1;
           if (g) rel.comLocal += 1;

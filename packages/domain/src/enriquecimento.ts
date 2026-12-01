@@ -819,3 +819,156 @@ export function selecionarLista<T extends ItemDaLista>(itens: readonly T[], o: O
 export const NOME_DA_CATEGORIA: ReadonlyMap<string, string> = new Map(
   PILOT_CATEGORIES.map((c) => [c.slug, c.name]),
 );
+
+// ---------------------------------------------------------------------------------------------------
+// 7. Termos de atividade (busca)
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * Prefixo do CNAE → palavras com que o consumidor procura essa atividade. Entram na busca com peso acima da
+ * categoria inteira: quem procura "dentista" acha o consultório odontológico antes das outras clínicas, que
+ * dividem a mesma categoria. Vence o prefixo MAIS LONGO. Só a atividade declarada no CNPJ — nada inventado.
+ */
+const TERMOS_POR_CNAE: ReadonlyArray<readonly [string, string]> = [
+  // alimentação
+  ['5611201', 'restaurante self service comida almoço'],
+  ['5611203', 'lanchonete lanches sanduíche salgados sucos pastelaria'],
+  ['5611204', 'bar boteco petiscos'],
+  ['5611205', 'bar com música choperia'],
+  ['5612', 'comida de rua'],
+  ['5620102', 'bufê festas eventos'],
+  ['5620104', 'marmitex marmita quentinha comida caseira entrega'],
+  ['1091102', 'padaria confeitaria pães bolos'],
+  ['4721102', 'padaria confeitaria pães'],
+  ['4721103', 'laticínios frios queijos'],
+  ['4721104', 'doces balas bombons chocolates'],
+  ['4722901', 'açougue carnes'],
+  ['4722902', 'peixaria peixes frutos do mar'],
+  ['4723700', 'bebidas cerveja depósito de bebidas'],
+  ['4724500', 'hortifrúti frutas verduras legumes sacolão'],
+  // supermercados
+  ['4711301', 'hipermercado'],
+  ['4711302', 'supermercado'],
+  ['4712100', 'mercearia mercadinho minimercado armazém'],
+  // farmácias e saúde
+  ['4771701', 'farmácia drogaria remédios'],
+  ['4771702', 'farmácia de manipulação manipulados'],
+  ['4771703', 'homeopatia farmácia homeopática'],
+  ['4771704', 'farmácia veterinária'],
+  ['8610', 'hospital pronto atendimento'],
+  ['8630501', 'clínica médica cirurgia'],
+  ['8630502', 'clínica médica exames'],
+  ['8630503', 'consultório médico consulta médica'],
+  ['8630504', 'dentista odontologia consultório odontológico'],
+  ['8630506', 'vacinação vacinas'],
+  ['8640', 'exames diagnóstico por imagem ultrassom raio x'],
+  ['8640202', 'laboratório de análises clínicas exames de sangue'],
+  ['8650001', 'enfermagem'],
+  ['8650002', 'nutricionista nutrição'],
+  ['8650003', 'psicólogo psicologia terapia'],
+  ['8650004', 'fisioterapia fisioterapeuta'],
+  ['8650005', 'terapia ocupacional'],
+  ['8650006', 'fonoaudiologia fonoaudiólogo'],
+  ['8690903', 'acupuntura'],
+  ['8690904', 'podologia podólogo'],
+  // oficinas e autopeças
+  ['4520001', 'oficina mecânica mecânico conserto de carro'],
+  ['4520002', 'funilaria lanternagem pintura de carro'],
+  ['4520003', 'auto elétrica eletricista de carro'],
+  ['4520004', 'alinhamento balanceamento'],
+  ['4520005', 'lava jato lavagem de carro lava rápido'],
+  ['4520006', 'borracharia pneus'],
+  ['4520007', 'acessórios automotivos som automotivo insulfilm'],
+  ['4520008', 'capotaria estofamento de carro'],
+  ['4530703', 'auto peças autopeças peças para carro'],
+  ['4530704', 'peças usadas'],
+  ['4530705', 'pneus'],
+  ['4541203', 'motos motocicletas'],
+  ['4541204', 'motos usadas'],
+  ['4541205', 'moto peças peças para moto'],
+  ['4541206', 'moto peças peças para moto'],
+  ['4541207', 'moto peças usadas'],
+  ['4543900', 'oficina de motos mecânica de motos'],
+  // construção
+  ['4741500', 'tintas'],
+  ['4742300', 'material elétrico'],
+  ['4743100', 'vidraçaria vidros'],
+  ['4744001', 'ferragens ferramentas'],
+  ['4744002', 'madeireira madeira'],
+  ['4744003', 'material hidráulico'],
+  ['4744004', 'areia pedra cimento'],
+  ['4744005', 'material de construção'],
+  ['4744006', 'pedras revestimento mármore granito'],
+  ['4744099', 'material de construção'],
+  ['4120400', 'construtora construção civil'],
+  ['4399103', 'pedreiro obras reforma'],
+  ['4330404', 'pintor pintura de parede'],
+  ['4330403', 'gesso drywall'],
+  ['4330405', 'pisos revestimentos'],
+  // serviços domésticos e técnicos
+  ['4321500', 'eletricista instalação elétrica'],
+  ['4322301', 'encanador hidráulica'],
+  ['4322302', 'ar condicionado refrigeração climatização'],
+  ['9511800', 'conserto de computador informática assistência técnica'],
+  ['9512600', 'conserto de celular assistência técnica de celular'],
+  ['9521500', 'conserto de eletrodomésticos assistência técnica'],
+  ['9529101', 'sapateiro conserto de sapatos'],
+  ['9529102', 'chaveiro'],
+  ['9529103', 'relojoeiro conserto de relógios'],
+  ['9529104', 'conserto de bicicletas'],
+  ['9529105', 'estofaria reforma de móveis'],
+  ['8121400', 'limpeza'],
+  ['8122200', 'dedetização desratização'],
+  ['8130300', 'jardinagem paisagismo jardineiro'],
+  // vestuário
+  ['4781400', 'loja de roupas roupa moda vestuário confecção'],
+  ['4782201', 'calçados sapatos tênis sandálias'],
+  ['4782202', 'bolsas malas'],
+  // beleza
+  ['9602501', 'salão de beleza cabeleireiro barbearia corte de cabelo manicure'],
+  ['9602502', 'estética depilação sobrancelha massagem'],
+  ['4772500', 'cosméticos perfumaria maquiagem'],
+  // hospedagem
+  ['5510801', 'hotel'],
+  ['5510802', 'apart hotel'],
+  ['5510803', 'motel'],
+  ['5590601', 'albergue hostel'],
+  ['5590603', 'pensão'],
+  ['5590699', 'pousada hospedagem'],
+  // comércio geral
+  ['4713', 'loja de departamentos variedades'],
+  ['4751201', 'informática computadores'],
+  ['4752100', 'celulares telefonia'],
+  ['4753900', 'eletrodomésticos'],
+  ['4754701', 'móveis'],
+  ['4754702', 'colchões'],
+  ['4754703', 'iluminação lustres'],
+  ['4755501', 'tecidos'],
+  ['4755502', 'armarinho aviamentos'],
+  ['4755503', 'cama mesa e banho'],
+  ['4756300', 'instrumentos musicais'],
+  ['4759899', 'utilidades domésticas'],
+  ['4761001', 'livraria livros'],
+  ['4761003', 'papelaria'],
+  ['4763601', 'brinquedos'],
+  ['4763602', 'artigos esportivos'],
+  ['4763603', 'bicicletas'],
+  ['4763604', 'pesca'],
+  ['4783101', 'joalheria joias'],
+  ['4783102', 'relojoaria relógios'],
+  ['4789001', 'artesanato lembranças'],
+  ['4789002', 'floricultura flores plantas'],
+  ['4789004', 'pet shop ração animais'],
+  ['4789005', 'produtos de limpeza'],
+  ['4789099', 'variedades presentes'],
+];
+
+/** Termos de busca da atividade declarada (CNAE de 7 dígitos); null quando não há termos específicos. */
+export function termosDaAtividade(cnae: string): string | null {
+  const digitos = cnae.replace(/\D/g, '');
+  let melhor: readonly [string, string] | null = null;
+  for (const par of TERMOS_POR_CNAE)
+    if (digitos.startsWith(par[0]) && (melhor === null || par[0].length > melhor[0].length))
+      melhor = par;
+  return melhor?.[1] ?? null;
+}

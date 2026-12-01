@@ -42,7 +42,7 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '4000'
       LOG_LEVEL: info
-      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0022}
+      MC_EXPECTED_SCHEMA: ${MC_EXPECTED_SCHEMA:-0024}
       MC_VERSION: ${MC_VERSION:-staging}
       # A URL de conexão é montada a partir do secret na partida (entrypoint do contêiner).
       MC_DB_HOST: mc360_db

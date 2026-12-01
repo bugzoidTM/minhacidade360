@@ -51,6 +51,12 @@ const HITS = `
       FROM p, mc.v_public_businesses b
      WHERE b.city_id = $1 AND p.q <% b.name_fold
   ),
+  -- Termos da atividade (0024, derivados do CNAE): acima da categoria inteira (0,85), abaixo do nome (1,0).
+  terms_hit AS (
+    SELECT b.id, (word_similarity(p.q, b.activity_terms_fold) * 0.92)::real AS s
+      FROM p, mc.v_public_businesses b
+     WHERE b.city_id = $1 AND b.activity_terms_fold IS NOT NULL AND p.q <% b.activity_terms_fold
+  ),
   hood_hit AS (
     SELECT l.business_id AS id, (word_similarity(p.q, l.neighborhood_fold) * 0.5)::real AS s
       FROM p, mc.v_public_locations l
@@ -60,6 +66,7 @@ const HITS = `
   hits AS (
     SELECT id, max(s)::real AS s FROM (
       SELECT id, s FROM name_hit
+      UNION ALL SELECT id, s FROM terms_hit
       UNION ALL SELECT id, s FROM hood_hit
       UNION ALL SELECT bc.business_id, ch.s FROM mc.v_public_business_categories bc
                   JOIN cat_hit ch ON ch.id = bc.category_id
