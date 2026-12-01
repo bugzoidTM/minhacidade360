@@ -38,6 +38,18 @@ recente, confere o SHA-256 e restaura num banco temporário) e o `backup-diario.
 
 **Estado (01/12/2026): ✅ LIGADO.** R2 ativado (US$ 0/mês, conta Cloudflare do login, Account ID `66e6b25fbe15327a8047a7ad42c4cb86`), bucket `mc360-backup` (Standard, privado), token do dono gravado na VPS pelo `configurar-r2.sh`. Conferido: a cópia cifrada está no R2 e o `testar-r2.sh` baixou, conferiu o SHA-256 e restaurou num banco temporário idêntico à origem. A partir das 04:15 de 02/12 o envio é diário e automático.
 
+### Nunca passar da cota grátis (pedido do dono, 01/12/2026)
+
+Só o `enviar-r2.sh` escreve no bucket (o token vale só para ele), e ele mesmo se limita:
+
+| Limite | Padrão | O que acontece |
+|---|---|---|
+| Espaço — teto | 5 GB (metade dos 10 GB grátis) | Se o envio deixaria o bucket acima disso, **não envia** (a cópia local continua), sai com 10 e avisa: hora de ligar o backup no PC |
+| Espaço — alerta | 2 GB | Envia e avisa: planejar o backup no PC |
+| Operações | 4 envios por dia (o normal é 1) | Bloqueia o envio a mais e avisa. Cada envio faz ~8 operações de classe A: ~250/mês contra 1 milhão grátis |
+
+Aviso: Telegram (`/root/minhacidade360-segredos/telegram.env`, 0600, mesmo bot e chat dos avisos do CasoCerto); teste enviado em 01/12/2026. Ajustar: `MC360_R2_TETO_GB`, `MC360_R2_ALERTA_GB`, `MC360_R2_MAX_ENVIOS_DIA`. Uso hoje: 0,01 GB.
+
 ### O que só o dono faz (≈ 10 min, uma vez)
 
 1. **Ativar o R2:** painel da Cloudflare → **R2 Object Storage** → ativar o plano. A Cloudflare pede um meio de
