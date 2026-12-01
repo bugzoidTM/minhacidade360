@@ -104,6 +104,19 @@ export async function createTestDb(
     };
   }
 
-  if (migrate) await migrateUp(result.db, migrations);
+  if (migrate && adminUrl) {
+    // Papéis (mc_app, mc_worker…) são do SERVIDOR, não do banco, e a trava da migração é por banco: dois arquivos de
+    // teste migrando bancos temporários ao mesmo tempo disputavam o CREATE ROLE ("mc_app already exists", CI de
+    // 01/12/2026). Uma trava do servidor, na conexão de administração, põe as migrações de teste em fila.
+    const trava = new pg.Client({ connectionString: adminUrl });
+    await trava.connect();
+    try {
+      await trava.query('SELECT pg_advisory_lock(7263601)');
+      await migrateUp(result.db, migrations);
+    } finally {
+      await trava.query('SELECT pg_advisory_unlock(7263601)').catch(() => undefined);
+      await trava.end();
+    }
+  } else if (migrate) await migrateUp(result.db, migrations);
   return result;
 }
