@@ -36,6 +36,8 @@ conferência do tamanho no destino, retenção de 35 dias só dos arquivos do ba
 recente, confere o SHA-256 e restaura num banco temporário) e o `backup-diario.sh` liga o envio sozinho quando existe
 `/root/minhacidade360-segredos/rclone-r2.conf`. Ferramenta: `rclone` oficial em contêiner (`rclone/rclone:1.69.1`).
 
+**Estado (01/12/2026):** ✅ R2 ativado (US$ 0/mês, conta Cloudflare "Contato@apostileiros.com.br's Account", a única do login; Account ID `66e6b25fbe15327a8047a7ad42c4cb86`) e ✅ bucket `mc360-backup` criado (Standard, acesso público desabilitado, local automático — leste da América do Norte). **Falta:** passos 3 a 5 (token, `configurar-r2.sh`, guardar a chave).
+
 ### O que só o dono faz (≈ 10 min, uma vez)
 
 1. **Ativar o R2:** painel da Cloudflare → **R2 Object Storage** → ativar o plano. A Cloudflare pede um meio de
