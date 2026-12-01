@@ -1,7 +1,6 @@
 # MinhaCidade360 Explorer — evidências da prova de conceito (F1B)
 
-**30/11/2026 · branch isolada `claude/minhacidade360-explorer` · aguardando aprovação do dono.** Decisão proposta:
-ADR 0016. Inventário e licenças: `docs/poc/explorer-gev-levantamento.md`.
+**30/11/2026 · aprovada pelo dono e mesclada no master (ainda não está na VPS).** Decisão: ADR 0016 (aceita). Inventário e licenças: `docs/poc/explorer-gev-levantamento.md`.
 
 Tudo com a cidade FICTÍCIA `explorer-demo` da API local: limite oficial do IBGE de Teixeira de Freitas (dado público) e
 40 empresas inventadas ("… Fictícia …", fonte `sintetico`), rotuladas **DADO DE TESTE** na faixa do topo, no rótulo do

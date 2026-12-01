@@ -59,7 +59,7 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 | F1-T4 | Staging medido + restauração em PG real + backup externo | decisões 6, 8 | M | 2 | RPO 24 h / RTO 4 h |
 | F1-T5 | Termos de uso, política de privacidade, canal de direitos, DPO | jurídico | M | 4 | LGPD |
 
-## Fase 1B — MinhaCidade360 Explorer (PROPOSTA, PRD v1.1 / ADR 0016; branch `claude/minhacidade360-explorer`, sem merge até aprovação do dono)
+## Fase 1B — MinhaCidade360 Explorer (PRD v1.1 / ADR 0016, aprovados pelo dono em 30/11/2026; prova de conceito no master, fora da VPS) · P0
 
 | ID | Entrega | Situação |
 |---|---|---|

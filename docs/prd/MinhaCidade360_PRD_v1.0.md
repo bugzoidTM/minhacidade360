@@ -1,6 +1,6 @@
 # MinhaCidade360 — Product Requirements Document (PRD)
 
-**NUTEF | Versão 1.0 | 28/11/2026 | Status: proposta para aprovação e implementação**
+**NUTEF | Versão 1.0 | 28/11/2026 | Status: SUBSTITUÍDA pela v1.1 em 30/11/2026** (`MinhaCidade360_PRD_v1.1.md`); mantida como histórico
 
 > Slogan proposto: Tudo o que você procura, na sua cidade.
 

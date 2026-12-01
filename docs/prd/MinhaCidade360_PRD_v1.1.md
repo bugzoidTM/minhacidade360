@@ -1,8 +1,8 @@
 # MinhaCidade360 — Product Requirements Document (PRD)
 
-**NUTEF | Versão 1.1 (PROPOSTA) | 30/11/2026 | Status: aguardando aprovação do dono — enquanto não aprovada, vale a v1.0**
+**NUTEF | Versão 1.1 | 30/11/2026 | Status: APROVADA pelo dono em 30/11/2026 — substitui a v1.0** (`MinhaCidade360_PRD_v1.0.md`, mantida como histórico)
 
-> **O que muda em relação à v1.0** (diretriz estratégica do dono, 30/11/2026 — integração do God's Eye View):
+> **O que muda em relação à v1.0** (diretriz estratégica do dono, 30/11/2026 — integração do God's Eye View; aprovado no mesmo dia, junto com a ADR 0016):
 >
 > 1. O diferencial central passa a ser a combinação **guia comercial + inteligência geoespacial + visualização
 >    imersiva + IA**, usando de fato o código do God's Eye View (§1).
@@ -106,7 +106,7 @@ A Fase 1 da v1.0 foi dividida: **1A** conclui o guia comercial (requisitos F1-01
 
 **Gate técnico:** testes E2E críticos aprovados, nenhum defeito crítico de segurança/privacidade, mapa com fallback, backup restaurável e medição ativa. **Gate de qualidade proposto:** ao menos 500 perfis úteis publicados (não meros CNPJs), 100 verificados por fonte confiável ou comerciante com status distinto, 10 categorias com pelo menos 10 perfis úteis, amostra aleatória de 100 com ≥90% de campos essenciais corretos; divergências bloqueantes corrigidas. Metas podem ser recalibradas com dados reais, mediante decisão registrada. Piloto público somente após aprovação NUTEF (ver Fase 1C).
 
-### Fase 1B — Integração do God’s Eye View: MinhaCidade360 Explorer (proposta)
+### Fase 1B — Integração do God’s Eye View: MinhaCidade360 Explorer (aprovada; prova de conceito pronta)
 
 **Objetivo:** transformar a navegação pela cidade em experiência imersiva, reaproveitando a tecnologia do God’s Eye View sobre os dados aprovados do guia, sem custo recorrente e sem comprometer a 1A. Arquitetura: ADR 0016.
 
@@ -125,7 +125,7 @@ A Fase 1 da v1.0 foi dividida: **1A** conclui o guia comercial (requisitos F1-01
 
 **Gate 1B:** prova de conceito aprovada pelo dono; auditoria de licença do código copiado; testes em desktop e celular (Playwright) verdes; fallback comprovado; nenhuma camada vetada no pacote; nenhuma requisição a terceiros não aprovados; orçamento de desempenho cumprido ou exceção decidida pelo dono.
 
-### Fase 1C — Lançamento público integrado (proposta)
+### Fase 1C — Lançamento público integrado
 
 **Objetivo:** abrir Teixeira de Freitas ao público com o guia e o Explorer juntos, medindo uso.
 
@@ -422,4 +422,4 @@ Decisões pendentes para a Fase 0: disponibilidade do nome/domínio e marca; or�
 - Cesium ion: https://cesium.com/platform/cesium-ion/pricing/
 - LGPD, Lei 13.709/2018: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
 
-**Próximo passo (v1.1):** o dono avalia a demonstração do Explorer, a ADR 0016 e esta proposta; aprovada, a v1.1 substitui a v1.0 e a branch `claude/minhacidade360-explorer` é mesclada.
+**Próximo passo (v1.1):** aprovada e mesclada em 30/11/2026. Seguem as decisões abertas acima (orçamento de desempenho no celular, lançar só o guia se a 1B não passar no gate) e as otimizações de celular antes da 1C.

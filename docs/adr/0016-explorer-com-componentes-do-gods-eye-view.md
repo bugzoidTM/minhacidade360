@@ -1,7 +1,7 @@
 # ADR 0016 — MinhaCidade360 Explorer: reaproveitar componentes do God's Eye View
 
-**Estado:** **Proposta** (branch isolada `claude/minhacidade360-explorer`; nada mesclado) · **Substitui, se aprovada:**
-ADR 0005 · **PRD:** proposta v1.1, Fase 1B (`docs/prd/MinhaCidade360_PRD_v1.1_proposta.md`) · **Quem decide:** dono
+**Estado:** **Aceita — aprovada pelo dono em 30/11/2026** ("Aprovar e mesclar") · **Substitui:** ADR 0005 · **PRD:**
+v1.1, Fase 1B (`docs/prd/MinhaCidade360_PRD_v1.1.md`) · **Quem decidiu:** dono
 
 ## Contexto
 
@@ -99,7 +99,13 @@ Freitas, 40 empresas inventadas em 10 categorias, todas rotuladas "DADO DE TESTE
 - Medições, testes em desktop e celular e o *fallback* são condição para publicar (gate da Fase 1C).
 - A ADR 0005 passa a "Substituída por 0016" se o dono aprovar.
 
-## O que preciso do dono
+## Decisão do dono (30/11/2026)
+
+Aprovados o fork seletivo, o Explorer em `/explorar` e o PRD v1.1. **Continuam abertos:** o orçamento de desempenho
+no celular (F1B-09) e a titularidade do God's Eye View antes de uso comercial. O Explorer ainda **não** está na VPS
+(serviço `/explorar` = F1C-02).
+
+### O que foi pedido ao dono
 
 1. Aprovar o fork seletivo (B) e o Explorer em `/explorar` na mesma origem.
 2. Aprovar a reorganização do PRD (Fases 1A, 1B, 1C) — proposta v1.1.

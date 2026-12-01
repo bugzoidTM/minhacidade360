@@ -1,8 +1,7 @@
 # Explorer × God's Eye View — avaliação, inventário e matriz de licenças (30/11/2026)
 
-**Estado:** prova de conceito pronta na branch isolada `claude/minhacidade360-explorer` — **aguardando aprovação do
-dono; nada mesclado no master.** Pedido: diretriz estratégica do dono de 30/11/2026 (integração do God's Eye View).
-Decisão proposta: ADR 0016. Planejamento: `docs/prd/MinhaCidade360_PRD_v1.1_proposta.md`. Medições e capturas:
+**Estado:** prova de conceito pronta e **aprovada pelo dono em 30/11/2026** (mesclada no master; ainda não está na
+VPS). Pedido: diretriz estratégica do dono de 30/11/2026 (integração do God's Eye View). Decisão: ADR 0016 (aceita). Planejamento: `docs/prd/MinhaCidade360_PRD_v1.1.md`. Medições e capturas:
 `docs/qa/explorer/README.md`. Não é parecer jurídico.
 
 ## 1. O original executado localmente

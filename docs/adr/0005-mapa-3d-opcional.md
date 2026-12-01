@@ -1,6 +1,6 @@
 # ADR 0005 — Mapa 3D opcional (CesiumJS e God's Eye View)
 
-**Estado:** **Proposta** (decisão efetiva só na Fase 4) · **Requisitos:** F0-06, F4-01, F4-02
+**Estado:** **Substituída pela ADR 0016** (30/11/2026: Explorer com fork seletivo do God's Eye View, PRD v1.1 Fase 1B). Era: Proposta · **Requisitos:** F0-06, F4-01, F4-02
 
 ## Contexto e evidências (28/11/2026)
 
