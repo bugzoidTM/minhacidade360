@@ -93,7 +93,9 @@ export function decodificarVisao(codigo: string): Visao | null {
       else if (field === CAMPO.pitch) v.pitch = r.svarint() / 10;
       else if (field === CAMPO.modo) v.modo = r.varint() === 1 ? '2d' : '3d';
       else if (field === CAMPO.ocultas)
-        v.ocultas = asciiText(r.lengthDelimited().rest()).split(',').filter((s) => SLUG.test(s));
+        v.ocultas = asciiText(r.lengthDelimited().rest())
+          .split(',')
+          .filter((s) => SLUG.test(s));
       else if (field === CAMPO.empresa) {
         const slug = asciiText(r.lengthDelimited().rest());
         v.empresa = SLUG.test(slug) ? slug : null;

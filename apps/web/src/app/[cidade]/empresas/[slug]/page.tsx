@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { getProfile, getRedirect } from '../../../../lib/api';
 import { CHANNEL_LABEL, contactHref } from '../../../../lib/contacts';
+import { explorerFor } from '../../../../lib/explorer';
 import { CLAIM_TEXT, SOURCE_TEXT, formatDate, weekdayName } from '../../../../lib/format';
 import { isIndexableProfile, jsonLdScript, localBusinessJsonLd } from '../../../../lib/jsonld';
 import { indexingAllowed, siteUrl } from '../../../../lib/site';
@@ -144,6 +145,24 @@ export default async function ProfilePage({ params }: Props) {
                     >
                       Traçar rota (nova aba)
                     </a>
+                    {explorerFor(
+                      profile.city.slug,
+                      process.env.MC_EXPLORER_CIDADES,
+                      profile.slug,
+                    ) && (
+                      <>
+                        {' · '}
+                        <a
+                          href={explorerFor(
+                            profile.city.slug,
+                            process.env.MC_EXPLORER_CIDADES,
+                            profile.slug,
+                          )!}
+                        >
+                          Ver no Explorer 3D
+                        </a>
+                      </>
+                    )}
                   </>
                 ) : (
                   'Sem localização precisa: não mostramos pin nem rota para este perfil.'

@@ -60,7 +60,7 @@ Não desenvolver aplicativo nativo, rede social, pagamentos entre consumidor e l
 
 ### 2.2 Rotas sugeridas
 
-`/` (entrada e cidade escolhida), `/ba/teixeira-de-freitas`, `/ba/teixeira-de-freitas/categorias/{slug}`, `/ba/teixeira-de-freitas/empresas/{slug}`, `/ba/teixeira-de-freitas/busca?q=...`, `/anunciar`, `/painel`, `/admin`; Explorer (v1.1): `/explorar/ba/teixeira-de-freitas` e `/explorar/ba/teixeira-de-freitas?e={slug-da-empresa}` (a visão compartilhada vai no próprio link). Slugs estáveis, identificadores internos imutáveis e redirecionamento 301 em mudanças autorizadas. Páginas de baixa qualidade e duplicadas ficam fora do índice; sitemap só inclui perfis publicáveis com conteúdo útil. Dados estruturados LocalBusiness apenas para campos factuais; nunca inventar estrelas ou avaliações.
+`/` (entrada e cidade escolhida), `/ba/teixeira-de-freitas`, `/ba/teixeira-de-freitas/categorias/{slug}`, `/ba/teixeira-de-freitas/empresas/{slug}`, `/ba/teixeira-de-freitas/busca?q=...`, `/anunciar`, `/painel`, `/admin`; Explorer (v1.1), no padrão que o guia implementou (`/{cidade}`, `/{cidade}/mapa`, `/{cidade}/empresas/{slug}`): `/explorar/{cidade}` e `/explorar/{cidade}?e={slug-da-empresa}` (a visão compartilhada vai no próprio link, `?v=`). Slugs estáveis, identificadores internos imutáveis e redirecionamento 301 em mudanças autorizadas. Páginas de baixa qualidade e duplicadas ficam fora do índice; sitemap só inclui perfis publicáveis com conteúdo útil. Dados estruturados LocalBusiness apenas para campos factuais; nunca inventar estrelas ou avaliações.
 
 ### 2.3 Perfis e autorização
 

@@ -13,7 +13,13 @@ import { avaliarCapacidade } from '../src/capacidade';
 import { cenaDeVoo, cenaDoTour, poseOlhandoPara } from '../src/cena/roteiro';
 import { ladrilhosDoRetangulo, lat2y, lon2x } from '../src/cena/mapaBase';
 
-const pin = (slug: string, category: string, lng: number, lat: number, precision: 'exata' | 'aproximada' = 'exata'): Pin => ({
+const pin = (
+  slug: string,
+  category: string,
+  lng: number,
+  lat: number,
+  precision: 'exata' | 'aproximada' = 'exata',
+): Pin => ({
   id: '00000000-0000-4000-8000-000000000000',
   slug,
   name: slug,
@@ -35,7 +41,9 @@ describe('roteiros de câmera = documentos de cena do God’s Eye View', () => {
   it('voo simples passa no validador do original e é interpolado pela curva dele', () => {
     const para = poseOlhandoPara([-39.73, -17.53], { alt: 300, heading: 30, pitch: -35 });
     const cena = cenaDeVoo(geral, para, 2.5);
-    expect(() => validateSceneDocument({ version: SCENE_DOCUMENT_VERSION, scenes: [cena] })).not.toThrow();
+    expect(() =>
+      validateSceneDocument({ version: SCENE_DOCUMENT_VERSION, scenes: [cena] }),
+    ).not.toThrow();
     const mov = resolveCameraMove(cena, cena.shots[0]!)!;
     expect(sampleCameraMove(mov, 0).alt).toBeCloseTo(geral.alt);
     expect(sampleCameraMove(mov, 1).alt).toBeCloseTo(300);
@@ -52,7 +60,9 @@ describe('roteiros de câmera = documentos de cena do God’s Eye View', () => {
       ...Array.from({ length: 10 }, (_, i) => pin(`c${i}`, `cat-${i}`, -39.7 + i * 0.001, -17.5)),
     ];
     const cena = cenaDoTour(geral, pins);
-    expect(() => validateSceneDocument({ version: SCENE_DOCUMENT_VERSION, scenes: [cena] })).not.toThrow();
+    expect(() =>
+      validateSceneDocument({ version: SCENE_DOCUMENT_VERSION, scenes: [cena] }),
+    ).not.toThrow();
     const ids = cena.shots.map((s) => s.id);
     expect(ids).toHaveLength(9); // 8 empresas + volta
     expect(ids.at(-1)).toBe('fim');
@@ -87,15 +97,23 @@ describe('roteiros de câmera = documentos de cena do God’s Eye View', () => {
 describe('aparelho (fallback para o guia)', () => {
   it('3D só com WebGL2, sem pedido de versão leve, sem economia de dados e com memória', () => {
     expect(avaliarCapacidade({ webgl2: true, pedidoLeve: false })).toEqual({ tresD: true });
-    expect(avaliarCapacidade({ webgl2: true, pedidoLeve: true })).toMatchObject({ motivo: 'pedido-leve' });
-    expect(avaliarCapacidade({ webgl2: false, pedidoLeve: false })).toMatchObject({ motivo: 'sem-webgl2' });
-    expect(avaliarCapacidade({ webgl2: true, pedidoLeve: false, economiaDeDados: true })).toMatchObject({
+    expect(avaliarCapacidade({ webgl2: true, pedidoLeve: true })).toMatchObject({
+      motivo: 'pedido-leve',
+    });
+    expect(avaliarCapacidade({ webgl2: false, pedidoLeve: false })).toMatchObject({
+      motivo: 'sem-webgl2',
+    });
+    expect(
+      avaliarCapacidade({ webgl2: true, pedidoLeve: false, economiaDeDados: true }),
+    ).toMatchObject({
       motivo: 'economia-de-dados',
     });
     expect(avaliarCapacidade({ webgl2: true, pedidoLeve: false, memoriaGb: 1 })).toMatchObject({
       motivo: 'pouca-memoria',
     });
-    expect(avaliarCapacidade({ webgl2: true, pedidoLeve: false, memoriaGb: 4, nucleos: 2 })).toEqual({ tresD: true });
+    expect(
+      avaliarCapacidade({ webgl2: true, pedidoLeve: false, memoriaGb: 4, nucleos: 2 }),
+    ).toEqual({ tresD: true });
   });
 });
 
@@ -105,7 +123,7 @@ describe('ladrilhos do recorte', () => {
     expect(lat2y(-17.5395, 14)).toBe(9003);
   });
   it('lista os ladrilhos que cobrem um retângulo', () => {
-    const l = ladrilhosDoRetangulo([-39.78, -17.57, -39.70, -17.50], 14);
+    const l = ladrilhosDoRetangulo([-39.78, -17.57, -39.7, -17.5], 14);
     expect(l.length).toBeGreaterThan(4);
     expect(l.length).toBeLessThan(40);
   });

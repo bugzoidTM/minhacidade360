@@ -68,10 +68,17 @@ function knockoutSemEval(): Plugin {
     name: 'mc360-knockout-sem-eval',
     enforce: 'pre',
     transform(code, id) {
-      if (!/[\\/]@cesium[\\/]widgets[\\/]Source[\\/]ThirdParty[\\/]knockout-3\.5\.1\.js$/.test(id.split('?')[0]!))
+      if (
+        !/[\\/]@cesium[\\/]widgets[\\/]Source[\\/]ThirdParty[\\/]knockout-3\.5\.1\.js$/.test(
+          id.split('?')[0]!,
+        )
+      )
         return null;
       const novo = code.replace(/\(0,\s*eval\)\((["'])this\1\)/g, 'globalThis');
-      if (novo === code) this.error('knockout-sem-eval: a expressão (0,eval)("this") não foi encontrada (versão mudou?)');
+      if (novo === code)
+        this.error(
+          'knockout-sem-eval: a expressão (0,eval)("this") não foi encontrada (versão mudou?)',
+        );
       return { code: novo, map: null };
     },
   };

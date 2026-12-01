@@ -22,11 +22,15 @@ export function avaliarCapacidade(s: SinaisDoAparelho): Capacidade {
   if (!s.webgl2) return { tresD: false, motivo: 'sem-webgl2' };
   if (s.economiaDeDados) return { tresD: false, motivo: 'economia-de-dados' };
   // < 2 GB: o Cesium + texturas não cabem com folga. Núcleos não decidem sozinhos (só indicam).
-  if (s.memoriaGb !== undefined && s.memoriaGb < 2) return { tresD: false, motivo: 'pouca-memoria' };
+  if (s.memoriaGb !== undefined && s.memoriaGb < 2)
+    return { tresD: false, motivo: 'pouca-memoria' };
   return { tresD: true };
 }
 
-export const MOTIVO_TEXTO: Record<Exclude<Capacidade, { tresD: true }>['motivo'] | 'falha', string> = {
+export const MOTIVO_TEXTO: Record<
+  Exclude<Capacidade, { tresD: true }>['motivo'] | 'falha',
+  string
+> = {
   'sem-webgl2': 'Este navegador não oferece o recurso gráfico (WebGL 2) que a visão 3D precisa.',
   'pedido-leve': 'Você pediu a versão leve.',
   'pouca-memoria': 'Este aparelho tem pouca memória para a visão 3D.',

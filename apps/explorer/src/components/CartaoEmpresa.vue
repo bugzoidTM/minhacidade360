@@ -13,7 +13,6 @@ const props = defineProps<{
   carregando: boolean;
   erro: boolean;
   categoria: string | null;
-  uf: string;
   cidade: string;
   teste: boolean;
 }>();
@@ -32,7 +31,14 @@ const SELO: Record<string, string> = {
     <header>
       <p v-if="ehTeste" class="selo-teste">DADO DE TESTE</p>
       <h2 id="titulo-cartao">{{ perfil?.name ?? pin.name }}</h2>
-      <button type="button" class="fechar" aria-label="Fechar o cartão da empresa" @click="emit('fechar')">×</button>
+      <button
+        type="button"
+        class="fechar"
+        aria-label="Fechar o cartão da empresa"
+        @click="emit('fechar')"
+      >
+        ×
+      </button>
     </header>
     <p class="categoria">{{ categoria ?? 'Sem categoria' }}</p>
     <dl>
@@ -41,7 +47,13 @@ const SELO: Record<string, string> = {
         <dd>{{ perfil.neighborhood }}</dd>
       </template>
       <dt>Localização</dt>
-      <dd>{{ pin.precision === 'exata' ? 'Endereço confirmado no mapa' : 'Aproximada (o ponto pode não ser a porta da empresa)' }}</dd>
+      <dd>
+        {{
+          pin.precision === 'exata'
+            ? 'Endereço confirmado no mapa'
+            : 'Aproximada (o ponto pode não ser a porta da empresa)'
+        }}
+      </dd>
       <template v-if="perfil">
         <dt>Situação</dt>
         <dd>{{ SELO[perfil.claim] ?? perfil.claim }}</dd>
@@ -50,10 +62,13 @@ const SELO: Record<string, string> = {
     <p v-if="carregando" class="nota">Carregando o perfil…</p>
     <p v-else-if="erro" class="nota">Não foi possível carregar o perfil agora.</p>
     <p v-if="ehTeste" class="nota">
-      Empresa fictícia criada para demonstrar o Explorer. Não corresponde a nenhum estabelecimento real.
+      Empresa fictícia criada para demonstrar o Explorer. Não corresponde a nenhum estabelecimento
+      real.
     </p>
     <div class="acoes">
-      <a class="botao primario" :href="perfilNoGuia(uf, cidade, pin.slug)">Ver perfil completo no guia</a>
+      <a class="botao primario" :href="perfilNoGuia(cidade, pin.slug)"
+        >Ver perfil completo no guia</a
+      >
       <button type="button" class="botao" @click="emit('aproximar')">Ver de perto</button>
     </div>
   </section>

@@ -76,6 +76,8 @@ export default defineConfig({
         MC_API_URL: `http://127.0.0.1:${API_PORT}`,
         // Páginas públicas sem cache de dados: a mudança feita no teste aparece na hora.
         MC_PUBLIC_REVALIDATE: '0',
+        // Link guia → Explorer 3D (F1B-06) só na cidade fictícia do Explorer.
+        MC_EXPLORER_CIDADES: 'explorer-demo',
       },
       reuseExistingServer: false,
       timeout: 120_000,

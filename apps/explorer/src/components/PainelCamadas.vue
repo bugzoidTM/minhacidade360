@@ -25,16 +25,17 @@ const emit = defineEmits<{
 
 const busca = ref('');
 const nomeDaCategoria = computed(() => new Map(props.categorias.map((c) => [c.slug, c.name])));
-const dobrar = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+const dobrar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const visiveis = computed(() => {
   const q = dobrar(busca.value.trim());
   return props.pins
     .filter((p) => !props.ocultas.includes(p.category ?? '-'))
-    .filter((p) => !q || dobrar(p.name).includes(q) || dobrar(nomeDaCategoria.value.get(p.category ?? '') ?? '').includes(q))
+    .filter(
+      (p) =>
+        !q ||
+        dobrar(p.name).includes(q) ||
+        dobrar(nomeDaCategoria.value.get(p.category ?? '') ?? '').includes(q),
+    )
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 });
 const LIMITE = 60;
@@ -80,7 +81,12 @@ const cor = (slug: string | null) => COR_DA_CATEGORIA[slug ?? ''] ?? COR_SEM_CAT
     <h2 id="titulo-lista">Empresas no mapa</h2>
     <label class="busca">
       <span class="visualmente-oculto">Filtrar empresas pelo nome ou categoria</span>
-      <input v-model="busca" type="search" placeholder="Filtrar pelo nome ou categoria" autocomplete="off" />
+      <input
+        v-model="busca"
+        type="search"
+        placeholder="Filtrar pelo nome ou categoria"
+        autocomplete="off"
+      />
     </label>
     <p class="contagem" aria-live="polite">
       {{ visiveis.length }} {{ visiveis.length === 1 ? 'empresa' : 'empresas' }}

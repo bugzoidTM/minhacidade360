@@ -27,7 +27,9 @@ for (const pasta of ['Workers', 'ThirdParty', 'Assets', 'Widgets']) {
 }
 console.log('preparar: arquivos do Cesium em public/cesium');
 
-const RECORTES = (process.env.MC_EXPLORER_RECORTES ?? 'teixeira-de-freitas').split(',').filter(Boolean);
+const RECORTES = (process.env.MC_EXPLORER_RECORTES ?? 'teixeira-de-freitas')
+  .split(',')
+  .filter(Boolean);
 const ORIGEM = process.env.MC_EXPLORER_RECORTE_ORIGEM ?? 'https://minhacidade360.nutef.com/tiles';
 const cache = join(raiz, '.cache', 'tiles');
 mkdirSync(cache, { recursive: true });

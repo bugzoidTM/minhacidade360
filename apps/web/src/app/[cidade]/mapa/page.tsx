@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { CityMap } from '../../../components/CityMap';
 import { getBoundary, getCategories, getCity } from '../../../lib/api';
 import { basemapFor } from '../../../lib/basemap';
+import { explorerFor } from '../../../lib/explorer';
 import { filtersHref } from '../../../lib/map';
 import { TrackView } from '../../../components/Track';
 
@@ -63,6 +64,7 @@ export default async function CityMapPage({ params, searchParams }: Props) {
     getCategories(city.slug).catch(() => null),
   ]);
   const base = `/${city.slug}/mapa`;
+  const explorer = explorerFor(city.slug, process.env.MC_EXPLORER_CIDADES);
 
   return (
     <main className="mc-container page">
@@ -85,6 +87,11 @@ export default async function CityMapPage({ params, searchParams }: Props) {
           <a className="mc-btn mc-btn--secondary" href={filtersHref(`/${city.slug}`, q, category)}>
             Ver em lista
           </a>
+          {explorer && (
+            <a className="mc-btn mc-btn--secondary" href={explorer}>
+              Ver no Explorer 3D
+            </a>
+          )}
         </div>
       </form>
       {categories && categories.items.length > 0 && (

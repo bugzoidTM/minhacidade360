@@ -11,3 +11,8 @@ apps/web/public/vendor
 apps/web/src/prototype/tdf-boundary.json
 # gerado por apps/api/openapi/gerar.ts (pnpm --filter @mc360/api run openapi)
 docs/api/openapi.json
+# Explorer (F1B): cópia SEM alteração do God's Eye View (manifesto de SHA-256) e arquivos gerados
+apps/explorer/vendor
+apps/explorer/public/cesium
+apps/explorer/.cache
+docs/qa/explorer/medicoes.json

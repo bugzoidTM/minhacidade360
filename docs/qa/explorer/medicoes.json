@@ -1,0 +1,112 @@
+{
+  "data": "2026-12-01T00:16:23.297Z",
+  "url": "http://127.0.0.1:4364/explorar/xx/explorer-demo",
+  "resultados": {
+    "desktop-gpu": {
+      "renderizador": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00009BC8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ateCenaPronta_ms": 2776,
+      "metricasDoApp": {
+        "cenaCriadaMs": 79,
+        "primeiroQuadroMs": 505,
+        "desdeNavegacaoPrimeiroQuadroMs": 1030,
+        "ladrilhosProntosMs": 2187,
+        "mapaBaseMs": 28,
+        "desdeNavegacaoMapaBaseVisivelMs": 2549
+      },
+      "recorte": {
+        "desdeNavegacaoRecebidoMs": 639,
+        "ladrilhos": 61,
+        "bytes": 594601,
+        "vias": 3343,
+        "areas": 908,
+        "predios": 339
+      },
+      "fpsParado": 25.7,
+      "avisoDeLentidao": false,
+      "fpsTour": [
+        23,
+        27,
+        24.7,
+        24.3,
+        25,
+        25.1
+      ],
+      "heapJsMb": 61,
+      "transferidoMb": 2.18,
+      "pedidos": 94,
+      "erros": []
+    },
+    "desktop-software": {
+      "renderizador": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "ateCenaPronta_ms": 4243,
+      "metricasDoApp": {
+        "cenaCriadaMs": 683,
+        "primeiroQuadroMs": 939,
+        "desdeNavegacaoPrimeiroQuadroMs": 1394,
+        "ladrilhosProntosMs": 0,
+        "mapaBaseMs": 29,
+        "desdeNavegacaoMapaBaseVisivelMs": 4241
+      },
+      "recorte": {
+        "desdeNavegacaoRecebidoMs": 1175,
+        "ladrilhos": 61,
+        "bytes": 594601,
+        "vias": 3343,
+        "areas": 908,
+        "predios": 339
+      },
+      "fpsParado": 1.2,
+      "avisoDeLentidao": true,
+      "fpsTour": [
+        2.2,
+        2.2,
+        4.5,
+        2.9,
+        3.2,
+        2.6
+      ],
+      "heapJsMb": 36,
+      "transferidoMb": 2.19,
+      "pedidos": 96,
+      "erros": []
+    },
+    "celular-4g-cpu4x": {
+      "renderizador": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00009BC8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ateCenaPronta_ms": 27884,
+      "metricasDoApp": {
+        "cenaCriadaMs": 186,
+        "primeiroQuadroMs": 891,
+        "desdeNavegacaoPrimeiroQuadroMs": 11000,
+        "ladrilhosProntosMs": 4456,
+        "mapaBaseMs": 133,
+        "desdeNavegacaoMapaBaseVisivelMs": 27754
+      },
+      "recorte": {
+        "desdeNavegacaoRecebidoMs": 15312,
+        "ladrilhos": 61,
+        "bytes": 594601,
+        "vias": 3343,
+        "areas": 908,
+        "predios": 339
+      },
+      "fpsParado": 59.9,
+      "fpsMedioInicial": 55.9,
+      "avisoDeLentidao": false,
+      "fpsTour": [
+        56.8,
+        57.7,
+        59.2,
+        60.4,
+        60.1,
+        59.9
+      ],
+      "heapJsMb": 65,
+      "transferidoMb": 2.13,
+      "pedidos": 90,
+      "erros": []
+    },
+    "modo-leve": {
+      "transferidoMb": 0.052
+    }
+  }
+}

@@ -59,13 +59,28 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 | F1-T4 | Staging medido + restauração em PG real + backup externo | decisões 6, 8 | M | 2 | RPO 24 h / RTO 4 h |
 | F1-T5 | Termos de uso, política de privacidade, canal de direitos, DPO | jurídico | M | 4 | LGPD |
 
+## Fase 1B — MinhaCidade360 Explorer (PROPOSTA, PRD v1.1 / ADR 0016; branch `claude/minhacidade360-explorer`, sem merge até aprovação do dono)
+
+| ID | Entrega | Situação |
+|---|---|---|
+| F1B-01 | `apps/explorer` (Vue + Vite + CesiumJS), estático em `/explorar`, sob demanda | ✅ PoC (build, preview com a CSP de produção; serviço na VPS só na 1C) |
+| F1B-02 | Fork seletivo do God's Eye View (42 arquivos, manifesto SHA-256, vetos, teste) | ✅ PoC |
+| F1B-03 | Cena da cidade: limite IBGE, recorte próprio em vetores, globo sem terceiros | ✅ PoC |
+| F1B-04 | Empresas por categoria pela API pública; "DADO DE TESTE" | ✅ PoC (cidade fictícia `explorer-demo` na API local) |
+| F1B-05 | Voo até a empresa e tour (diretor do GEV); movimento reduzido | ✅ PoC |
+| F1B-06 | Cartão + integração com o guia (ida e volta; `MC_EXPLORER_CIDADES`) | ✅ PoC |
+| F1B-07 | 2D/3D e link compacto (`wire.js`), restaura câmera/camadas/empresa | ✅ PoC |
+| F1B-08 | Modo leve sem Cesium; aviso de lentidão; teclado; axe sem violações | ✅ PoC (roteiro manual com leitor de tela pendente) |
+| F1B-09 | Desempenho medido | ⚠️ desktop ok; celular de entrada pesado na 1ª visita — otimizações propostas em `docs/qa/explorer/README.md` |
+| F1B-10 | Meteorologia, Street Level, voz: avaliados, não ativados | ✅ inventário (`docs/poc/explorer-gev-levantamento.md`) |
+
 ## Fases seguintes (resumo; detalhar só ao chegar ao gate anterior)
 
 | Fase | Pri. | Conteúdo (IDs do PRD) |
 |---|---|---|
 | F2 Monetização | P1 | F2-01 planos/entitlements · F2-02 Pix/gateway (ADR 0007) · F2-03 painel/minissite · F2-04 estatísticas · F2-05 destaques identificados · F2-06 onboarding |
 | F3 Demanda | P2 | F3-01…08 catálogo, OCR, comparação, lista de compras, orçamentos, IA fundamentada, WhatsApp admin |
-| F4 Imersão | P3 | F4-01…06 3D opcional (ADR 0005), cupons/QR, fidelidade, clube |
+| F4 Imersão | P3 | F4-01 3D fotorrealista pago (só com orçamento) · F4-02 camadas da F1B-10 · F4-03…06 cupons/QR, fidelidade, clube (PRD v1.1; na v1.0: 3D opcional, ADR 0005) |
 | F5 Região | P3 | F5-01…05 cidade por configuração; 2ª cidade (Itamaraju ou Prado) |
 | F6 Nacional/White Label | P3 | F6-01…05 |
 | F7 Ecossistema | — | PRD complementar por módulo |

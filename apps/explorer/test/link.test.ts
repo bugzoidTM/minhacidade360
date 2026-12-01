@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { codificarVisao, decodificarVisao, type Visao } from '../src/link';
-import { lerRota } from '../src/rota';
+import { cidadeNoGuia, lerRota, linkDaVisao, perfilNoGuia } from '../src/rota';
 
 const visao: Visao = {
   lat: -17.53857,
@@ -28,7 +28,9 @@ describe('link compacto da visão (protocolo wire.js do God’s Eye View, tabela
   });
 
   it('modo 2D, sem camadas ocultas e sem empresa', () => {
-    const v = decodificarVisao(codificarVisao({ ...visao, modo: '2d', ocultas: [], empresa: null }));
+    const v = decodificarVisao(
+      codificarVisao({ ...visao, modo: '2d', ocultas: [], empresa: null }),
+    );
     expect(v).toMatchObject({ modo: '2d', ocultas: [], empresa: null });
   });
 
@@ -38,7 +40,7 @@ describe('link compacto da visão (protocolo wire.js do God’s Eye View, tabela
 
   it('link adulterado, truncado ou de outra versão cai na visão padrão (null)', () => {
     const codigo = codificarVisao(visao);
-    const trocado = (codigo[5] === 'A' ? 'B' : 'A');
+    const trocado = codigo[5] === 'A' ? 'B' : 'A';
     expect(decodificarVisao(codigo.slice(0, 5) + trocado + codigo.slice(6))).toBeNull();
     expect(decodificarVisao(codigo.slice(0, -3))).toBeNull();
     expect(decodificarVisao('')).toBeNull();
@@ -47,7 +49,9 @@ describe('link compacto da visão (protocolo wire.js do God’s Eye View, tabela
   });
 
   it('valores fora de faixa são limitados na ida (nunca geram link inválido)', () => {
-    const v = decodificarVisao(codificarVisao({ ...visao, lat: 123, alt: 5, pitch: 20, heading: -30 }));
+    const v = decodificarVisao(
+      codificarVisao({ ...visao, lat: 123, alt: 5, pitch: 20, heading: -30 }),
+    );
     expect(v).toMatchObject({ lat: 90, alt: 10, pitch: 0 });
     expect(v!.heading).toBeCloseTo(330, 1);
   });
@@ -61,16 +65,28 @@ describe('link compacto da visão (protocolo wire.js do God’s Eye View, tabela
   });
 });
 
-describe('rota do Explorer', () => {
-  const padrao = { uf: 'xx', cidade: 'explorer-demo' };
-  it('lê uf, cidade, visão, empresa e modo leve', () => {
+describe('rota do Explorer (mesmo padrão do guia: /{cidade})', () => {
+  const padrao = { cidade: 'explorer-demo' };
+  it('lê cidade, visão, empresa e modo leve', () => {
     const codigo = codificarVisao(visao);
-    const r = lerRota(new URL(`https://x/explorar/ba/teixeira-de-freitas?v=${codigo}&e=padaria-sol&leve=1`), padrao);
-    expect(r).toMatchObject({ uf: 'ba', cidade: 'teixeira-de-freitas', empresa: 'padaria-sol', leve: true });
+    const r = lerRota(
+      new URL(`https://x/explorar/teixeira-de-freitas?v=${codigo}&e=padaria-sol&leve=1`),
+      padrao,
+    );
+    expect(r).toMatchObject({ cidade: 'teixeira-de-freitas', empresa: 'padaria-sol', leve: true });
     expect(r.visao?.empresa).toBe(visao.empresa);
   });
   it('endereço inválido abre a cidade padrão; empresa inválida é ignorada', () => {
     const r = lerRota(new URL('https://x/explorar/BAHIA/../../etc?e=<x>&v=lixo'), padrao);
-    expect(r).toMatchObject({ uf: 'xx', cidade: 'explorer-demo', empresa: null, visao: null, leve: false });
+    expect(r).toMatchObject({ cidade: 'explorer-demo', empresa: null, visao: null, leve: false });
+  });
+  it('links para o guia seguem as rotas dele', () => {
+    expect(perfilNoGuia('teixeira-de-freitas', 'padaria-sol')).toBe(
+      '/teixeira-de-freitas/empresas/padaria-sol',
+    );
+    expect(cidadeNoGuia('teixeira-de-freitas')).toBe('/teixeira-de-freitas/mapa');
+    expect(linkDaVisao('https://a.b', 'teixeira-de-freitas', 'XYZ')).toBe(
+      'https://a.b/explorar/teixeira-de-freitas?v=XYZ',
+    );
   });
 });

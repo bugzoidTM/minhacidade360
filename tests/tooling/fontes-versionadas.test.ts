@@ -20,6 +20,9 @@ const GENERATED_DIRS = new Set([
   // relatórios e rastros de falha do E2E (Playwright)
   'apps/e2e/test-results',
   'apps/e2e/playwright-report',
+  // Explorer (F1B): arquivos do CesiumJS copiados do pacote e recorte de ruas baixado (scripts/preparar.mjs)
+  'apps/explorer/public/cesium',
+  'apps/explorer/.cache',
 ]);
 const GENERATED_FILES = new Set(['apps/web/next-env.d.ts']);
 const SOURCE = /\.(ts|tsx|mts|cts|mjs|cjs|js|sql|json|ya?ml|sh|css|md|html)$/;

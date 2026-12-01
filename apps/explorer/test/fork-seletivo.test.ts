@@ -34,8 +34,11 @@ describe('fork seletivo do God’s Eye View', () => {
 
   it('nenhum arquivo copiado importa pacote além do Cesium', () => {
     for (const arq of listar(join(vendor, 'src')).filter((a) => /\.m?js$/.test(a))) {
-      const externos = (especificadores(readFileSync(arq, 'utf8')) as string[]).filter((s) => !s.startsWith('.'));
-      for (const e of externos) expect(config.externasPermitidas, `${arq} importa ${e}`).toContain(e.split('/')[0]);
+      const externos = (especificadores(readFileSync(arq, 'utf8')) as string[]).filter(
+        (s) => !s.startsWith('.'),
+      );
+      for (const e of externos)
+        expect(config.externasPermitidas, `${arq} importa ${e}`).toContain(e.split('/')[0]);
     }
   });
 
@@ -48,7 +51,10 @@ describe('fork seletivo do God’s Eye View', () => {
       'src/voice/realtimeController.js',
       'src/data/local_data/telegeography_submarine_cables/x.json',
     ])
-      expect(config.vetos.some((v) => caminho.toLowerCase().includes(v.toLowerCase())), caminho).toBe(true);
+      expect(
+        config.vetos.some((v) => caminho.toLowerCase().includes(v.toLowerCase())),
+        caminho,
+      ).toBe(true);
   });
 
   it('o código do Explorer só usa o God’s Eye View pelo alias @gev (nunca caminho solto para vendor/src)', () => {

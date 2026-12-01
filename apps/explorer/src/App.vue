@@ -6,7 +6,12 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { ErroApi, api, type Categoria, type Cidade, type Perfil, type Pin } from './api';
-import { avaliarCapacidade, MOTIVO_TEXTO, movimentoReduzido, sinaisDoNavegador } from './capacidade';
+import {
+  avaliarCapacidade,
+  MOTIVO_TEXTO,
+  movimentoReduzido,
+  sinaisDoNavegador,
+} from './capacidade';
 import { CIDADE_PADRAO, CIDADES_DE_DEMONSTRACAO, RECORTE_DA_CIDADE } from './config';
 import { codificarVisao } from './link';
 import { cidadeNoGuia, lerRota, linkDaVisao } from './rota';
@@ -57,7 +62,8 @@ function medirTopo(el: Element | null) {
 }
 
 const pinSelecionado = computed(() => pins.value.find((p) => p.slug === selecionado.value) ?? null);
-const nomeCategoria = (slug: string | null) => categorias.value.find((c) => c.slug === slug)?.name ?? null;
+const nomeCategoria = (slug: string | null) =>
+  categorias.value.find((c) => c.slug === slug)?.name ?? null;
 
 function centroDosPins(lista: Pin[], c: Cidade): [number, number] {
   if (lista.length >= 3) {
@@ -157,7 +163,7 @@ function atualizarEndereco() {
   const codigo = codigoAtual();
   if (!codigo) return;
   const u = new URL(location.href);
-  u.pathname = `/explorar/${rota.uf}/${rota.cidade}`;
+  u.pathname = `/explorar/${rota.cidade}`;
   u.searchParams.set('v', codigo);
   u.searchParams.delete('e');
   history.replaceState(null, '', u.pathname + u.search);
@@ -166,7 +172,7 @@ function atualizarEndereco() {
 async function compartilhar() {
   const codigo = codigoAtual();
   if (!codigo) return;
-  const link = linkDaVisao(location.origin, rota.uf, rota.cidade, codigo);
+  const link = linkDaVisao(location.origin, rota.cidade, codigo);
   linkCopiado.value = link;
   try {
     await navigator.clipboard.writeText(link);
@@ -176,28 +182,52 @@ async function compartilhar() {
   }
 }
 
+/** Raio do detalhe do mapa-base: cobre as empresas com folga, entre ~1,3 e ~3,9 km (mais geometria = mais lento). */
+function raioDeDetalhe(lista: Pin[], [lon, lat]: [number, number]) {
+  const longe = lista.reduce(
+    (m, p) => Math.max(m, Math.abs(p.lng - lon), Math.abs(p.lat - lat)),
+    0,
+  );
+  return Math.min(0.035, Math.max(0.012, longe * 1.15 + 0.004));
+}
+
 async function montar3d(c: Cidade, lista: Pin[]) {
-  const [{ CenaCidade: Cena }, { carregarMapaBase }] = await Promise.all([
-    import('./cena/cena'),
-    import('./cena/mapaBase'),
-  ]);
+  const foco = centroDosPins(lista, c);
+  // O recorte de ruas começa a baixar JUNTO com o Cesium (em rede lenta, em série custava o dobro).
+  const recorte = RECORTE_DA_CIDADE[rota.cidade];
+  const dadosDoMapaBase = recorte
+    ? import('./cena/mapaBase').then((m) =>
+        m.carregarMapaBase(`/tiles/${recorte}.pmtiles`, foco, {
+          raioGraus: raioDeDetalhe(lista, foco),
+          signal: abortar.signal,
+        }),
+      )
+    : null;
+  dadosDoMapaBase?.catch(() => undefined); // tratado abaixo; evita aviso de promessa sem tratamento
+  const { CenaCidade: Cena } = await import('./cena/cena');
   if (!palco.value || !creditosCesium.value) return;
   try {
-    cena = new Cena(palco.value, creditosCesium.value, c, teste, {
-      aoSelecionar: (slug) => void abrirPerfil(slug),
-      aoTomarControle: () => (tourAtivo.value = false),
-      aoErro: (e) => {
-        console.error('Explorer: falha de renderização', e);
-        irParaLeve(MOTIVO_TEXTO.falha);
+    cena = new Cena(
+      palco.value,
+      creditosCesium.value,
+      c,
+      teste,
+      {
+        aoSelecionar: (slug) => void abrirPerfil(slug),
+        aoTomarControle: () => (tourAtivo.value = false),
+        aoErro: (e) => {
+          console.error('Explorer: falha de renderização', e);
+          irParaLeve(MOTIVO_TEXTO.falha);
+        },
       },
-    }, reduzir);
+      reduzir,
+    );
   } catch (e) {
     console.error('Explorer: o visualizador não abriu', e);
     irParaLeve(MOTIVO_TEXTO.falha);
     return;
   }
   if (import.meta.env.DEV) (window as unknown as { __cena: unknown }).__cena = cena;
-  const foco = centroDosPins(lista, c);
   const geral = cena.visaoGeral(foco);
   cena.desenharEmpresas(lista);
   cena.definirCategoriasOcultas(ocultas.value);
@@ -225,23 +255,52 @@ async function montar3d(c: Cidade, lista: Pin[]) {
     }
   }
 
-  const recorte = RECORTE_DA_CIDADE[rota.cidade];
-  if (!recorte) {
+  if (!dadosDoMapaBase) {
     mapaBase.value = 'ausente';
   } else {
-    carregarMapaBase(`/tiles/${recorte}.pmtiles`, foco, { signal: abortar.signal })
+    dadosDoMapaBase
       .then((dados) => {
         if (!cena) return;
         cena.desenharMapaBase(dados);
         mapaBase.value = 'ok';
-        Object.assign(diagnostico, { recorte: { ladrilhos: dados.ladrilhos, bytes: dados.bytes, vias: dados.vias.length, areas: dados.areas.length, predios: dados.predios.length } });
+        Object.assign(diagnostico, {
+          recorte: {
+            desdeNavegacaoRecebidoMs: Math.round(performance.now()),
+            ladrilhos: dados.ladrilhos,
+            bytes: dados.bytes,
+            vias: dados.vias.length,
+            areas: dados.areas.length,
+            predios: dados.predios.length,
+          },
+        });
       })
       .catch((e) => {
         console.warn('Explorer: sem o recorte de ruas', e);
         mapaBase.value = 'ausente';
       });
   }
+
+  // Aparelho que não aguenta o 3D (F1B-08): depois da abertura, se a média ficar abaixo de 8 quadros/s, oferece a
+  // versão leve. Não troca sozinho (a pessoa decide); o aviso fica no topo, com o link.
+  setTimeout(() => {
+    const amostras: number[] = [];
+    const t = setInterval(() => {
+      if (!cena) return clearInterval(t);
+      amostras.push(cena.fps);
+      if (amostras.length < 5) return;
+      clearInterval(t);
+      const media = amostras.reduce((a, b) => a + b, 0) / amostras.length;
+      Object.assign(diagnostico, { fpsMedioInicial: Math.round(media * 10) / 10 });
+      if (media < 8) lento.value = true;
+    }, 1000);
+  }, 6000);
 }
+const lento = ref(false);
+const linkLeve = computed(() => {
+  const u = new URL(location.href);
+  u.searchParams.set('leve', '1');
+  return u.pathname + u.search;
+});
 
 /** Diagnóstico para os testes e a medição de desempenho (nada pessoal). */
 const diagnostico: Record<string, unknown> = {};
@@ -312,7 +371,6 @@ onBeforeUnmount(() => {
   <TelaLeve
     v-if="estado === 'leve'"
     :motivo="motivoLeve"
-    :uf="rota.uf"
     :cidade="rota.cidade"
     :nome-cidade="cidade?.name ?? null"
     :pins="pins"
@@ -323,38 +381,64 @@ onBeforeUnmount(() => {
   <main v-else-if="estado === 'erro'" id="conteudo" class="erro">
     <h1>Explorer 3D</h1>
     <p role="alert">{{ erro }}</p>
-    <p><a class="botao primario" :href="cidadeNoGuia(rota.uf, rota.cidade)">Voltar ao guia</a></p>
+    <p><a class="botao primario" :href="cidadeNoGuia(rota.cidade)">Voltar ao guia</a></p>
   </main>
 
   <div v-else class="explorer" :style="{ '--altura-topo': `${alturaTopo}px` }">
-    <div ref="palco" class="palco" role="application" aria-label="Mapa 3D da cidade. Use a lista de empresas para navegar pelo teclado." />
+    <div
+      ref="palco"
+      class="palco"
+      role="application"
+      aria-label="Mapa 3D da cidade. Use a lista de empresas para navegar pelo teclado."
+    />
     <div ref="creditosCesium" class="visualmente-oculto" />
 
     <div :ref="(el) => medirTopo(el as Element | null)" class="pilha-topo">
-    <header class="topo painel">
-      <div class="marca">
-        <span class="nome">MinhaCidade360 <strong>Explorer</strong></span>
-        <h1 class="cidade">{{ cidade?.name ?? 'Carregando…' }}</h1>
-      </div>
-      <nav class="acoes" aria-label="Ações do Explorer">
-        <button type="button" class="botao" :aria-pressed="modo === '2d'" :disabled="estado !== '3d'" @click="alternarModo">
-          {{ modo === '3d' ? 'Ver em 2D' : 'Ver em 3D' }}
-        </button>
-        <button type="button" class="botao" :aria-pressed="tourAtivo" :disabled="!pins.length" @click="tour">
-          {{ tourAtivo ? 'Parar tour' : 'Tour da cidade' }}
-        </button>
-        <button type="button" class="botao" @click="compartilhar">Compartilhar visão</button>
-        <a class="botao" :href="cidadeNoGuia(rota.uf, rota.cidade)">Voltar ao guia</a>
-        <button type="button" class="botao so-celular" :aria-expanded="painelAberto" aria-controls="painel-camadas" @click="painelAberto = !painelAberto">
-          Camadas e lista
-        </button>
-      </nav>
-    </header>
+      <header class="topo painel">
+        <div class="marca">
+          <span class="nome">MinhaCidade360 <strong>Explorer</strong></span>
+          <h1 class="cidade">{{ cidade?.name ?? 'Carregando…' }}</h1>
+        </div>
+        <nav class="acoes" aria-label="Ações do Explorer">
+          <button
+            type="button"
+            class="botao"
+            :aria-pressed="modo === '2d'"
+            :disabled="estado !== '3d'"
+            @click="alternarModo"
+          >
+            {{ modo === '3d' ? 'Ver em 2D' : 'Ver em 3D' }}
+          </button>
+          <button
+            type="button"
+            class="botao"
+            :aria-pressed="tourAtivo"
+            :disabled="!pins.length"
+            @click="tour"
+          >
+            {{ tourAtivo ? 'Parar tour' : 'Tour da cidade' }}
+          </button>
+          <button type="button" class="botao" @click="compartilhar">Compartilhar visão</button>
+          <a class="botao" :href="cidadeNoGuia(rota.cidade)">Voltar ao guia</a>
+          <button
+            type="button"
+            class="botao so-celular"
+            :aria-expanded="painelAberto"
+            aria-controls="painel-camadas"
+            @click="painelAberto = !painelAberto"
+          >
+            Camadas e lista
+          </button>
+        </nav>
+      </header>
 
-    <p v-if="teste" class="faixa-teste" role="note">
-      <span class="selo-teste">DADO DE TESTE</span> Demonstração com empresas fictícias sobre o mapa de Teixeira de
-      Freitas. Nenhuma empresa real aparece aqui.
-    </p>
+      <p v-if="teste" class="faixa-teste" role="note">
+        <span class="selo-teste">DADO DE TESTE</span> Demonstração com empresas fictícias sobre o
+        mapa de Teixeira de Freitas. Nenhuma empresa real aparece aqui.
+      </p>
+      <p v-if="lento" class="faixa-lento" role="status">
+        A visão 3D está lenta neste aparelho. <a :href="linkLeve">Usar a versão leve</a>
+      </p>
     </div>
 
     <div id="painel-camadas" class="lateral" :class="{ aberto: painelAberto }" tabindex="-1">
@@ -381,16 +465,21 @@ onBeforeUnmount(() => {
         :carregando="perfilCarregando"
         :erro="perfilErro"
         :categoria="nomeCategoria(pinSelecionado.category)"
-        :uf="rota.uf"
         :cidade="rota.cidade"
         :teste="teste"
         @fechar="fecharCartao"
-        @aproximar="pinSelecionado && cena?.voarAteEmpresa(pinSelecionado.slug).then(atualizarEndereco)"
+        @aproximar="
+          pinSelecionado && cena?.voarAteEmpresa(pinSelecionado.slug).then(atualizarEndereco)
+        "
       />
       <div v-if="linkCopiado" class="link painel">
         <label>
           Link desta visão
-          <input :value="linkCopiado" readonly @focus="($event.target as HTMLInputElement).select()" />
+          <input
+            :value="linkCopiado"
+            readonly
+            @focus="($event.target as HTMLInputElement).select()"
+          />
         </label>
       </div>
       <p class="aviso" role="status" aria-live="polite">{{ aviso }}</p>
@@ -464,6 +553,14 @@ onBeforeUnmount(() => {
   font-size: 0.85rem;
   text-align: center;
 }
+.faixa-lento {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(10, 20, 36, 0.92);
+  border: 1px solid var(--destaque);
+  font-size: 0.85rem;
+}
 .lateral {
   position: absolute;
   top: var(--altura-topo, 150px);
@@ -519,6 +616,13 @@ onBeforeUnmount(() => {
   }
   .topo {
     padding: 6px 8px;
+    gap: 6px;
+  }
+  .cidade {
+    font-size: 0.95rem;
+  }
+  .marca .nome {
+    font-size: 0.7rem;
   }
   .acoes .botao {
     min-height: 36px;

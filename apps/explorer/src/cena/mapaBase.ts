@@ -113,8 +113,10 @@ export function extrair(
   });
   for (const camada of ['water', 'landuse']) {
     cada(camada, (f, g) => {
-      const tipo = TIPO_AREA[String(f.properties.kind)] ?? (camada === 'water' ? 'agua' : undefined);
-      if (!tipo || (!detalhado && tipo === 'verde')) return;
+      const tipo =
+        TIPO_AREA[String(f.properties.kind)] ?? (camada === 'water' ? 'agua' : undefined);
+      // Na visão ampla (z12) só a água: as quadras de lá repetiriam as do detalhe (z14) e custam caro de montar.
+      if (!tipo || (!detalhado && tipo !== 'agua')) return;
       for (const aneis of poligonos(g)) out.areas.push({ tipo, aneis });
     });
   }
@@ -148,29 +150,29 @@ export async function carregarMapaBase(
   ];
   const dados: DadosMapaBase = { vias: [], areas: [], predios: [], ladrilhos: 0, bytes: 0 };
   const pedidos: [number, number, number, boolean][] = [
-    ...ladrilhosDoRetangulo(tudo, 12).map(([x, y]) => [12, x, y, false] as [number, number, number, boolean]),
-    ...ladrilhosDoRetangulo(perto, 14).map(([x, y]) => [14, x, y, true] as [number, number, number, boolean]),
+    ...ladrilhosDoRetangulo(tudo, 12).map(
+      ([x, y]) => [12, x, y, false] as [number, number, number, boolean],
+    ),
+    ...ladrilhosDoRetangulo(perto, 14).map(
+      ([x, y]) => [14, x, y, true] as [number, number, number, boolean],
+    ),
   ];
-  // 6 por vez: o leitor faz pedidos HTTP de faixa (Range) no mesmo arquivo.
-  for (let i = 0; i < pedidos.length; i += 6) {
-    signal?.throwIfAborted();
-    const lote = await Promise.all(
-      pedidos.slice(i, i + 6).map(async ([z, x, y, detalhado]) => {
-        try {
-          const t = await arquivo.getZxy(z, x, y, signal);
-          return t ? { z, x, y, detalhado, data: t.data } : null;
-        } catch {
-          return null;
-        }
-      }),
-    );
-    for (const t of lote) {
-      if (!t) continue;
+  // Todos os pedidos de uma vez (o navegador enfileira; com HTTP/2 vão juntos) e cada ladrilho é decodificado assim
+  // que chega — sem esperar "lotes" (em rede lenta a espera por lote dominava o tempo).
+  await Promise.all(
+    pedidos.map(async ([z, x, y, detalhado]) => {
+      let t;
+      try {
+        t = await arquivo.getZxy(z, x, y, signal);
+      } catch {
+        return;
+      }
+      if (!t || signal?.aborted) return;
       dados.ladrilhos++;
       dados.bytes += t.data.byteLength;
-      const vt = new VectorTile(new PbfReader(new Uint8Array(t.data)));
-      extrair(vt, t.x, t.y, t.z, t.detalhado, dados);
-    }
-  }
+      extrair(new VectorTile(new PbfReader(new Uint8Array(t.data))), x, y, z, detalhado, dados);
+    }),
+  );
+  signal?.throwIfAborted();
   return dados;
 }

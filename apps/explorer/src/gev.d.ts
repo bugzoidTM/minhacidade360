@@ -126,4 +126,3 @@ declare module '@gev/share/wire.js' {
   }
   export function asciiText(bytes: Uint8Array): string;
 }
-

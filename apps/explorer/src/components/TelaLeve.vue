@@ -9,7 +9,6 @@ import { cidadeNoGuia, perfilNoGuia } from '../rota';
 
 const props = defineProps<{
   motivo: string;
-  uf: string;
   cidade: string;
   nomeCidade: string | null;
   pins: Pin[];
@@ -17,7 +16,9 @@ const props = defineProps<{
   teste: boolean;
 }>();
 const nomes = computed(() => new Map(props.categorias.map((c) => [c.slug, c.name])));
-const ordenados = computed(() => [...props.pins].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+const ordenados = computed(() =>
+  [...props.pins].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+);
 const tentar3d = computed(() => {
   const u = new URL(location.href);
   u.searchParams.delete('leve');
@@ -31,15 +32,17 @@ const tentar3d = computed(() => {
     <p class="motivo" role="status">{{ motivo }}</p>
     <p>Tudo o que o Explorer mostra também está no guia, que funciona em qualquer aparelho:</p>
     <p class="acoes">
-      <a class="botao primario" :href="cidadeNoGuia(uf, cidade)">Abrir o mapa e a lista no guia</a>
+      <a class="botao primario" :href="cidadeNoGuia(cidade)">Abrir o mapa e a lista no guia</a>
       <a class="botao" :href="tentar3d">Tentar a visão 3D mesmo assim</a>
     </p>
     <section v-if="ordenados.length" aria-labelledby="titulo-lista-leve">
       <h2 id="titulo-lista-leve">Empresas ({{ ordenados.length }})</h2>
-      <p v-if="teste"><span class="selo-teste">DADO DE TESTE</span> Empresas fictícias de demonstração.</p>
+      <p v-if="teste">
+        <span class="selo-teste">DADO DE TESTE</span> Empresas fictícias de demonstração.
+      </p>
       <ul>
         <li v-for="p in ordenados" :key="p.slug">
-          <a :href="perfilNoGuia(uf, cidade, p.slug)">{{ p.name }}</a>
+          <a :href="perfilNoGuia(cidade, p.slug)">{{ p.name }}</a>
           <span> — {{ nomes.get(p.category ?? '') ?? 'Sem categoria' }}</span>
         </li>
       </ul>

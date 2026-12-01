@@ -29,8 +29,9 @@ const mit = licencaGev.split('\n---')[0]?.trim() ?? licencaGev;
       <li>{{ ATRIBUICAO.ceu }}.</li>
       <li>Renderização: CesiumJS (Apache-2.0). Interface: Vue (MIT).</li>
       <li>
-        {{ ATRIBUICAO.gev }}: visualizador do globo, céu estrelado, diretor de câmera e formato do link compacto.
-        O MinhaCidade360 Explorer não é um produto do God's Eye View nem é endossado pelos seus autores.
+        {{ ATRIBUICAO.gev }}: visualizador do globo, céu estrelado, diretor de câmera e formato do
+        link compacto. O MinhaCidade360 Explorer não é um produto do God's Eye View nem é endossado
+        pelos seus autores.
       </li>
       <li>Prédios sem altura no OpenStreetMap aparecem com altura estimada (6 m).</li>
     </ul>

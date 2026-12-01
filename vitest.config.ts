@@ -77,7 +77,11 @@ export default defineConfig({
         // Explorer (F1B): só as partes puras (link, rota, aparelho, roteiro de câmera, fork seletivo). A cena 3D é
         // testada no navegador (apps/e2e/tests/10-explorer.spec.ts).
         resolve: {
-          alias: { '@gev': fileURLToPath(new URL('./apps/explorer/vendor/gods-eye-view/src', import.meta.url)) },
+          alias: {
+            '@gev': fileURLToPath(
+              new URL('./apps/explorer/vendor/gods-eye-view/src', import.meta.url),
+            ),
+          },
         },
         test: {
           name: 'explorer',

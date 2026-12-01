@@ -212,23 +212,103 @@ const demoId = (
   )
 )[0]!.id;
 const DEMO: [categoria: string, nomes: string[]][] = [
-  ['alimentacao', ['Padaria Fictícia Sol', 'Lanchonete Fictícia Ponto', 'Restaurante Fictício Sabor', 'Açaí Fictício Tropical']],
-  ['supermercados', ['Mercado Fictício Central', 'Supermercado Fictício Bairro', 'Mercearia Fictícia Esquina', 'Hortifruti Fictício Verde']],
-  ['farmacias-e-saude', ['Farmácia Fictícia Vida', 'Drogaria Fictícia Popular', 'Clínica Fictícia Bem-Estar', 'Ótica Fictícia Visão']],
-  ['oficinas-e-autopecas', ['Oficina Fictícia Motor', 'Autopeças Fictícias Rota', 'Borracharia Fictícia Roda', 'Funilaria Fictícia Brilho']],
-  ['construcao', ['Material de Construção Fictício Base', 'Madeireira Fictícia Ipê', 'Vidraçaria Fictícia Cristal', 'Elétrica Fictícia Luz']],
-  ['servicos-domesticos-e-tecnicos', ['Chaveiro Fictício Rápido', 'Assistência Técnica Fictícia', 'Lavanderia Fictícia Limpa', 'Dedetizadora Fictícia']],
-  ['vestuario', ['Loja Fictícia Moda', 'Calçados Fictícios Passo', 'Boutique Fictícia Estilo', 'Uniformes Fictícios']],
-  ['beleza', ['Salão Fictício Charme', 'Barbearia Fictícia Navalha', 'Estética Fictícia Pele', 'Manicure Fictícia Cor']],
-  ['hospedagem', ['Hotel Fictício Centro', 'Pousada Fictícia Brisa', 'Hostel Fictício Viajante', 'Hotel Fictício Rodoviária']],
-  ['comercio-geral', ['Papelaria Fictícia Letra', 'Loja de Variedades Fictícia', 'Pet Shop Fictício Amigo', 'Floricultura Fictícia Jardim']],
+  [
+    'alimentacao',
+    [
+      'Padaria Fictícia Sol',
+      'Lanchonete Fictícia Ponto',
+      'Restaurante Fictício Sabor',
+      'Açaí Fictício Tropical',
+    ],
+  ],
+  [
+    'supermercados',
+    [
+      'Mercado Fictício Central',
+      'Supermercado Fictício Bairro',
+      'Mercearia Fictícia Esquina',
+      'Hortifruti Fictício Verde',
+    ],
+  ],
+  [
+    'farmacias-e-saude',
+    [
+      'Farmácia Fictícia Vida',
+      'Drogaria Fictícia Popular',
+      'Clínica Fictícia Bem-Estar',
+      'Ótica Fictícia Visão',
+    ],
+  ],
+  [
+    'oficinas-e-autopecas',
+    [
+      'Oficina Fictícia Motor',
+      'Autopeças Fictícias Rota',
+      'Borracharia Fictícia Roda',
+      'Funilaria Fictícia Brilho',
+    ],
+  ],
+  [
+    'construcao',
+    [
+      'Material de Construção Fictício Base',
+      'Madeireira Fictícia Ipê',
+      'Vidraçaria Fictícia Cristal',
+      'Elétrica Fictícia Luz',
+    ],
+  ],
+  [
+    'servicos-domesticos-e-tecnicos',
+    [
+      'Chaveiro Fictício Rápido',
+      'Assistência Técnica Fictícia',
+      'Lavanderia Fictícia Limpa',
+      'Dedetizadora Fictícia',
+    ],
+  ],
+  [
+    'vestuario',
+    [
+      'Loja Fictícia Moda',
+      'Calçados Fictícios Passo',
+      'Boutique Fictícia Estilo',
+      'Uniformes Fictícios',
+    ],
+  ],
+  [
+    'beleza',
+    [
+      'Salão Fictício Charme',
+      'Barbearia Fictícia Navalha',
+      'Estética Fictícia Pele',
+      'Manicure Fictícia Cor',
+    ],
+  ],
+  [
+    'hospedagem',
+    [
+      'Hotel Fictício Centro',
+      'Pousada Fictícia Brisa',
+      'Hostel Fictício Viajante',
+      'Hotel Fictício Rodoviária',
+    ],
+  ],
+  [
+    'comercio-geral',
+    [
+      'Papelaria Fictícia Letra',
+      'Loja de Variedades Fictícia',
+      'Pet Shop Fictício Amigo',
+      'Floricultura Fictícia Jardim',
+    ],
+  ],
 ];
-// Pontos espalhados (determinísticos) num raio de ~2,5 km do centro urbano; 1 em 5 com localização aproximada.
+// Pontos espalhados (determinísticos) num raio de ~1,7 km do centro urbano; 1 em 5 com localização aproximada.
 let n = 0;
 for (const [categoria, nomes] of DEMO) {
   for (const nome of nomes) {
     const ang = n * 2.399963; // ângulo áureo: espalha sem amontoar
-    const raio = 0.004 + 0.021 * Math.sqrt((n + 0.5) / 40);
+    const raio = 0.003 + 0.013 * Math.sqrt((n + 0.5) / 40);
     const lng = -39.7419 + raio * Math.cos(ang) * 1.05;
     const lat = -17.5395 + raio * Math.sin(ang);
     const slug = `demo-${n + 1}-${nome
@@ -236,7 +316,9 @@ for (const [categoria, nomes] of DEMO) {
       .replace(/[̀-ͯ]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')}`.slice(0, 70).replace(/-$/, '');
+      .replace(/(^-|-$)/g, '')}`
+      .slice(0, 70)
+      .replace(/-$/, '');
     const id = (
       await sql(
         `INSERT INTO mc.businesses (city_id, name, slug, status, source) VALUES ($1, $2, $3, 'importado', 'sintetico') RETURNING id`,

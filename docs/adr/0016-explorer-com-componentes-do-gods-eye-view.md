@@ -67,6 +67,31 @@ Fatos novos (30/11/2026, detalhes em `docs/poc/explorer-gev-levantamento.md`):
 **Recomendação: B.** Aproveita o código de verdade, mantém fora o que o PRD veta e o que não é comercial, e a troca para A
 fica barata (mudar o *alias* de `vendor/gods-eye-view` para o pacote) se um dia o GEV publicar versões estáveis.
 
+## Resultado da prova de conceito (30/11/2026)
+
+Feita na branch isolada, com a cidade FICTÍCIA `explorer-demo` da API local (limite real do IBGE de Teixeira de
+Freitas, 40 empresas inventadas em 10 categorias, todas rotuladas "DADO DE TESTE"). Detalhes:
+`docs/poc/explorer-gev-levantamento.md` (inventário e matriz) e `docs/qa/explorer/README.md` (medições e capturas).
+
+- **Rota:** `/explorar/{cidade}` (+ `?e={empresa}`, `?v={visão}`, `?leve=1`), no padrão que o guia implementou
+  (`/{cidade}`, `/{cidade}/mapa`, `/{cidade}/empresas/{slug}`). O guia mostra "Ver no Explorer 3D" no mapa e no perfil
+  só nas cidades de `MC_EXPLORER_CIDADES` (vazio = Fase 1 intacta).
+- **Do GEV, sem alteração:** 42 arquivos (visualizador, céu, diretor de câmera, `wire.js`) — só `cesium` como
+  dependência. Entrada de cliques, camadas, efeitos e marcadores do original **não** entraram: dependem do adaptador de
+  renderização dele (94–128 módulos) e dos estilos com nomes de vigilância.
+- **Tamanho:** casca do Explorer 37 KB comprimidos; cena (Cesium + GEV) 1,34 MB comprimidos, baixada só no 3D; modo
+  leve 52 KB. O GEV original: 21,6 MB de JS, maiores pedaços 1,84 + 1,85 MB comprimidos.
+- **Cesium 1.138.0 fixado** (o mesmo do lockfile do GEV) com `pnpm.overrides` de `@cesium/widgets` 14.3.0 e
+  `@cesium/engine` 22.3.0: sem isso o pnpm instala dois motores e o céu do GEV quebra.
+- **CSP sem `'unsafe-eval'`:** o Knockout dos widgets do Cesium usa `eval` quando vira módulo; o build troca só essa
+  expressão (plugin `knockoutSemEval`). A CSP do preview é a de produção e o E2E roda sob ela.
+- **Testes:** 21 unitários (link, rota, aparelho, roteiro de câmera validado pelo validador do GEV, fork seletivo) +
+  E2E em desktop e celular (abertura, lista → voo → cartão, link compartilhado e adulterado, 2D/3D, tour, modo leve
+  sem baixar o Cesium, acessibilidade WCAG A/AA, nenhuma requisição para fora da nossa origem, link do guia).
+- **Desempenho:** bom em desktop com GPU integrada; em celular de entrada o primeiro acesso é pesado (o Cesium sozinho
+  são 1,34 MB comprimidos e o mapa-base é montado no aparelho). Aparelho sem aceleração gráfica recebe o aviso para a
+  versão leve. Números e propostas de otimização no relatório de QA.
+
 ## Consequências
 
 - Mais um serviço estático no stack (`mc360_explorer`, poucos MB de RAM); build do Explorer no mesmo `verify` e no CI.

@@ -58,7 +58,9 @@ export function cenaDeVoo(de: Pose, para: Pose, durationSec: number, holdSec = 0
 export function cenaDoTour(visaoGeral: Pose, pins: Pin[]): Scene {
   const escolhidos: Pin[] = [];
   const vistas = new Set<string>();
-  for (const p of [...pins].sort((a, b) => (a.precision === 'exata' ? -1 : 1) - (b.precision === 'exata' ? -1 : 1))) {
+  for (const p of [...pins].sort(
+    (a, b) => (a.precision === 'exata' ? -1 : 1) - (b.precision === 'exata' ? -1 : 1),
+  )) {
     const cat = p.category ?? '-';
     if (vistas.has(cat)) continue;
     vistas.add(cat);
@@ -83,7 +85,10 @@ export function cenaDoTour(visaoGeral: Pose, pins: Pin[]): Scene {
       durationSec: 4,
       holdSec: 3,
       camera: { anchorId: `e-${p.slug}`, ...orientacao(pose) },
-      move: { from: { anchorId: anterior.id, ...orientacao(anterior.pose) }, easing: 'cubic-in-out' },
+      move: {
+        from: { anchorId: anterior.id, ...orientacao(anterior.pose) },
+        easing: 'cubic-in-out',
+      },
     });
     anterior = { id: `e-${p.slug}`, pose };
   });
@@ -110,4 +115,3 @@ export const distanciaKm = (a: Pose, b: Pose) => {
   const dLon = (b.lon - a.lon) * 111.32 * Math.cos(rad((a.lat + b.lat) / 2));
   return Math.hypot(dLat, dLon, (b.alt - a.alt) / 1000);
 };
-

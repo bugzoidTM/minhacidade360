@@ -3,10 +3,7 @@
  */
 
 /** Cidade aberta quando o endereço não traz uma (dev/demonstração). */
-export const CIDADE_PADRAO = {
-  uf: import.meta.env.VITE_MC_UF ?? 'xx',
-  cidade: import.meta.env.VITE_MC_CIDADE ?? 'explorer-demo',
-};
+export const CIDADE_PADRAO = { cidade: import.meta.env.VITE_MC_CIDADE ?? 'explorer-demo' };
 
 /**
  * Cidades FICTÍCIAS de demonstração: todo marcador delas é "DADO DE TESTE" (PRD: nenhum dado sintético aparece como

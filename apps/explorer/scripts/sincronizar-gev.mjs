@@ -14,7 +14,15 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -56,7 +64,9 @@ function fecho(clone) {
       if (spec.startsWith('.')) {
         fila.push(posix.normalize(posix.join(posix.dirname(atual), spec)));
       } else {
-        const pacote = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
+        const pacote = spec.startsWith('@')
+          ? spec.split('/').slice(0, 2).join('/')
+          : spec.split('/')[0];
         if (!config.externasPermitidas.includes(pacote))
           throw new Error(`${atual} importa o pacote "${spec}", fora de externasPermitidas`);
         externas.add(pacote);
@@ -69,7 +79,9 @@ function fecho(clone) {
 function listar(pasta, base = pasta) {
   return readdirSync(pasta).flatMap((nome) => {
     const abs = join(pasta, nome);
-    return statSync(abs).isDirectory() ? listar(abs, base) : [relative(base, abs).split('\\').join('/')];
+    return statSync(abs).isDirectory()
+      ? listar(abs, base)
+      : [relative(base, abs).split('\\').join('/')];
   });
 }
 
@@ -100,7 +112,9 @@ function sincronizar(clone) {
     arquivos: hashes,
   };
   writeFileSync(manifestoPath, `${JSON.stringify(manifesto, null, 2)}\n`);
-  console.log(`ok: ${todos.length} arquivos do commit ${config.commit.slice(0, 7)} (externas: ${externas.join(', ') || 'nenhuma'})`);
+  console.log(
+    `ok: ${todos.length} arquivos do commit ${config.commit.slice(0, 7)} (externas: ${externas.join(', ') || 'nenhuma'})`,
+  );
 }
 
 /** Confere vendor/ contra o manifesto e a configuração. Devolve a lista de problemas (vazia = ok). */
@@ -123,7 +137,8 @@ export function verificar() {
   }
   if (!('LICENSE' in manifesto.arquivos)) problemas.push('LICENSE do original ausente');
   for (const ext of manifesto.externas)
-    if (!config.externasPermitidas.includes(ext)) problemas.push(`pacote externo não permitido: ${ext}`);
+    if (!config.externasPermitidas.includes(ext))
+      problemas.push(`pacote externo não permitido: ${ext}`);
   return problemas;
 }
 

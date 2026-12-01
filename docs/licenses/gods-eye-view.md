@@ -1,5 +1,10 @@
 # God's Eye View — análise de licença e reaproveitamento
 
+> **Atualização 30/11/2026 (proposta, branch isolada):** o código foi baixado, executado localmente e auditado no
+> commit `92c28bf`; a proposta da ADR 0016 reaproveita 42 arquivos por **fork seletivo** (visualizador, céu, diretor de
+> câmera, link compacto). Inventário, matriz de licenças e achados: `docs/poc/explorer-gev-levantamento.md`. O texto
+> abaixo é a leitura original de 28/11, mantida como registro.
+
 **Leitura de 28/11/2026** (páginas web; **nenhum código foi baixado nem executado**). Repositório:
 `github.com/bilawalsidhu/gods-eye-view`. Não é parecer jurídico.
 

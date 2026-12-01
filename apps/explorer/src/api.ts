@@ -28,8 +28,7 @@ async function obter<T>(caminho: string, signal?: AbortSignal): Promise<T> {
 }
 
 export const api = {
-  cidade: (cidade: string, signal?: AbortSignal) =>
-    obter<PublicCity>(`/cities/${cidade}`, signal),
+  cidade: (cidade: string, signal?: AbortSignal) => obter<PublicCity>(`/cities/${cidade}`, signal),
   limite: (cidade: string, signal?: AbortSignal) =>
     obter<CityBoundaryResponse>(`/cities/${cidade}/boundary`, signal),
   categorias: (cidade: string, signal?: AbortSignal) =>

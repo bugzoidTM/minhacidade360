@@ -7,13 +7,8 @@
     "src/director/playback.js",
     "src/share/wire.js"
   ],
-  "extras": [
-    "LICENSE",
-    "src/data/local_data/sky/README.md"
-  ],
-  "externasPermitidas": [
-    "cesium"
-  ],
+  "extras": ["LICENSE", "src/data/local_data/sky/README.md"],
+  "externasPermitidas": ["cesium"],
   "vetos": [
     "cctv",
     "alpr",

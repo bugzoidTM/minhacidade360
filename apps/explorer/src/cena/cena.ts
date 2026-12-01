@@ -63,7 +63,16 @@ export class CenaCidade {
   private quadros = 0;
   private inicioQuadros = performance.now();
   private fpsMedido = 0;
-  readonly metricas = { cenaCriadaMs: 0, primeiroQuadroMs: 0, ladrilhosProntosMs: 0, mapaBaseMs: 0 };
+  /** *Ms = desde a criação da cena; desdeNavegacao* = desde o início do carregamento da página. */
+  readonly metricas = {
+    cenaCriadaMs: 0,
+    primeiroQuadroMs: 0,
+    desdeNavegacaoPrimeiroQuadroMs: 0,
+    ladrilhosProntosMs: 0,
+    mapaBaseMs: 0,
+    /** Ruas, quadras e prédios desenhados (geometria montada nos workers do Cesium). */
+    desdeNavegacaoMapaBaseVisivelMs: 0,
+  };
 
   constructor(
     container: HTMLElement,
@@ -74,7 +83,11 @@ export class CenaCidade {
     private readonly reduzirMovimento: boolean,
   ) {
     const t0 = performance.now();
-    this.viewer = createApplicationViewer({ container, creditContainer: creditos, showRenderLoopErrors: false });
+    this.viewer = createApplicationViewer({
+      container,
+      creditContainer: creditos,
+      showRenderLoopErrors: false,
+    });
     const { scene } = this.viewer;
     // O original desliga o globo (ele usa os prédios fotorrealistas do Google). Aqui o globo é o chão: Natural Earth II
     // embutida no CesiumJS + nosso mapa vetorial. Nada de Esri, ion ou terreno de terceiros (elipsoide).
@@ -116,6 +129,7 @@ export class CenaCidade {
       backgroundColor: Cesium.Color.fromCssColorString('rgba(5,12,24,0.86)'),
       backgroundPadding: new Cesium.Cartesian2(8, 5),
       verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+      horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
       pixelOffset: new Cesium.Cartesian2(0, -16),
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
@@ -128,9 +142,16 @@ export class CenaCidade {
       if (primeiro) {
         primeiro = false;
         this.metricas.primeiroQuadroMs = Math.round(agora - t0);
+        this.metricas.desdeNavegacaoPrimeiroQuadroMs = Math.round(agora);
       }
       if (!this.metricas.ladrilhosProntosMs && scene.globe.tilesLoaded)
         this.metricas.ladrilhosProntosMs = Math.round(agora - t0);
+      if (
+        !this.metricas.desdeNavegacaoMapaBaseVisivelMs &&
+        this.mapaBase.length &&
+        this.mapaBase.every((p) => p.ready)
+      )
+        this.metricas.desdeNavegacaoMapaBaseVisivelMs = Math.round(agora);
       if (agora - this.inicioQuadros >= 1000) {
         this.fpsMedido = (this.quadros * 1000) / (agora - this.inicioQuadros);
         this.quadros = 0;
@@ -178,13 +199,17 @@ export class CenaCidade {
   desenharLimite(limite: Limite) {
     const g = limite.geometry;
     const poligonos = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates) as Lnglat[][][];
-    const linhas = this.viewer.scene.primitives.add(new Cesium.PolylineCollection()) as Cesium.PolylineCollection;
+    const linhas = this.viewer.scene.primitives.add(
+      new Cesium.PolylineCollection(),
+    ) as Cesium.PolylineCollection;
     const paredes: Cesium.GeometryInstance[] = [];
     for (const poligono of poligonos) {
       const anel = poligono[0];
       if (!anel || anel.length < 4) continue;
       linhas.add({
-        positions: Cesium.Cartesian3.fromDegreesArrayHeights(anel.flatMap(([lo, la]) => [lo, la, 8])),
+        positions: Cesium.Cartesian3.fromDegreesArrayHeights(
+          anel.flatMap(([lo, la]) => [lo, la, 8]),
+        ),
         width: 4,
         material: Cesium.Material.fromType('PolylineGlow', {
           color: Cesium.Color.fromCssColorString('#4fe3ff'),
@@ -218,33 +243,45 @@ export class CenaCidade {
   desenharMapaBase(d: DadosMapaBase) {
     const t0 = performance.now();
     const cor = (css: string, a: number) =>
-      Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(css).withAlpha(a));
+      Cesium.ColorGeometryInstanceAttribute.fromColor(
+        Cesium.Color.fromCssColorString(css).withAlpha(a),
+      );
     const ESTILO_VIA = {
       principal: { largura: 2.6, cor: '#58c9e6', alfa: 0.95, altura: 2 },
       local: { largura: 1.2, cor: '#3b7aa3', alfa: 0.85, altura: 1.5 },
       caminho: { largura: 1, cor: '#2c536b', alfa: 0.7, altura: 1 },
     } as const;
+    // Vias principais: linha larga (PolylineGeometry). Ruas locais e caminhos (a imensa maioria): linha simples de
+    // 1 px (SimplePolylineGeometry) — bem mais barata de montar nos workers, o que pesa muito em celular.
     for (const classe of ['caminho', 'local', 'principal'] as const) {
       const e = ESTILO_VIA[classe];
+      const larga = classe === 'principal';
       const inst = d.vias
         .filter((v) => v.classe === classe)
-        .map(
-          (v) =>
-            new Cesium.GeometryInstance({
-              geometry: new Cesium.PolylineGeometry({
-                positions: Cesium.Cartesian3.fromDegreesArrayHeights(
-                  v.pontos.flatMap(([lo, la]) => [lo, la, e.altura]),
-                ),
-                width: e.largura,
-                vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
-              }),
-              attributes: { color: cor(e.cor, e.alfa) },
-            }),
-        );
+        .map((v) => {
+          const positions = Cesium.Cartesian3.fromDegreesArrayHeights(
+            v.pontos.flatMap(([lo, la]) => [lo, la, e.altura]),
+          );
+          return new Cesium.GeometryInstance({
+            geometry: larga
+              ? new Cesium.PolylineGeometry({
+                  positions,
+                  width: e.largura,
+                  vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
+                })
+              : new Cesium.SimplePolylineGeometry({ positions }),
+            attributes: { color: cor(e.cor, e.alfa) },
+          });
+        });
       if (inst.length)
         this.mapaBase.push(
           this.viewer.scene.primitives.add(
-            new Cesium.Primitive({ geometryInstances: inst, appearance: new Cesium.PolylineColorAppearance() }),
+            new Cesium.Primitive({
+              geometryInstances: inst,
+              appearance: larga
+                ? new Cesium.PolylineColorAppearance()
+                : new Cesium.PerInstanceColorAppearance({ flat: true, translucent: true }),
+            }),
           ),
         );
     }
@@ -257,7 +294,9 @@ export class CenaCidade {
     const hierarquia = (aneis: Lnglat[][]) =>
       new Cesium.PolygonHierarchy(
         Cesium.Cartesian3.fromDegreesArray(aneis[0]!.flat()),
-        aneis.slice(1).map((h) => new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(h.flat()))),
+        aneis
+          .slice(1)
+          .map((h) => new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(h.flat()))),
       );
     const areas = d.areas
       .filter((a) => a.aneis[0] && a.aneis[0].length >= 4)
@@ -305,7 +344,8 @@ export class CenaCidade {
         ),
       );
     // Marcadores por cima de tudo: os primitivos novos foram para o fim da lista.
-    for (const c of [this.feixes, this.pontos, this.rotulos]) this.viewer.scene.primitives.raiseToTop(c);
+    for (const c of [this.feixes, this.pontos, this.rotulos])
+      this.viewer.scene.primitives.raiseToTop(c);
     this.metricas.mapaBaseMs = Math.round(performance.now() - t0);
   }
 
@@ -329,7 +369,14 @@ export class CenaCidade {
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       });
       const feixe = this.feixes.add({
-        positions: Cesium.Cartesian3.fromDegreesArrayHeights([pin.lng, pin.lat, 0, pin.lng, pin.lat, ALTURA_MARCADOR]),
+        positions: Cesium.Cartesian3.fromDegreesArrayHeights([
+          pin.lng,
+          pin.lat,
+          0,
+          pin.lng,
+          pin.lat,
+          ALTURA_MARCADOR,
+        ]),
         width: 1.5,
         material: Cesium.Material.fromType('Color', { color: c.withAlpha(0.55) }),
       });
@@ -345,7 +392,8 @@ export class CenaCidade {
       ponto.show = vis;
       feixe.show = vis;
     }
-    if (this.selecionado && !this.marcadores.get(this.selecionado)?.ponto.show) this.selecionar(null);
+    if (this.selecionado && !this.marcadores.get(this.selecionado)?.ponto.show)
+      this.selecionar(null);
     this.atualizarRotulo();
   }
 
@@ -437,8 +485,13 @@ export class CenaCidade {
       if (!centro) return;
       const ponto: Lnglat = [graus(centro.longitude), graus(centro.latitude)];
       if (modo === '2d')
-        camera.setView({ destination: Cesium.Cartesian3.fromDegrees(ponto[0], ponto[1], Math.max(600, distancia)) });
-      else this.aplicarPose(poseOlhandoPara(ponto, { alt: Math.max(300, distancia * 0.74), heading: 0, pitch: -48 }));
+        camera.setView({
+          destination: Cesium.Cartesian3.fromDegrees(ponto[0], ponto[1], Math.max(600, distancia)),
+        });
+      else
+        this.aplicarPose(
+          poseOlhandoPara(ponto, { alt: Math.max(300, distancia * 0.74), heading: 0, pitch: -48 }),
+        );
     });
     const duracao = this.reduzirMovimento ? 0 : 1.2;
     if (modo === '2d') scene.morphTo2D(duracao);
@@ -548,7 +601,11 @@ export class CenaCidade {
     if (!m) return Promise.resolve();
     const atual = this.poseAtual();
     return this.voarPara(
-      poseOlhandoPara([m.pin.lng, m.pin.lat], { alt: 300, heading: atual.heading || 0, pitch: -35 }),
+      poseOlhandoPara([m.pin.lng, m.pin.lat], {
+        alt: 300,
+        heading: atual.heading || 0,
+        pitch: -35,
+      }),
       2.6,
     );
   }
@@ -561,7 +618,10 @@ export class CenaCidade {
   }
 
   get quantidade() {
-    return { marcadores: this.marcadores.size, visiveis: [...this.marcadores.values()].filter((m) => m.ponto.show).length };
+    return {
+      marcadores: this.marcadores.size,
+      visiveis: [...this.marcadores.values()].filter((m) => m.ponto.show).length,
+    };
   }
 
   get nomeDaCidade() {

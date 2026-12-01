@@ -14,6 +14,10 @@ export default tseslint.config(
       '**/next-env.d.ts',
       'data/**',
       '**/public/vendor/**',
+      // Explorer (F1B): cópia sem alteração do God's Eye View e arquivos do Cesium copiados no build
+      'apps/explorer/vendor/**',
+      'apps/explorer/public/cesium/**',
+      'apps/explorer/.cache/**',
       'docs/**',
     ],
   },
