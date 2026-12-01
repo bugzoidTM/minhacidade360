@@ -219,7 +219,7 @@ export function ProfileEditor({ city, slug }: { city: string; slug: string }) {
         <ModerationPanel data={data} base={base} onChanged={() => void load()} />
       )}
       {data.access === 'moderacao' && data.core && (
-        <CoreEditor core={data.core} base={base} onSaved={() => void load()} />
+        <CoreEditor core={data.core} base={base} city={city} onSaved={() => void load()} />
       )}
       {locked && (
         <Alert kind="aviso" title="Perfil fora do ar">

@@ -19,7 +19,16 @@ import { createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path';
 import { createPgExecutor, runInSession } from '@mc360/db';
 import pg from 'pg';
+import {
+  enriquecerCandidatos,
+  LISTA_PADRAO,
+  resumirEnriquecimento,
+  resumoEmMarkdown,
+} from './enriquecer';
+import { carregarCnes } from './fonte-oficial';
+import { carregarIndiceDoRecorte } from './geocodificador';
 import { persistPipelineResult, type PersistSource } from './persist';
+import { persistirEnriquecimento } from './persistir-enriquecimento';
 import { runPipeline, type PipelineConfig } from './pipeline';
 import { type ByteSource } from './rfb-parse';
 import { bufferSource } from './rfb-parse';
@@ -143,6 +152,60 @@ async function importar(args: string[]): Promise<void> {
   }
 }
 
+/**
+ * Enriquecimento (Etapa 2): sugestões por candidato + lista curta + resumo só com contagens.
+ *   enriquecer --municipio <RFB> --versao 2026-11 --est ... --emp ... --simples ... --tiles <recorte.pmtiles>
+ *              --out <dir> [--hoje AAAA-MM-DD] [--lista 500] [--oficial-cnes <coleta-cnes.json>]
+ *              [--gravar --cidade <IBGE>]   (grava as SUGESTÕES no banco; nada é publicado)
+ * Os registros por empresa (enriquecimento.ndjson) contêm dados de empresas: ficam na VPS, fora do Git.
+ */
+async function enriquecer(
+  args: string[],
+  out: string,
+  result: Awaited<ReturnType<typeof runPipeline>>,
+  config: PipelineConfig,
+): Promise<void> {
+  const tiles = flagValues(args, '--tiles')[0];
+  const indice = tiles ? await carregarIndiceDoRecorte(tiles) : null;
+  if (indice) console.log(`[etl] recorte: ${JSON.stringify(indice.estatisticas())}`);
+  const hoje = one(args, '--hoje', new Date().toISOString().slice(0, 10));
+  const cnes = flagValues(args, '--oficial-cnes')[0];
+  const oficiais = cnes ? carregarCnes(cnes) : undefined;
+  if (oficiais) console.log(`[etl] CNES: ${oficiais.size} estabelecimentos ativos com CNPJ`);
+  const itens = enriquecerCandidatos(result.candidates, {
+    indice,
+    oficiais,
+    hoje,
+    lista: { ...LISTA_PADRAO, total: Number(one(args, '--lista', String(LISTA_PADRAO.total))) },
+  });
+  const resumo = resumirEnriquecimento(itens);
+  const dir = join(out, `enriquecimento-${result.report.jobId}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'enriquecimento.ndjson'), ndjson(itens));
+  writeFileSync(join(dir, 'resumo.json'), JSON.stringify(resumo, null, 2));
+  writeFileSync(
+    join(dir, 'resumo.md'),
+    resumoEmMarkdown(resumo, `carga ${config.sourceVersion}, referência ${hoje}`),
+  );
+  console.log(
+    `[etl] enriquecimento: ${resumo.total} candidatos, lista curta ${resumo.lista.total} em ${resumo.lista.categorias} categorias → ${dir}`,
+  );
+  if (!args.includes('--gravar')) return;
+  const url = process.env.DATABASE_URL_WORKER;
+  if (!url) throw new Error('Defina DATABASE_URL_WORKER (login de mc_etl, membro de mc_worker).');
+  const pool = new pg.Pool({ connectionString: url, max: 2 });
+  try {
+    const gravados = await persistirEnriquecimento(createPgExecutor(pool), {
+      ibge: one(args, '--cidade'),
+      versao: config.sourceVersion,
+      itens,
+    });
+    console.log(`[etl] sugestões gravadas: ${JSON.stringify(gravados)}`);
+  } finally {
+    await pool.end();
+  }
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   if (command === 'importar') return importar(args);
@@ -182,7 +245,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (command === 'run') {
+  if (command === 'run' || command === 'enriquecer') {
     const config: PipelineConfig = {
       rfbMunicipalityCode: one(args, '--municipio'),
       uf: one(args, '--uf', 'BA'),
@@ -203,6 +266,7 @@ async function main(): Promise<void> {
       },
       config,
     );
+    if (command === 'enriquecer') return enriquecer(args, out, result, config);
     const dir = join(out, result.report.jobId);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'candidates.ndjson'), ndjson(result.candidates));

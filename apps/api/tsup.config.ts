@@ -16,7 +16,16 @@ export default defineConfig({
   platform: 'node',
   clean: true,
   sourcemap: true,
-  noExternal: [/^@mc360\//],
+  // Leitor do recorte PMTiles do geocodificador do ETL (`enriquecer`): JS puro, entra no bundle — a imagem só
+  // instala as dependências de produção da API.
+  noExternal: [
+    /^@mc360\//,
+    'pmtiles',
+    'fflate',
+    'pbf',
+    '@mapbox/vector-tile',
+    '@mapbox/point-geometry',
+  ],
   // @mc360/db importa 'pg' dinamicamente em testing.ts, que a API nunca carrega.
   external: ['pg', '@electric-sql/pglite', '@electric-sql/pglite-postgis'],
 });

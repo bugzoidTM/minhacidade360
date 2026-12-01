@@ -14,11 +14,14 @@
     "importar": "tsx src/cli.ts importar"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "3.0.0",
     "@mc360/db": "workspace:*",
     "@mc360/domain": "workspace:*",
     "csv-parse": "7.0.3",
     "iconv-lite": "0.7.3",
-    "pg": "8.23.1"
+    "pbf": "5.2.1",
+    "pg": "8.23.1",
+    "pmtiles": "4.5.0"
   },
   "devDependencies": {
     "@types/pg": "8.23.1"

@@ -31,6 +31,14 @@ export const CandidateQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().max(200).optional(),
 });
+export const QueueQuery = z.object({
+  category: slug.optional(),
+  service: z.enum(['loja', 'consultorio', 'no_cliente', 'sem_atendimento', 'incerto']).optional(),
+  shortlist: z.enum(['1', 'true', '0', 'false']).optional(),
+  q: z.string().trim().max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().max(200).optional(),
+});
 export const ReviewBody = z.object({
   decision: z.enum(['aprovar', 'arquivar', 'suprimir']),
   publishAddress: z.boolean().optional(),
@@ -95,6 +103,17 @@ function decodeAtCursor(raw: string): { at: string; id: string } | null {
     ? { at, id }
     : null;
 }
+function decodeKeyCursor(raw: string): { key: string; id: string } | null {
+  const v = unb64(raw);
+  if (!Array.isArray(v) || v.length !== 2) return null;
+  const [key, id] = v as [unknown, unknown];
+  return typeof key === 'string' &&
+    /^[0-9]{9}$/.test(key) &&
+    typeof id === 'string' &&
+    UUID.test(id)
+    ? { key, id }
+    : null;
+}
 function decodeScoreCursor(raw: string): { score: number; id: string } | null {
   const v = unb64(raw);
   if (!Array.isArray(v) || v.length !== 2) return null;
@@ -109,7 +128,7 @@ function decodeScoreCursor(raw: string): { score: number; id: string } | null {
     : null;
 }
 
-const candidateJson = (r: repo.CandidateRow) => ({
+const candidateJson = (r: Omit<repo.CandidateRow, 'cursor_at'>) => ({
   id: r.id,
   slug: r.slug,
   name: r.name,
@@ -136,6 +155,25 @@ const candidateJson = (r: repo.CandidateRow) => ({
   openDuplicates: r.open_duplicates,
   suppressed: r.suppressed,
   createdAt: isoDate(r.created_at),
+});
+/** Mesmo cartão do candidato + o que o enriquecimento sugere (null = candidato ainda sem sugestão). */
+const queueJson = (r: repo.QueueRow) => ({
+  ...candidateJson(r),
+  enrichment:
+    r.priority === null
+      ? null
+      : {
+          priority: r.priority,
+          shortlistRank: r.shortlist_rank,
+          verifiedBy: r.official_source,
+          publicService: r.public_service,
+          signals: r.signals ?? [],
+          suggests: {
+            name: r.name_suggestion,
+            category: r.category_suggestion,
+            location: r.geo_level ? { level: r.geo_level, confidence: r.geo_confidence } : null,
+          },
+        },
 });
 const sideJson = (s: repo.DuplicateSide) => ({
   id: s.id,
@@ -339,6 +377,38 @@ export async function registerReviewRoutes(
         return reply.send({
           items: page.map(candidateJson),
           nextCursor: rows.length > q.data.limit && last ? b64([last.cursor_at, last.id]) : null,
+        });
+      } catch (error) {
+        return failFrom(req, reply, error);
+      }
+    });
+
+    // Fila priorizada (Etapa 2): lista curta primeiro, depois a nota do enriquecimento.
+    scope.get('/v1/cities/:city/candidates/queue', async (req, reply) => {
+      const ctx = await session(req, reply, false);
+      if (!ctx) return reply;
+      const q = QueueQuery.safeParse(req.query);
+      const cursor = q.success && q.data.cursor ? decodeKeyCursor(q.data.cursor) : null;
+      if (!q.success || (q.data.cursor && !cursor))
+        return fail(req, reply, 400, 'consulta_invalida', 'Parâmetros inválidos.');
+      const city = await staffCity(req, reply, ctx);
+      if (!city) return reply;
+      try {
+        const rows = await repo.listQueue(db, ctx, {
+          cityId: city.id,
+          category: q.data.category ?? null,
+          service: q.data.service ?? null,
+          shortlist: q.data.shortlist === '1' || q.data.shortlist === 'true',
+          q: q.data.q && q.data.q.length > 0 ? q.data.q : null,
+          limit: q.data.limit + 1,
+          afterKey: cursor?.key ?? null,
+          afterId: cursor?.id ?? null,
+        });
+        const page = rows.slice(0, q.data.limit);
+        const last = page.at(-1);
+        return reply.send({
+          items: page.map(queueJson),
+          nextCursor: rows.length > q.data.limit && last ? b64([last.sort_key, last.id]) : null,
         });
       } catch (error) {
         return failFrom(req, reply, error);

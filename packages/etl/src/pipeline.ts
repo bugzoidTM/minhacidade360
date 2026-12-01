@@ -66,6 +66,10 @@ export interface Candidate {
   slug: string;
   categorySlug: string;
   cnae: string;
+  /** Data de início de atividade (AAAA-MM-DD), dado público do CNPJ; null se ausente ou inválida. */
+  startedAt: string | null;
+  /** De onde veio o nome exibido: nome fantasia ou razão social de pessoa jurídica. */
+  nameSource: string;
   /** null = endereço não publicável (ver reasons/flags). */
   address: CandidateAddress | null;
   flags: string[];
@@ -136,6 +140,7 @@ interface Kept {
   tradeName: string | null;
   cnae: string;
   categorySlug: string;
+  startedAt: string | null;
   street: string | null;
   number: string | null;
   complement: string | null;
@@ -154,6 +159,15 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 function cleanText(value: string): string | null {
   const text = stripCpfLike(value).replace(/\s+/g, ' ').trim();
   return text === '' ? null : text;
+}
+
+/** "20190315" → "2019-03-15"; vazio, zeros ou data impossível → null. */
+function isoDate(value: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  const iso = `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso ? null : iso;
 }
 
 function normalizeNumber(value: string): string | null {
@@ -251,6 +265,7 @@ export async function runPipeline(
         tradeName: cleanText(rec.nome_fantasia),
         cnae: rec.cnae_principal,
         categorySlug,
+        startedAt: isoDate(rec.data_inicio_atividade),
         street: cleanText(`${rec.tipo_logradouro} ${rec.logradouro}`),
         number: normalizeNumber(rec.numero),
         complement: cleanText(rec.complemento),
@@ -399,6 +414,8 @@ export async function runPipeline(
       slug,
       categorySlug: k.categorySlug,
       cnae: k.cnae,
+      startedAt: k.startedAt,
+      nameSource: decision.fields.name.reason,
       address,
       flags,
       possibleDuplicateOf,

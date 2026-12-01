@@ -1,10 +1,118 @@
 'use client';
 
 import { Alert, Badge, Button, Field, SelectField, TextAreaField } from '@mc360/ui';
+import dynamic from 'next/dynamic';
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/browser-api';
-import { SENSITIVE_FLAGS, flagLabel, formatCnpj, parseLatLng, type CoreData } from '../lib/review';
+import {
+  CONFIDENCE_LABEL,
+  GEO_LEVEL_LABEL,
+  OFFICIAL_SOURCE_LABEL,
+  SENSITIVE_FLAGS,
+  flagLabel,
+  formatCnpj,
+  parseLatLng,
+  publicServiceLabel,
+  type CoreData,
+  type Suggestions,
+} from '../lib/review';
 import { MIN_REASON } from './ReasonForm';
+
+// MapLibre (~1 MB) só quando a pessoa escolhe marcar um ponto.
+const PinPicker = dynamic(() => import('./PinPicker'), {
+  ssr: false,
+  loading: () => <p className="mc-small mc-muted">Carregando o mapa…</p>,
+});
+
+const SOURCE_LABEL: Record<string, string> = {
+  'osm-recorte': 'recorte do OpenStreetMap',
+  cnes: 'CNES (Ministério da Saúde)',
+};
+
+/**
+ * Sugestões do enriquecimento (Etapa 2). Cada uma só entra no formulário quando a pessoa clica em "Usar" — e só vai
+ * para o cadastro quando ela salvar, com motivo. Nada é aplicado sozinho.
+ */
+function SuggestionsPanel({
+  s,
+  onUse,
+}: {
+  s: Suggestions;
+  onUse: (field: 'name' | 'category' | 'street' | 'neighborhood' | 'location') => void;
+}) {
+  const rows: { field: Parameters<typeof onUse>[0]; label: string; value: string }[] = [];
+  if (s.name) rows.push({ field: 'name', label: 'Nome com acentos', value: s.name });
+  if (s.category)
+    rows.push({
+      field: 'category',
+      label: 'O nome indica a categoria',
+      value: s.category.name ?? s.category.slug,
+    });
+  if (s.street) rows.push({ field: 'street', label: 'Rua com acentos', value: s.street });
+  if (s.neighborhood)
+    rows.push({ field: 'neighborhood', label: 'Bairro com acentos', value: s.neighborhood });
+  if (s.location)
+    rows.push({
+      field: 'location',
+      label: 'Local aproximado',
+      value: `${GEO_LEVEL_LABEL[s.location.level] ?? s.location.level} · ${
+        CONFIDENCE_LABEL[s.location.confidence] ?? s.location.confidence
+      } · erro provável até ${s.location.radiusM} m · fonte: ${SOURCE_LABEL[s.location.source] ?? s.location.source}`,
+    });
+  return (
+    <section className="mc-stack fieldset suggestions" aria-labelledby="sugestoes">
+      <h3 id="sugestoes">Sugestões do enriquecimento</h3>
+      <p className="mc-small mc-muted">
+        Calculadas a partir do cadastro público (CNAE, nome, endereço) e do mapa. São só sugestões:
+        confira e use o que estiver certo; nada muda no cadastro até você salvar.
+      </p>
+      <dl className="facts">
+        <dt>Prioridade</dt>
+        <dd>
+          {`${s.priority}/100`}
+          {s.shortlistRank !== null ? ` · lista curta nº ${s.shortlistRank}` : ''}
+        </dd>
+        <dt>Atendimento</dt>
+        <dd>{publicServiceLabel(s.publicService)}</dd>
+        <dt>CNAE principal</dt>
+        <dd>{s.cnae}</dd>
+        {s.verification && (
+          <>
+            <dt>Verificação</dt>
+            <dd>
+              {`Ativo no ${OFFICIAL_SOURCE_LABEL[s.verification.source] ?? s.verification.source} (código ${s.verification.ref})`}
+            </dd>
+          </>
+        )}
+      </dl>
+      {s.signals.length > 0 && (
+        <ul className="mc-cluster flag-list" aria-label="Sinais do enriquecimento">
+          {s.signals.map((f) => (
+            <li key={f}>
+              <Badge tone="neutral">{flagLabel(f)}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 0 && (
+        <ul className="mc-stack suggestion-list">
+          {rows.map((r) => (
+            <li key={r.field} className="mc-cluster">
+              <span>
+                <strong>{r.label}:</strong> {r.value}
+              </span>
+              <Button variant="secondary" onClick={() => onUse(r.field)}>
+                {r.field === 'location'
+                  ? 'Partir deste ponto no mapa'
+                  : `Usar (${r.label.toLowerCase()})`}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 type PinMode = 'manter' | 'ponto' | 'remover';
 const FIELD_NAME: Record<string, string> = {
@@ -21,10 +129,13 @@ const FIELD_NAME: Record<string, string> = {
 export function CoreEditor({
   core,
   base,
+  city,
   onSaved,
 }: {
   core: CoreData;
   base: string;
+  /** Cidade (slug): o mapa do pin usa o recorte dela em /tiles quando existe. */
+  city: string;
   onSaved: () => void;
 }) {
   const a = core.address;
@@ -49,6 +160,23 @@ export function CoreEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[] | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
+  const suggestions = core.suggestions ?? null;
+
+  function applySuggestion(field: 'name' | 'category' | 'street' | 'neighborhood' | 'location') {
+    const s = suggestions;
+    if (!s) return;
+    if (field === 'name' && s.name) setName(s.name);
+    if (field === 'category' && s.category) setCategory(s.category.slug);
+    if (field === 'street' && s.street) setStreet(s.street);
+    if (field === 'neighborhood' && s.neighborhood) setNeighborhood(s.neighborhood);
+    if (field === 'location' && s.location) {
+      setPin('ponto');
+      setCoords(`${s.location.lat}, ${s.location.lng}`);
+      // O ponto sugerido nunca é a porta: começa como aproximado; a pessoa ajusta no mapa e decide a precisão.
+      setPrecision('aproximada');
+    }
+  }
 
   const trimmedOrNull = (v: string) => (v.trim() === '' ? null : v.trim());
   const addressChanged =
@@ -133,6 +261,7 @@ export function CoreEditor({
         </Alert>
       )}
       {error && <Alert kind="erro">{error}</Alert>}
+      {suggestions && <SuggestionsPanel s={suggestions} onUse={applySuggestion} />}
 
       <form onSubmit={save} className="mc-stack form-wide" aria-busy={busy}>
         <Field
@@ -208,8 +337,9 @@ export function CoreEditor({
             {core.location
               ? `Pin atual: ${core.location.lat}, ${core.location.lng}${core.location.precision === 'aproximada' ? ' (aproximado)' : ''}.`
               : 'Sem pin: a empresa aparece só na lista.'}{' '}
-            Não há busca automática de coordenadas: confira o ponto num mapa e cole aqui. O ponto
-            precisa ficar dentro do município.
+            Em “Marcar um ponto”, clique no mapa no lugar da porta (ou cole as coordenadas). A
+            sugestão do enriquecimento é aproximada: confira. O ponto precisa ficar dentro do
+            município.
           </p>
           <div className="pin-options">
             <label className="check">
@@ -244,6 +374,15 @@ export function CoreEditor({
           </div>
           {pin === 'ponto' && (
             <>
+              {!mapFailed && (parseLatLng(coords) || suggestions?.location || core.location) && (
+                <PinPicker
+                  city={city}
+                  point={parseLatLng(coords) ?? core.location}
+                  suggestion={suggestions?.location ?? null}
+                  onPick={(p) => setCoords(`${p.lat}, ${p.lng}`)}
+                  onFailure={() => setMapFailed(true)}
+                />
+              )}
               <Field
                 label="Coordenadas (latitude, longitude)"
                 hint="Cole do mapa ou do celular. Ex.: -17.5393, -39.7437"

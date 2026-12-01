@@ -347,6 +347,33 @@ a.mc-chip[aria-current='true'] {
   display: grid;
   gap: var(--mc-s2);
 }
+/* mapa para marcar o pin e sugestões do enriquecimento (moderação, Etapa 2) */
+.pin-picker {
+  block-size: min(60vh, 22rem);
+  inline-size: 100%;
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-radius);
+  overflow: hidden;
+  background: #eaf0f4;
+}
+.suggestions {
+  background: var(--mc-surface-2, #f5f8fb);
+}
+.suggestion-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.suggestion-list > li {
+  justify-content: space-between;
+  align-items: center;
+  border-block-start: 1px solid var(--mc-line);
+  padding-block-start: var(--mc-s2);
+}
+.suggestion-list > li > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 
 /* mapa público da cidade (F1-03a) */
 .section-head {

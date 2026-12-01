@@ -3,3 +3,7 @@ export * from './rfb-parse';
 export * from './pipeline';
 export * from './synthetic';
 export * from './persist';
+export * from './geocodificador';
+export * from './enriquecer';
+export * from './persistir-enriquecimento';
+export * from './fonte-oficial';

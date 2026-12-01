@@ -236,6 +236,96 @@ describe('fila de candidatos', () => {
   });
 });
 
+describe('fila priorizada e sugestões do enriquecimento (0023, Etapa 2)', () => {
+  async function sugestao(
+    businessId: string,
+    city: string,
+    o: { rank: number | null; priority: number; service?: string; geo?: boolean; cnes?: string },
+  ) {
+    await sql(
+      `INSERT INTO mc.business_enrichment (business_id, city_id, source_version, cnae, public_service,
+         public_service_reason, priority, priority_reasons, signals, shortlist_rank, name_suggestion,
+         geo, geo_level, geo_confidence, geo_radius_m, geo_method, geo_source, official_source, official_ref)
+       VALUES ($1, $2, '2026-11', '4781400', $3, 'cnae_47', $4, '{atendimento:loja+40}', '{filial}', $5,
+               'Nome Com Acentuação',
+               CASE WHEN $6 THEN ST_SetSRID(ST_MakePoint(-39.5, -17.0), 4326)::geography END,
+               CASE WHEN $6 THEN 'rua_bairro' END, CASE WHEN $6 THEN 'media' END, CASE WHEN $6 THEN 300 END,
+               CASE WHEN $6 THEN 'rua+bairro' END, CASE WHEN $6 THEN 'osm-recorte' END, $7,
+               CASE WHEN $7::text IS NULL THEN NULL ELSE '123' END)`,
+      [businessId, city, o.service ?? 'loja', o.priority, o.rank, o.geo ?? false, o.cnes ?? null],
+    );
+  }
+
+  it('lista curta primeiro, depois a nota; filtros, cursor e sigilo para quem não modera', async () => {
+    const mod = await moderator(prepCity, 'Moderadora Fila');
+    const a = await candidate(prepCity, 'Fila Prioridade Alta', { street: 'Rua A' });
+    const b = await candidate(prepCity, 'Fila Prioridade Primeira', { street: 'Rua B' });
+    const c = await candidate(prepCity, 'Fila Prioridade Fora', { street: 'Rua C' });
+    await sugestao(a.id, prepCity, { rank: 2, priority: 90, geo: true, cnes: 'cnes' });
+    await sugestao(b.id, prepCity, { rank: 1, priority: 60 });
+    await sugestao(c.id, prepCity, { rank: null, priority: 95, service: 'no_cliente' });
+    const url = '/v1/cities/cidade-prep/candidates/queue?q=fila%20prioridade';
+    const r = await mod.b.get(url);
+    expect(r.status).toBe(200);
+    expect(r.body.items.map((i: any) => i.slug)).toEqual([b.slug, a.slug, c.slug]);
+    expect(r.body.items[1]).toMatchObject({
+      slug: a.slug,
+      status: 'importado',
+      address: { street: 'Rua A', visibility: 'privada' },
+      publicContacts: 0,
+      enrichment: {
+        priority: 90,
+        shortlistRank: 2,
+        publicService: 'loja',
+        verifiedBy: 'cnes',
+        signals: ['filial'],
+        suggests: {
+          name: true,
+          category: false,
+          location: { level: 'rua_bairro', confidence: 'media' },
+        },
+      },
+    });
+    const semSugestao = await candidate(prepCity, 'Fila Prioridade Nova', { street: 'Rua D' });
+    const fim = await mod.b.get(url);
+    expect(fim.body.items.at(-1)).toMatchObject({ slug: semSugestao.slug, enrichment: null });
+    const lista = await mod.b.get(`${url}&shortlist=1`);
+    expect(lista.body.items.map((i: any) => i.slug)).toEqual([b.slug, a.slug]);
+    const servico = await mod.b.get(`${url}&service=no_cliente`);
+    expect(servico.body.items.map((i: any) => i.slug)).toEqual([c.slug]);
+    const p1 = await mod.b.get(`${url}&limit=2`);
+    expect(p1.body.nextCursor).toEqual(expect.any(String));
+    const p2 = await mod.b.get(`${url}&limit=2&cursor=${p1.body.nextCursor}`);
+    expect(p2.body.items.map((i: any) => i.slug)).toEqual([c.slug, semSugestao.slug]);
+    expect((await mod.b.get(`${url}&service=qualquer`)).status).toBe(400);
+    expect((await mod.b.get(`${url}&cursor=bGl4bw`)).status).toBe(400);
+    expect((await (await anon()).get(url)).status).toBe(401);
+    const stranger = await signUp(target, 'Estranha Fila');
+    expect((await stranger.b.get(url)).status).toBe(404);
+  });
+
+  it('os dados cadastrais da moderação trazem as sugestões, sem aplicar nada', async () => {
+    const mod = await moderator(prepCity, 'Moderadora Sugestão');
+    const x = await candidate(prepCity, 'Nome Com Acentuacao', { street: 'Rua S' });
+    await sugestao(x.id, prepCity, { rank: 7, priority: 77, geo: true, cnes: 'cnes' });
+    const r = await mod.b.get(`/v1/cities/cidade-prep/businesses/${x.slug}/manage`);
+    expect(r.status).toBe(200);
+    expect(r.body.core.name).toBe('Nome Com Acentuacao');
+    expect(r.body.core.location).toBeNull();
+    expect(r.body.core.suggestions).toMatchObject({
+      name: 'Nome Com Acentuação',
+      publicService: 'loja',
+      priority: 77,
+      shortlistRank: 7,
+      verification: { source: 'cnes', ref: '123' },
+      location: { lat: -17, lng: -39.5, level: 'rua_bairro', confidence: 'media', radiusM: 300 },
+    });
+    const sem = await candidate(prepCity, 'Sem Sugestao', { street: 'Rua T' });
+    const r2 = await mod.b.get(`/v1/cities/cidade-prep/businesses/${sem.slug}/manage`);
+    expect(r2.body.core.suggestions).toBeNull();
+  });
+});
+
 describe('duplicidades', () => {
   it('procura, lista os dois lados e decide; "mesma empresa" redireciona o endereço antigo', async () => {
     const mod = await moderator(openCity, 'Moderadora Duplicidade');

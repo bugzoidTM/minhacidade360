@@ -103,6 +103,40 @@ export interface CandidateRow {
   cursor_at: string;
 }
 
+/** Linha da fila priorizada (0023 `mc.candidate_queue`). */
+export interface QueueRow extends Omit<CandidateRow, 'cursor_at'> {
+  priority: number | null;
+  shortlist_rank: number | null;
+  public_service: string | null;
+  signals: string[];
+  name_suggestion: boolean;
+  category_suggestion: boolean;
+  geo_level: string | null;
+  geo_confidence: string | null;
+  official_source: string | null;
+  sort_key: string;
+}
+
+export interface QueueParams {
+  cityId: string;
+  category: string | null;
+  service: string | null;
+  shortlist: boolean;
+  q: string | null;
+  limit: number;
+  afterKey: string | null;
+  afterId: string | null;
+}
+
+export const listQueue = (db: SqlExecutor, who: Actor, p: QueueParams) =>
+  asUser(db, who, async (tx) => {
+    const r = await tx.query<QueueRow>(
+      'SELECT * FROM mc.candidate_queue($1, $2, $3, $4, $5, $6, $7, $8::uuid)',
+      [p.cityId, p.category, p.service, p.shortlist, p.q, p.limit, p.afterKey, p.afterId],
+    );
+    return r.rows;
+  });
+
 export interface CandidateParams {
   cityId: string;
   filter: 'revisar' | 'aprovados';
@@ -239,6 +273,34 @@ export interface CoreData {
   } | null;
   location: { lat: number; lng: number; precision: string } | null;
   categoryOptions: CategoryOption[];
+  /** Sugestões do enriquecimento (0023); null quando não há. Nada aqui foi aplicado ao cadastro. */
+  suggestions: Suggestions | null;
+}
+
+export interface Suggestions {
+  sourceVersion: string;
+  computedAt: string;
+  cnae: string;
+  publicService: string;
+  publicServiceReason: string;
+  priority: number;
+  priorityReasons: string[];
+  signals: string[];
+  shortlistRank: number | null;
+  verification: { source: string; ref: string } | null;
+  name: string | null;
+  category: { slug: string; name: string | null } | null;
+  street: string | null;
+  neighborhood: string | null;
+  location: {
+    lat: number;
+    lng: number;
+    level: string;
+    confidence: string;
+    radiusM: number;
+    method: string | null;
+    source: string;
+  } | null;
 }
 
 export const readCore = (db: SqlExecutor, who: Actor, businessId: string) =>
@@ -299,6 +361,12 @@ export const readCore = (db: SqlExecutor, who: Actor, businessId: string) =>
           ? { lat: Number(x.lat), lng: Number(x.lng), precision: x.precision }
           : null,
       categoryOptions: await activeCategories(tx),
+      suggestions:
+        (
+          await tx.query<{ s: Suggestions | null }>('SELECT mc.business_enrichment_get($1) AS s', [
+            businessId,
+          ])
+        ).rows[0]?.s ?? null,
     };
   });
 

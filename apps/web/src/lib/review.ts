@@ -18,7 +18,8 @@ export interface Overview {
   categories: CategoryOption[];
 }
 
-export type CandidateFilter = 'revisar' | 'aprovados';
+/** "prioridade" = a fila do enriquecimento (lista curta primeiro, depois a nota); "revisar" = ordem de chegada. */
+export type CandidateFilter = 'prioridade' | 'revisar' | 'aprovados';
 export interface CandidateAddress {
   street: string | null;
   number: string | null;
@@ -45,6 +46,74 @@ export interface CandidateItem {
   suppressed: boolean;
   createdAt: string;
 }
+
+/** O que o enriquecimento (Etapa 2) diz de um candidato na fila. Nada disso foi aplicado ao cadastro. */
+export interface QueueEnrichment {
+  priority: number;
+  shortlistRank: number | null;
+  verifiedBy: string | null;
+  publicService: string;
+  signals: string[];
+  suggests: {
+    name: boolean;
+    category: boolean;
+    location: { level: string; confidence: string } | null;
+  };
+}
+export interface QueueItem extends CandidateItem {
+  enrichment: QueueEnrichment | null;
+}
+
+/** Sugestões completas de um candidato (dados cadastrais da moderação). */
+export interface Suggestions {
+  sourceVersion: string;
+  computedAt: string;
+  cnae: string;
+  publicService: string;
+  publicServiceReason: string;
+  priority: number;
+  priorityReasons: string[];
+  signals: string[];
+  shortlistRank: number | null;
+  verification: { source: string; ref: string } | null;
+  name: string | null;
+  category: { slug: string; name: string | null } | null;
+  street: string | null;
+  neighborhood: string | null;
+  location: {
+    lat: number;
+    lng: number;
+    level: string;
+    confidence: string;
+    radiusM: number;
+    method: string | null;
+    source: string;
+  } | null;
+}
+
+export const PUBLIC_SERVICE_LABEL: Record<string, string> = {
+  loja: 'Porta aberta ao público',
+  consultorio: 'Atende no local, com hora marcada',
+  no_cliente: 'Vai até o cliente',
+  sem_atendimento: 'Não atende o consumidor (atacado, obra, indústria)',
+  incerto: 'Atendimento ao público incerto',
+};
+export const GEO_LEVEL_LABEL: Record<string, string> = {
+  oficial: 'coordenada do cadastro oficial',
+  poi: 'ponto do OpenStreetMap com o mesmo nome',
+  rua_bairro: 'rua perto do bairro informado',
+  rua: 'rua (o bairro não ajudou)',
+  bairro: 'só o bairro',
+};
+export const CONFIDENCE_LABEL: Record<string, string> = {
+  alta: 'confiança alta',
+  media: 'confiança média',
+  baixa: 'confiança baixa',
+};
+export const OFFICIAL_SOURCE_LABEL: Record<string, string> = {
+  cnes: 'CNES (Ministério da Saúde)',
+};
+export const publicServiceLabel = (s: string) => PUBLIC_SERVICE_LABEL[s] ?? s.replace(/_/g, ' ');
 
 export type DuplicateStatus = 'aberta' | 'mesma_empresa' | 'distintas';
 export interface DuplicateSide {
@@ -85,6 +154,8 @@ export interface CoreData {
   address: CandidateAddress | null;
   location: { lat: number; lng: number; precision: string } | null;
   categoryOptions: CategoryOption[];
+  /** Sugestões do enriquecimento; null quando não há. */
+  suggestions?: Suggestions | null;
 }
 
 export interface OpeningPreview {
@@ -116,6 +187,13 @@ export const FLAG_LABEL: Record<string, string> = {
   sem_cep: 'Sem CEP no cadastro',
   possivel_duplicidade: 'O importador achou outro cadastro parecido',
   cadastro_pelo_dono: 'Cadastrada pelo próprio dono: decida pelo pedido em Pedidos de posse',
+  // Sinais do enriquecimento (Etapa 2)
+  nome_sigla: 'Nome em sigla: confira como o comércio é conhecido',
+  nome_curto: 'Nome muito curto',
+  nome_generico: 'Nome genérico ("Comércio e Serviços")',
+  nome_b2b: 'Nome de empresa que não atende o consumidor (distribuidora, indústria…)',
+  pj_de_profissional: 'Parece PJ de profissional (pode não ter consultório aberto)',
+  categoria_divergente: 'O nome indica outra categoria',
 };
 export const flagLabel = (f: string) => FLAG_LABEL[f] ?? f.replace(/_/g, ' ');
 /** Sinal que pede atenção antes de publicar endereço. */

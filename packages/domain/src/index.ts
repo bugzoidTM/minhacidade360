@@ -10,3 +10,4 @@ export * from './publication';
 export * from './taxonomy';
 export * from './text';
 export * from './winding-up';
+export * from './enriquecimento';

@@ -16,7 +16,12 @@ import { api } from '../lib/browser-api';
 import { formatDateTime } from '../lib/claims';
 import {
   BUSINESS_STATUS_LABEL,
+  CONFIDENCE_LABEL,
   DUPLICATE_STATUS_LABEL,
+  GEO_LEVEL_LABEL,
+  OFFICIAL_SOURCE_LABEL,
+  PUBLIC_SERVICE_LABEL,
+  publicServiceLabel,
   SENSITIVE_FLAGS,
   SUPPRESSIONS,
   addressLine,
@@ -31,6 +36,8 @@ import {
   type DuplicateSide,
   type DuplicateStatus,
   type Overview,
+  type QueueEnrichment,
+  type QueueItem,
 } from '../lib/review';
 import { CityOpening } from './CityOpening';
 import { MIN_REASON, ReasonForm } from './ReasonForm';
@@ -62,13 +69,49 @@ export function useOverview(city: string) {
 // =====================================================================================================
 // Candidatos
 // =====================================================================================================
+
+/** Linha do enriquecimento no cartão: nota, lista curta, atendimento, verificação e o que há para conferir. */
+function EnrichmentLine({ e }: { e: QueueEnrichment }) {
+  const sugere = [
+    e.suggests.name && 'nome com acentos',
+    e.suggests.category && 'outra categoria',
+    e.suggests.location &&
+      `local (${GEO_LEVEL_LABEL[e.suggests.location.level] ?? e.suggests.location.level}, ${
+        CONFIDENCE_LABEL[e.suggests.location.confidence] ?? e.suggests.location.confidence
+      })`,
+  ].filter(Boolean);
+  return (
+    <div className="mc-stack enrichment-line">
+      <div className="mc-cluster">
+        <Badge tone="info">{`Prioridade ${e.priority}/100`}</Badge>
+        {e.shortlistRank !== null && (
+          <Badge tone="success">{`Lista curta: nº ${e.shortlistRank}`}</Badge>
+        )}
+        <Badge tone={e.publicService === 'sem_atendimento' ? 'warning' : 'neutral'}>
+          {publicServiceLabel(e.publicService)}
+        </Badge>
+        {e.verifiedBy && (
+          <Badge tone="success">
+            {`Verificado: ${OFFICIAL_SOURCE_LABEL[e.verifiedBy] ?? e.verifiedBy}`}
+          </Badge>
+        )}
+      </div>
+      {sugere.length > 0 && (
+        <p className="mc-small mc-muted">
+          Sugestões para conferir em “Editar dados”: {sugere.join(' · ')}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function CandidateCard({
   item,
   city,
   cityPublic,
   onDecided,
 }: {
-  item: CandidateItem;
+  item: CandidateItem & { enrichment?: QueueEnrichment | null };
   city: string;
   cityPublic: boolean;
   onDecided: (message: string) => void;
@@ -141,6 +184,7 @@ function CandidateCard({
       <h3 id={`cand-${item.id}`} className="mc-card__title">
         {item.name}
       </h3>
+      {item.enrichment && <EnrichmentLine e={item.enrichment} />}
       <dl className="facts">
         <dt>Categoria</dt>
         <dd>{item.category?.name ?? 'Sem categoria'}</dd>
@@ -284,7 +328,9 @@ export function CandidatesQueue({ city, cityName }: { city: string; cityName?: s
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
-  const [items, setItems] = useState<CandidateItem[] | null>(null);
+  const [shortlist, setShortlist] = useState(false);
+  const [service, setService] = useState('');
+  const [items, setItems] = useState<QueueItem[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
@@ -292,17 +338,23 @@ export function CandidatesQueue({ city, cityName }: { city: string; cityName?: s
 
   const load = useCallback(
     async (after?: string) => {
-      const params = new URLSearchParams({ filter, limit: '20' });
+      const priority = filter === 'prioridade';
+      const params = new URLSearchParams(priority ? { limit: '20' } : { filter, limit: '20' });
       if (query) params.set('q', query);
       if (category) params.set('category', category);
+      if (priority && shortlist) params.set('shortlist', '1');
+      if (priority && service) params.set('service', service);
       if (after) params.set('cursor', after);
-      const r = await api<Page<CandidateItem>>('GET', `/v1/cities/${city}/candidates?${params}`);
+      const r = await api<Page<QueueItem>>(
+        'GET',
+        `/v1/cities/${city}/candidates${priority ? '/queue' : ''}?${params}`,
+      );
       if (!r.ok || !r.data) return setError(noAccess(r.status, r.error?.message, cityName));
       setError(null);
       setItems((prev) => (after && prev ? [...prev, ...r.data!.items] : r.data!.items));
       setCursor(r.data.nextCursor);
     },
-    [city, cityName, filter, query, category],
+    [city, cityName, filter, query, category, shortlist, service],
   );
   useEffect(() => {
     setItems(null);
@@ -341,6 +393,9 @@ export function CandidatesQueue({ city, cityName }: { city: string; cityName?: s
       </p>
       {notice && <Alert kind="sucesso">{notice}</Alert>}
       <div className="mc-cluster" role="group" aria-label="Filtrar candidatos">
+        <Chip pressed={filter === 'prioridade'} onClick={() => setFilter('prioridade')}>
+          Por prioridade
+        </Chip>
         <Chip pressed={filter === 'revisar'} onClick={() => setFilter('revisar')}>
           {`A revisar${counts ? ` (${counts.toReview})` : ''}`}
         </Chip>
@@ -375,6 +430,34 @@ export function CandidatesQueue({ city, cityName }: { city: string; cityName?: s
           Procurar
         </Button>
       </form>
+      {filter === 'prioridade' && (
+        <div className="mc-cluster" role="group" aria-label="Filtros da fila por prioridade">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={shortlist}
+              onChange={(e) => setShortlist(e.target.checked)}
+            />{' '}
+            Só a lista curta
+          </label>
+          <SelectField
+            label="Atendimento"
+            value={service}
+            onChange={(e) => setService(e.target.value)}
+            options={[
+              { value: '', label: 'Todos' },
+              ...Object.entries(PUBLIC_SERVICE_LABEL).map(([value, label]) => ({ value, label })),
+            ]}
+          />
+        </div>
+      )}
+      {filter === 'prioridade' && (
+        <p className="mc-small mc-muted">
+          Ordem: primeiro a lista curta, depois a nota de prioridade (porta aberta ao público,
+          categoria procurada, local encontrado, nome conhecido). As sugestões são só sugestões:
+          nada muda no cadastro sem uma pessoa conferir e salvar.
+        </p>
+      )}
       {error ? (
         <StateBlock
           kind="error"
@@ -391,7 +474,7 @@ export function CandidatesQueue({ city, cityName }: { city: string; cityName?: s
         <LoadingList count={2} label="Carregando os candidatos" />
       ) : items.length === 0 ? (
         <StateBlock kind="empty" title="Nada por aqui">
-          {filter === 'revisar'
+          {filter !== 'aprovados'
             ? 'Nenhum candidato esperando revisão com esse filtro.'
             : 'Nenhum perfil aprovado aguardando a cidade abrir.'}
         </StateBlock>

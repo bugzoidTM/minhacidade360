@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* eslint-disable @typescript-eslint/no-explicit-any -- corpos JSON de teste sem esquema */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { ModerationPanel } from '../src/components/ModerationQueues';
@@ -19,6 +19,15 @@ import {
   type Overview,
 } from '../src/lib/review';
 import { err, json, mockApi } from './mock-api';
+
+// O mapa do pin (MapLibre) precisa de WebGL, que o jsdom não tem: o dublê guarda as props e deixa o teste "clicar".
+const pinMap: { props: any } = { props: null };
+vi.mock('next/dynamic', () => ({
+  default: () => (props: any) => {
+    pinMap.props = props;
+    return <div data-testid="pin-map" />;
+  },
+}));
 
 const click = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: RegExp | string, value: string) =>
@@ -242,6 +251,58 @@ describe('fila de candidatos', () => {
     });
   });
 
+  it('por prioridade: fila do enriquecimento com nota, lista curta, verificação e sugestões; filtros na consulta', async () => {
+    const calls = mockApi({
+      'GET /v1/cities/cidade-demo/moderation/overview': () => json(200, overview()),
+      'GET /v1/cities/cidade-demo/candidates': page([]),
+      'GET /v1/cities/cidade-demo/candidates/queue': page([
+        {
+          ...candidate(),
+          enrichment: {
+            priority: 87,
+            shortlistRank: 3,
+            verifiedBy: 'cnes',
+            publicService: 'loja',
+            signals: ['filial'],
+            suggests: {
+              name: true,
+              category: false,
+              location: { level: 'rua_bairro', confidence: 'media' },
+            },
+          },
+        },
+        {
+          ...candidate({ id: 'c2', slug: 'sem-sugestao', name: 'Sem Sugestão' }),
+          enrichment: null,
+        },
+      ]),
+    });
+    const { container } = render(<CandidatesQueue city="cidade-demo" />);
+    await screen.findByText(/Nenhum candidato esperando revisão/);
+    click('Por prioridade');
+    expect(await screen.findByRole('heading', { name: 'Padaria Sol' })).toBeInTheDocument();
+    expect(screen.getByText('Prioridade 87/100')).toBeInTheDocument();
+    expect(screen.getByText('Lista curta: nº 3')).toBeInTheDocument();
+    const cartao = within(screen.getByRole('article', { name: 'Padaria Sol' }));
+    expect(cartao.getByText('Porta aberta ao público')).toBeInTheDocument();
+    expect(screen.getByText('Verificado: CNES (Ministério da Saúde)')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /nome com acentos · local \(rua perto do bairro informado, confiança média\)/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sem Sugestão' })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Só a lista curta' }));
+    fireEvent.change(screen.getByLabelText('Atendimento'), { target: { value: 'loja' } });
+    await waitFor(() => {
+      const last = calls.filter((c) => c.key.endsWith('/candidates/queue')).at(-1)!;
+      expect(last.url.searchParams.get('shortlist')).toBe('1');
+      expect(last.url.searchParams.get('service')).toBe('loja');
+      expect(last.url.searchParams.get('filter')).toBeNull();
+    });
+  });
+
   it('procurar e filtrar mandam a consulta; aprovados não oferecem aprovar de novo; sem acesso explica', async () => {
     const calls = mockApi({
       'GET /v1/cities/cidade-demo/moderation/overview': () => json(200, overview()),
@@ -460,6 +521,88 @@ const manage = (over: Partial<ManageData> = {}): ManageData => ({
 const BASE = '/v1/cities/cidade-demo/businesses/padaria-estrela';
 
 describe('dados cadastrais no editor (moderação)', () => {
+  it('sugestões do enriquecimento: só entram no formulário pelo botão; o local abre o mapa como aproximado', async () => {
+    pinMap.props = null;
+    const calls = mockApi({
+      [`GET ${BASE}/manage`]: () =>
+        json(
+          200,
+          manage({
+            core: core({
+              name: 'Clinica Sao Jose',
+              location: null,
+              suggestions: {
+                sourceVersion: '2026-11',
+                computedAt: '2026-12-01T12:00:00Z',
+                cnae: '8630503',
+                publicService: 'consultorio',
+                publicServiceReason: 'cnae_86',
+                priority: 71,
+                priorityReasons: ['atendimento:consultorio+28'],
+                signals: ['nome_sigla'],
+                shortlistRank: 12,
+                verification: { source: 'cnes', ref: '2931350000469' },
+                name: 'Clínica São José',
+                category: null,
+                street: 'Avenida São Paulo',
+                neighborhood: null,
+                location: {
+                  lat: -17.535,
+                  lng: -39.742,
+                  level: 'oficial',
+                  confidence: 'alta',
+                  radiusM: 50,
+                  method: 'cnes',
+                  source: 'cnes',
+                },
+              },
+            }),
+          }),
+        ),
+      [`POST ${BASE}/core`]: () => json(200, { changed: ['nome', 'localizacao'] }),
+    });
+    const { container } = render(<ProfileEditor city="cidade-demo" slug="padaria-estrela" />);
+    expect(
+      await screen.findByRole('heading', { name: 'Sugestões do enriquecimento' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('71/100 · lista curta nº 12')).toBeInTheDocument();
+    expect(screen.getByText('Atende no local, com hora marcada')).toBeInTheDocument();
+    expect(
+      screen.getByText('Ativo no CNES (Ministério da Saúde) (código 2931350000469)'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome da empresa')).toHaveValue('Clinica Sao Jose');
+    expect(await axe(container)).toHaveNoViolations();
+
+    click('Usar (nome com acentos)');
+    expect(screen.getByLabelText('Nome da empresa')).toHaveValue('Clínica São José');
+    expect(screen.getByLabelText('Rua')).toHaveValue('Rua A');
+    click('Partir deste ponto no mapa');
+    expect(screen.getByRole('radio', { name: 'Marcar um ponto' })).toBeChecked();
+    expect(screen.getByLabelText('Coordenadas (latitude, longitude)')).toHaveValue(
+      '-17.535, -39.742',
+    );
+    expect(screen.getByLabelText('Precisão')).toHaveValue('aproximada');
+    expect(pinMap.props.city).toBe('cidade-demo');
+    expect(pinMap.props.suggestion).toMatchObject({ lat: -17.535, lng: -39.742, radiusM: 50 });
+    // Clicar no mapa troca a coordenada do campo.
+    await act(async () => pinMap.props.onPick({ lat: -17.5361, lng: -39.7433 }));
+    expect(screen.getByLabelText('Coordenadas (latitude, longitude)')).toHaveValue(
+      '-17.5361, -39.7433',
+    );
+    fireEvent.change(screen.getByLabelText('Precisão'), { target: { value: 'exata' } });
+    type('Motivo da mudança', 'Conferido no mapa e na fachada.');
+    click('Salvar dados cadastrais');
+    await screen.findByText(/Mudou: nome, pin no mapa/);
+    const body = calls.find((c) => c.key === `POST ${BASE}/core`)!.body as any;
+    expect(body.name).toBe('Clínica São José');
+    expect(body.location).toEqual({
+      mode: 'ponto',
+      lat: -17.5361,
+      lng: -39.7433,
+      precision: 'exata',
+    });
+  });
+
   it('mudar o endereço com pin pede para conferir o pin; salvar manda tudo com o motivo', async () => {
     const calls = mockApi({
       [`GET ${BASE}/manage`]: () => json(200, manage()),
