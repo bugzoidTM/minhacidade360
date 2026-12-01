@@ -310,6 +310,11 @@ describe('lista e busca (F1-02)', () => {
     expect(names(res.body)).toEqual(['Padaria Pão Quente']);
     const bolos = await get(`/v1/cities/cidade-publica/businesses?q=bolos`);
     expect(names(bolos.body)).toEqual(['Padaria Pão Quente']);
+    // Palavra só parecida não casa pelos termos ("banco" x "banho"): medição das 50 consultas, 01/12/2026.
+    await t.db.query(
+      `UPDATE mc.businesses SET activity_terms = 'cama mesa e banho' WHERE name = 'Mercado Central'`,
+    );
+    expect(names((await get(`/v1/cities/cidade-publica/businesses?q=banco`)).body)).toEqual([]);
     await t.db.query(`UPDATE mc.businesses SET activity_terms = NULL`);
   });
 

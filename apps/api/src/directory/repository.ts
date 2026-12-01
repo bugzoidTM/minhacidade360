@@ -56,6 +56,8 @@ const HITS = `
     SELECT b.id, (word_similarity(p.q, b.activity_terms_fold) * 0.92)::real AS s
       FROM p, mc.v_public_businesses b
      WHERE b.city_id = $1 AND b.activity_terms_fold IS NOT NULL AND p.q <% b.activity_terms_fold
+       -- Palavra parecida não basta aqui ("banco" x "cama mesa e banho"): erro de digitação já casa pelo nome e pela categoria.
+       AND word_similarity(p.q, b.activity_terms_fold) >= 0.6
   ),
   hood_hit AS (
     SELECT l.business_id AS id, (word_similarity(p.q, l.neighborhood_fold) * 0.5)::real AS s

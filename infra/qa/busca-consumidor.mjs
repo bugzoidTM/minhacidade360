@@ -39,7 +39,8 @@ SELECT ${sqlText(universo)}, x.id, r.rank, coalesce(r.cnae, ''), r.nome, r.score
     name_hit AS (SELECT u.id, GREATEST(word_similarity(p.q, u.name_fold), similarity(p.q, u.name_fold))::real AS s
                    FROM p, u WHERE p.q <% u.name_fold),
     terms_hit AS (SELECT u.id, (word_similarity(p.q, u.activity_terms_fold) * 0.92)::real AS s
-                    FROM p, u WHERE u.activity_terms_fold IS NOT NULL AND p.q <% u.activity_terms_fold),
+                    FROM p, u WHERE u.activity_terms_fold IS NOT NULL AND p.q <% u.activity_terms_fold
+                     AND word_similarity(p.q, u.activity_terms_fold) >= 0.6),
     hood_hit AS (SELECT l.business_id AS id, (word_similarity(p.q, l.neighborhood_fold) * 0.5)::real AS s
                    FROM p, mc.business_locations l JOIN u ON u.id = l.business_id
                   WHERE l.neighborhood IS NOT NULL AND p.q <% l.neighborhood_fold),
