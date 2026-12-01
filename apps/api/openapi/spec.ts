@@ -496,6 +496,15 @@ export const ROUTES: Route[] = [
     query: review.CandidateQuery,
   }),
   R({
+    method: 'GET',
+    path: '/v1/cities/{city}/candidates/queue',
+    summary:
+      'Fila por prioridade: lista curta primeiro, depois a nota do enriquecimento (só sugestões; nada é aplicado).',
+    tag: 'Moderação',
+    access: 'sessao',
+    query: review.QueueQuery,
+  }),
+  R({
     method: 'POST',
     path: '/v1/cities/{city}/businesses/{slug}/review',
     summary: 'Aprovar, arquivar ou suprimir um candidato.',

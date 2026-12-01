@@ -18,6 +18,8 @@ export default tseslint.config(
       'apps/explorer/vendor/**',
       'apps/explorer/public/cesium/**',
       'apps/explorer/.cache/**',
+      // Saída do Playwright (ignorada pelo Git; já pegou script solto de sessão anterior)
+      'apps/e2e/test-results/**',
       'docs/**',
     ],
   },
