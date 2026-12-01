@@ -52,14 +52,25 @@ describe('scripts de infraestrutura', () => {
     expect(stack).not.toMatch(/PASSWORD:\s*[^\s_]/); // só *_FILE
     expect(stack).toContain('internal: true');
     expect(stack).toContain('external: true');
-    for (const service of ['db', 'api', 'web']) {
-      const block = stack.slice(stack.indexOf(`\n  ${service}:`));
-      expect(block.slice(0, 2500), service).toMatch(/limits:/);
-    }
-    // só /api/v1 é público (sem /healthz, /readyz) e o prefixo é removido antes de chegar à API
-    expect(stack).toContain('PathPrefix(`/api/v1`)');
-    expect(stack).not.toContain('PathPrefix(`/api`)');
-    expect(stack).toContain('stripprefix.prefixes: /api');
+    const block = (service: string, next: string) =>
+      stack.slice(stack.indexOf(`\n  ${service}:`), stack.indexOf(`\n  ${next}:`));
+    for (const [service, next] of [
+      ['db', 'api'],
+      ['api', 'web'],
+      ['web', 'tiles'],
+    ] as const)
+      expect(block(service, next), service).toMatch(/limits:/);
+    // Auditoria da Etapa 3 (01/12/2026): a API NÃO tem roteador no Traefik — o /api/v1 público passa pelo repasse do
+    // site — e só confia na rede do stack (MC_INTERNAL_NETS obrigatória no deploy).
+    const api = block('api', 'web');
+    expect(api).toContain("traefik.enable: 'false'");
+    expect(api).toContain('MC_INTERNAL_NETS: ${MC_INTERNAL_NETS:?');
+    expect(stack).not.toContain('PathPrefix(`/api');
+    expect(stack).not.toContain('traefik.http.routers.mc360-api');
+    // HTTPS obrigatório no navegador (HSTS) no guia e nos mapas
+    expect(stack).toContain('mc360-hsts.headers.stsSeconds');
+    expect(block('web', 'tiles')).toMatch(/routers\.mc360-web\.middlewares: .*mc360-hsts/);
+    expect(stack).toMatch(/routers\.mc360-tiles\.middlewares: mc360-hsts/);
     // o banco NÃO é publicado fora da rede interna
     const dbBlock = stack.slice(stack.indexOf('\n  db:'), stack.indexOf('\n  api:'));
     expect(dbBlock).not.toContain('ports:');

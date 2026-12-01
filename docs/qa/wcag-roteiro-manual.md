@@ -52,6 +52,22 @@ aconteceu. Ferramentas: **NVDA** (Windows, gratuito, nvaccess.org) no Chrome; **
 2. Na moderação (sua conta), percorra as abas e abra "Aprovar…" num candidato só com teclado.
 3. `Ctrl` + `+` até 400%: dá para ler e usar a página de uma empresa sem rolar para os lados?
 
+### E. Explorer 3D e as telas novas da moderação (Etapa 3, 01/12/2026) — ~20 min
+Abra `https://minhacidade360.nutef.com/explorar/cidade-sintetica` (cidade de teste).
+1. **Celular real, 4G (Wi-Fi desligado):** anote quantos segundos até aparecer o globo e até aparecerem as ruas, na
+   1ª visita e numa 2ª visita. Referência medida em emulação: 4G típico 3,5 s; 4G lento 10,8 s na 1ª visita e 1,1 s
+   nas seguintes (`docs/qa/explorer/README.md`). Se passar de 15 s, o aviso "Está lento? Use o modo leve" aparece?
+2. **Celular fraco (ou o mais antigo que tiver):** o Explorer abre? Se travar, `?leve=1` no fim do endereço mostra a
+   lista de empresas com links para o guia?
+3. **TalkBack no Explorer:** o 1º item lido é "Pular para a lista de empresas"? A lista de camadas e o cartão da
+   empresa são lidos com nome? Dá para voltar ao guia?
+4. **NVDA no modo leve** (`?leve=1`): título, quantidade de empresas e cada link com o nome da empresa?
+5. **Moderação → Candidatos → "Por prioridade"** (sua conta): a nota, a posição na lista curta e o tipo de
+   atendimento são lidos no cartão? Em "Editar dados", o painel "Sugestões do enriquecimento" e cada botão "Usar…"
+   são lidos? O mapa do pin tem a alternativa por texto (campo "Coordenadas") logo abaixo?
+6. **Cidade fechada:** `.../explorar/teixeira-de-freitas` diz "Esta cidade ainda não está aberta ao público." e o
+   botão "Voltar ao guia" leva à página inicial?
+
 ### D. Onde anotar
 Problemas em `10-inbox/pendencias/minhacidade360--acessibilidade-manual.md` (um item por problema). Sem problemas:
 registre a data e o que foi feito em `docs/qa/f1-evidencias.md` §18.

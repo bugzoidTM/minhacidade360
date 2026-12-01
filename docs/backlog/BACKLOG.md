@@ -80,7 +80,7 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 |---|---|---|
 | 1 | Estabilização, Explorer otimizado para celular, `/explorar` no staging com rollback próprio | ✅ (staging `mc360x`, verificador 65/65) |
 | 2 | Enriquecimento dos 1.542 candidatos de Teixeira de Freitas como SUGESTÃO (ADR 0017, esquema 0023/0024): acentos, atendimento ao público, categoria pelo nome, sinais, geocodificação offline pelo recorte do OSM com confiança e raio, CNES como fonte oficial, nota de prioridade, lista curta de 500 em 10 categorias, fila "Por prioridade", painel de sugestões e mapa para marcar o pin, termos de atividade na busca | ✅ no staging (nada publicado) — evidências em `docs/qa/etapa2-enriquecimento.md`; ⏳ revisão humana dos 500 (moderação) |
-| 3 | Backup externo (dono escolhe), restauração, monitoramento 72 h, auditoria de segurança, fechar cidade incl. Explorer, celular real e leitor de tela, termos/privacidade/suporte, pendências jurídicas | ⏳ |
+| 3 | Backup externo (dono escolhe), restauração, monitoramento 72 h, auditoria de segurança, fechar cidade incl. Explorer, celular real e leitor de tela, termos/privacidade/suporte, pendências jurídicas | ✅ engenharia (`docs/qa/etapa3-seguranca-e-operacao.md`): fechar/despublicar no Explorer, 3 correções de segurança, restauração 0024, rascunhos jurídicos; ⏳ dono: backup externo, aprovar rascunhos, celular real/leitor de tela; resumo final do monitoramento em 04/12 |
 | 4 | Explorer na home/mapa/perfis, compartilhar por empresa, QR, métricas do Explorer (F1C-03), "Para empresas", onboarding beta | ⏳ |
 | 5 | `docs/qa/F1C_RELEASE_READINESS.md` com recomendação GO/NO-GO | ⏳ |
 
