@@ -7,6 +7,9 @@ import { ADMIN } from '../../api/dev/contas-locais';
 import { expect, signIn, test } from '../support/fixtures';
 import { totp } from '../support/totp';
 
+/** Explorer 3D (build de produção, servidor próprio do E2E): o fechamento/despublicação vale para ele também. */
+const EXPLORER = `http://127.0.0.1:${process.env.E2E_EXPLORER_PORT ?? 4364}`;
+
 test('administrador cadastra o 2º fator, abre a cidade e a tira do ar', async ({
   page,
   browser,
@@ -41,6 +44,10 @@ test('administrador cadastra o 2º fator, abre a cidade e a tira do ar', async (
   const pub = await visitor.newPage();
   expect((await pub.goto('/cidade-preparo'))?.status()).toBe(200);
   await expect(pub.getByRole('link', { name: /Auto Peças Avenida/ }).first()).toBeVisible();
+  // Aberta: o Explorer também abre a cidade.
+  const exp = await visitor.newPage();
+  await exp.goto(`${EXPLORER}/explorar/cidade-preparo?leve=1`);
+  await expect(exp.getByRole('heading', { name: /^Explorer 3D — Cidade Preparo/ })).toBeVisible();
 
   await opening.getByRole('button', { name: 'Tirar a cidade do ar…' }).click();
   await opening
@@ -50,4 +57,17 @@ test('administrador cadastra o 2º fator, abre a cidade e a tira do ar', async (
   await expect(opening.getByText('Fora do ar', { exact: true })).toBeVisible();
   expect((await pub.goto('/cidade-preparo'))?.status()).toBe(404);
   await visitor.close();
+  // Fora do ar: o Explorer diz que a cidade não está aberta — com 3D e no modo leve (antes, o leve culpava o aparelho)
+  // — e o link volta ao início do guia (o mapa da cidade também é 404). Contexto novo: sem cache do navegador.
+  for (const url of [
+    `${EXPLORER}/explorar/cidade-preparo`,
+    `${EXPLORER}/explorar/cidade-preparo?leve=1`,
+  ]) {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    await p.goto(url);
+    await expect(p.getByRole('alert')).toHaveText('Esta cidade ainda não está aberta ao público.');
+    await expect(p.getByRole('link', { name: 'Voltar ao guia' })).toHaveAttribute('href', '/');
+    await ctx.close();
+  }
 });

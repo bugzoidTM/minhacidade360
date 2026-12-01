@@ -30,6 +30,8 @@ const reduzir = movimentoReduzido();
 const estado = ref<'carregando' | '3d' | 'leve' | 'erro'>('carregando');
 const motivoLeve = ref('');
 const erro = ref('');
+/** A API respondeu 404: a cidade não está aberta (ou saiu do ar). O link volta ao início do guia, não ao mapa dela. */
+const cidadeFechada = ref(false);
 const cidade = shallowRef<Cidade | null>(null);
 const categorias = shallowRef<Categoria[]>([]);
 const pins = shallowRef<Pin[]>([]);
@@ -373,12 +375,15 @@ onMounted(async () => {
     }));
   } catch (e) {
     console.error('Explorer: dados da cidade indisponíveis', e);
-    if (!capacidade.tresD) return irParaLeve(MOTIVO_TEXTO[capacidade.motivo]);
+    // Cidade fechada (ou tirada do ar) é a mesma resposta em qualquer aparelho: o modo leve não pode parecer
+    // "seu aparelho não roda 3D" quando o motivo é a cidade (Etapa 3, teste de fechamento).
+    const fechada = e instanceof ErroApi && e.status === 404;
+    if (!fechada && !capacidade.tresD) return irParaLeve(MOTIVO_TEXTO[capacidade.motivo]);
     estado.value = 'erro';
-    erro.value =
-      e instanceof ErroApi && e.status === 404
-        ? 'Esta cidade ainda não está aberta ao público.'
-        : 'Não foi possível carregar os dados da cidade agora.';
+    cidadeFechada.value = fechada;
+    erro.value = fechada
+      ? 'Esta cidade ainda não está aberta ao público.'
+      : 'Não foi possível carregar os dados da cidade agora.';
     return;
   }
   if (!capacidade.tresD) return irParaLeve(MOTIVO_TEXTO[capacidade.motivo]);
@@ -415,7 +420,11 @@ onBeforeUnmount(() => {
   <main v-else-if="estado === 'erro'" id="conteudo" class="erro">
     <h1>Explorer 3D</h1>
     <p role="alert">{{ erro }}</p>
-    <p><a class="botao primario" :href="cidadeNoGuia(rota.cidade)">Voltar ao guia</a></p>
+    <p>
+      <a class="botao primario" :href="cidadeFechada ? '/' : cidadeNoGuia(rota.cidade)"
+        >Voltar ao guia</a
+      >
+    </p>
   </main>
 
   <div v-else class="explorer" :style="{ '--altura-topo': `${alturaTopo}px` }">

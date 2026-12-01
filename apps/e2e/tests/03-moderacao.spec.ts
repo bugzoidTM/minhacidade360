@@ -7,6 +7,9 @@ import { MODERATOR } from '../../api/dev/contas-locais';
 import type { Page } from '@playwright/test';
 import { expect, signIn, test } from '../support/fixtures';
 
+/** Explorer 3D (build de produção, servidor próprio do E2E): o fechamento/despublicação vale para ele também. */
+const EXPLORER = `http://127.0.0.1:${process.env.E2E_EXPLORER_PORT ?? 4364}`;
+
 test.beforeEach(async ({ page }) => {
   await signIn(page, MODERATOR.email, MODERATOR.password, '/moderacao/cidade-preparo');
   await expect(page).toHaveURL(/\/moderacao\/cidade-preparo/);
@@ -68,11 +71,24 @@ test('cidade aberta: tirar um perfil do ar some na hora para o visitante; devolv
   const visitor = await browser.newContext();
   const pub = await visitor.newPage();
   expect((await pub.goto('/cidade-demo/empresas/farmacia-central'))?.status()).toBe(404);
+  // Some também do Explorer (lista do modo leve = os pins da API). Contexto novo: sem o cache de 10 s do navegador.
+  const semEla = await browser.newContext();
+  const exp = await semEla.newPage();
+  await exp.goto(`${EXPLORER}/explorar/cidade-demo?leve=1`);
+  await expect(exp.getByRole('heading', { name: /^Empresas \(\d+\)$/ })).toBeVisible();
+  await expect(exp.getByRole('link', { name: 'Padaria Estrela' })).toBeVisible();
+  await expect(exp.getByRole('link', { name: 'Farmácia Central' })).toHaveCount(0);
+  await semEla.close();
 
   await page.getByRole('button', { name: 'Devolver ao ar…' }).click();
   await page.getByLabel('Motivo para devolver ao ar').fill('Dados conferidos com o responsável.');
   await page.getByRole('button', { name: 'Devolver ao ar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Moderação' })).toBeVisible();
   expect((await pub.goto('/cidade-demo/empresas/farmacia-central'))?.status()).toBe(200);
+  const comEla = await browser.newContext();
+  const exp2 = await comEla.newPage();
+  await exp2.goto(`${EXPLORER}/explorar/cidade-demo?leve=1`);
+  await expect(exp2.getByRole('link', { name: 'Farmácia Central' })).toBeVisible();
+  await comEla.close();
   await visitor.close();
 });
