@@ -375,7 +375,9 @@ if (explorer) {
   const pagina = await get(`${explorer}/explorar/${city}`);
   const csp = pagina.headers.get('content-security-policy') ?? '';
   check(
-    pagina.status === 200 && pagina.text.includes('<div id="app">'),
+    pagina.status === 200 &&
+      pagina.text.includes('<div id="app">') &&
+      /text\/html/.test(pagina.headers.get('content-type') ?? ''),
     `Explorer: /explorar/${city} serve a página`,
     `${pagina.ms} ms`,
   );
@@ -404,7 +406,8 @@ if (explorer) {
     check(
       res.status === 200 &&
         /immutable/.test(res.headers.get('cache-control') ?? '') &&
-        res.headers.get('content-encoding') === 'gzip',
+        res.headers.get('content-encoding') === 'gzip' &&
+        /javascript/.test(res.headers.get('content-type') ?? ''),
       'Explorer: código com cache imutável e comprimido',
       js,
     );

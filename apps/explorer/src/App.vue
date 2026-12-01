@@ -147,7 +147,8 @@ async function tour() {
   tourAtivo.value = true;
   aviso.value = 'Tour da cidade em andamento. Mexa no mapa ou aperte "Parar tour" para assumir.';
   try {
-    await cena.tour(cena.visaoGeral(centroDosPins(pins.value, cidade.value)), (slug) => {
+    const foco = centroDosPins(pins.value, cidade.value);
+    await cena.tour(cena.visaoGeral(foco, extensaoDosPins(pins.value, foco)), (slug) => {
       cena?.selecionar(slug);
       void abrirPerfil(slug);
     });
@@ -187,12 +188,12 @@ async function compartilhar() {
 }
 
 /** Raio do detalhe do mapa-base: cobre as empresas com folga, entre ~1,3 e ~3,9 km (mais geometria = mais lento). */
-function raioDeDetalhe(lista: Pin[], [lon, lat]: [number, number]) {
-  const longe = lista.reduce(
-    (m, p) => Math.max(m, Math.abs(p.lng - lon), Math.abs(p.lat - lat)),
-    0,
-  );
-  return Math.min(0.035, Math.max(0.012, longe * 1.15 + 0.004));
+/** Maior distância (em graus) de uma empresa até o foco. */
+function extensaoDosPins(lista: Pin[], [lon, lat]: [number, number]) {
+  return lista.reduce((m, p) => Math.max(m, Math.abs(p.lng - lon), Math.abs(p.lat - lat)), 0);
+}
+function raioDeDetalhe(lista: Pin[], foco: [number, number]) {
+  return Math.min(0.035, Math.max(0.012, extensaoDosPins(lista, foco) * 1.15 + 0.004));
 }
 
 async function montar3d(
@@ -252,7 +253,7 @@ async function montar3d(
     return;
   }
   if (import.meta.env.DEV) (window as unknown as { __cena: unknown }).__cena = cena;
-  const geral = cena.visaoGeral(foco);
+  const geral = cena.visaoGeral(foco, extensaoDosPins(lista, foco));
   cena.desenharEmpresas(lista);
   cena.definirCategoriasOcultas(ocultas.value);
   cena.viewer.camera.moveEnd.addEventListener(atualizarEndereco);

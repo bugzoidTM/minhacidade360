@@ -453,9 +453,13 @@ export class CenaCidade {
     });
   }
 
-  /** Visão geral da cidade: o foco no centro, de cima e inclinado. */
-  visaoGeral(foco: Lnglat): Pose {
-    return poseOlhandoPara(foco, { alt: 4200, heading: 12, pitch: -48 });
+  /**
+   * Visão geral da cidade: o foco no centro, de cima e inclinado. A altura acompanha a extensão das empresas (em graus,
+   * a maior distância até o foco): 4,2 km numa cidade compacta, mais alto quando as empresas se espalham.
+   */
+  visaoGeral(foco: Lnglat, extensaoGraus = 0): Pose {
+    const alt = Math.min(400_000, Math.max(4200, extensaoGraus * 111_320 * 2.4));
+    return poseOlhandoPara(foco, { alt, heading: 12, pitch: -48 });
   }
 
   private modoPedido: '3d' | '2d' = '3d';
