@@ -28,13 +28,14 @@ import {
 import type { Cidade, Limite, Pin } from '../api';
 import { COR_DA_CATEGORIA, COR_SEM_CATEGORIA } from '../config';
 import type { Visao } from '../link';
-import type { DadosMapaBase, Lnglat } from './mapaBase';
+import type { ClasseLinha, ClasseTriangulo, Lnglat, Lote, Malha } from './malha';
 import { cenaDeVoo, cenaDoTour, distanciaKm, esperar, poseOlhandoPara } from './roteiro';
 
 export interface EventosCena {
   aoSelecionar: (slug: string | null) => void;
   aoTomarControle?: () => void;
   aoErro: (erro: unknown) => void;
+  aoPrimeiroQuadro?: () => void;
 }
 
 interface Marcador {
@@ -143,12 +144,13 @@ export class CenaCidade {
         primeiro = false;
         this.metricas.primeiroQuadroMs = Math.round(agora - t0);
         this.metricas.desdeNavegacaoPrimeiroQuadroMs = Math.round(agora);
+        this.eventos.aoPrimeiroQuadro?.();
       }
       if (!this.metricas.ladrilhosProntosMs && scene.globe.tilesLoaded)
         this.metricas.ladrilhosProntosMs = Math.round(agora - t0);
       if (
         !this.metricas.desdeNavegacaoMapaBaseVisivelMs &&
-        this.mapaBase.length &&
+        this.lotesDesenhados >= 2 &&
         this.mapaBase.every((p) => p.ready)
       )
         this.metricas.desdeNavegacaoMapaBaseVisivelMs = Math.round(agora);
@@ -240,113 +242,112 @@ export class CenaCidade {
       );
   }
 
-  desenharMapaBase(d: DadosMapaBase) {
+  /** Quantas levas do mapa-base (visão ampla + detalhe) já foram entregues à cena. */
+  private lotesDesenhados = 0;
+
+  /**
+   * Desenha uma leva do mapa-base: as malhas chegam prontas do worker (vértices no globo + índices), então cada classe
+   * vira UM primitivo — o Cesium só junta e envia à placa de vídeo, sem montar milhares de geometrias no aparelho.
+   */
+  desenharLote(lote: Lote) {
     const t0 = performance.now();
     const cor = (css: string, a: number) =>
       Cesium.ColorGeometryInstanceAttribute.fromColor(
         Cesium.Color.fromCssColorString(css).withAlpha(a),
       );
-    const ESTILO_VIA = {
-      principal: { largura: 2.6, cor: '#58c9e6', alfa: 0.95, altura: 2 },
-      local: { largura: 1.2, cor: '#3b7aa3', alfa: 0.85, altura: 1.5 },
-      caminho: { largura: 1, cor: '#2c536b', alfa: 0.7, altura: 1 },
-    } as const;
-    // Vias principais: linha larga (PolylineGeometry). Ruas locais e caminhos (a imensa maioria): linha simples de
-    // 1 px (SimplePolylineGeometry) — bem mais barata de montar nos workers, o que pesa muito em celular.
-    for (const classe of ['caminho', 'local', 'principal'] as const) {
-      const e = ESTILO_VIA[classe];
-      const larga = classe === 'principal';
-      const inst = d.vias
-        .filter((v) => v.classe === classe)
-        .map((v) => {
-          const positions = Cesium.Cartesian3.fromDegreesArrayHeights(
-            v.pontos.flatMap(([lo, la]) => [lo, la, e.altura]),
-          );
-          return new Cesium.GeometryInstance({
-            geometry: larga
-              ? new Cesium.PolylineGeometry({
-                  positions,
-                  width: e.largura,
-                  vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
-                })
-              : new Cesium.SimplePolylineGeometry({ positions }),
-            attributes: { color: cor(e.cor, e.alfa) },
-          });
-        });
-      if (inst.length)
-        this.mapaBase.push(
-          this.viewer.scene.primitives.add(
-            new Cesium.Primitive({
-              geometryInstances: inst,
-              appearance: larga
-                ? new Cesium.PolylineColorAppearance()
-                : new Cesium.PerInstanceColorAppearance({ flat: true, translucent: true }),
-            }),
-          ),
-        );
+    const adicionar = (p: Cesium.Primitive) =>
+      this.mapaBase.push(this.viewer.scene.primitives.add(p));
+    const geometria = (m: Malha, tipo: Cesium.PrimitiveType) =>
+      new Cesium.Geometry({
+        attributes: {
+          position: new Cesium.GeometryAttribute({
+            componentDatatype: Cesium.ComponentDatatype.DOUBLE,
+            componentsPerAttribute: 3,
+            values: m.posicoes,
+          }),
+          ...(m.normais
+            ? {
+                normal: new Cesium.GeometryAttribute({
+                  componentDatatype: Cesium.ComponentDatatype.FLOAT,
+                  componentsPerAttribute: 3,
+                  values: m.normais,
+                }),
+              }
+            : {}),
+        } as Cesium.GeometryAttributes,
+        indices: m.indices,
+        primitiveType: tipo,
+        boundingSphere: Cesium.BoundingSphere.fromVertices(Array.from(m.posicoes)),
+      });
+    const ESTILO_LINHA: Record<ClasseLinha, [string, number]> = {
+      'via-local': ['#3b7aa3', 0.85],
+      'via-caminho': ['#2c536b', 0.7],
+    };
+    const ESTILO_TRI: Record<ClasseTriangulo, [string, number]> = {
+      'area-agua': ['#1b4d7a', 0.9],
+      'area-verde': ['#1c4a36', 0.55],
+      'area-urbana': ['#16212f', 0.6],
+      'area-comercial': ['#2a2342', 0.65],
+      predio: ['#9cc9ea', 0.62],
+      'predio-estimado': ['#9cc9ea', 0.42],
+    };
+    for (const [classe, m] of Object.entries(lote.triangulos) as [ClasseTriangulo, Malha][]) {
+      const predio = classe.startsWith('predio');
+      adicionar(
+        new Cesium.Primitive({
+          geometryInstances: new Cesium.GeometryInstance({
+            geometry: geometria(m, Cesium.PrimitiveType.TRIANGLES),
+            attributes: { color: cor(...ESTILO_TRI[classe]) },
+          }),
+          appearance: new Cesium.PerInstanceColorAppearance({
+            flat: !predio,
+            translucent: true,
+            closed: false,
+            faceForward: true,
+          }),
+          allowPicking: false,
+          // Geometria já pronta (não é "descrição" que os workers do Cesium saibam criar): junção síncrona.
+          asynchronous: false,
+        }),
+      );
     }
-    const COR_AREA = {
-      agua: ['#1b4d7a', 0.9],
-      verde: ['#1c4a36', 0.55],
-      urbana: ['#16212f', 0.6],
-      comercial: ['#2a2342', 0.65],
-    } as const;
-    const hierarquia = (aneis: Lnglat[][]) =>
-      new Cesium.PolygonHierarchy(
-        Cesium.Cartesian3.fromDegreesArray(aneis[0]!.flat()),
-        aneis
-          .slice(1)
-          .map((h) => new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(h.flat()))),
-      );
-    const areas = d.areas
-      .filter((a) => a.aneis[0] && a.aneis[0].length >= 4)
-      .map(
-        (a) =>
-          new Cesium.GeometryInstance({
-            geometry: new Cesium.PolygonGeometry({
-              polygonHierarchy: hierarquia(a.aneis),
-              height: a.tipo === 'agua' ? 0.6 : a.tipo === 'verde' ? 0.4 : 0.2,
-              vertexFormat: Cesium.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
-            }),
-            attributes: { color: cor(COR_AREA[a.tipo][0], COR_AREA[a.tipo][1]) },
+    for (const [classe, m] of Object.entries(lote.linhas) as [ClasseLinha, Malha][])
+      adicionar(
+        new Cesium.Primitive({
+          geometryInstances: new Cesium.GeometryInstance({
+            geometry: geometria(m, Cesium.PrimitiveType.LINES),
+            attributes: { color: cor(...ESTILO_LINHA[classe]) },
           }),
+          appearance: new Cesium.PerInstanceColorAppearance({ flat: true, translucent: true }),
+          allowPicking: false,
+          asynchronous: false,
+        }),
       );
-    if (areas.length)
-      this.mapaBase.push(
-        this.viewer.scene.primitives.add(
-          new Cesium.Primitive({
-            geometryInstances: areas,
-            appearance: new Cesium.PerInstanceColorAppearance({ flat: true, translucent: true }),
+    // Vias principais: linha larga (largura em pixels), poucas centenas.
+    if (lote.viasPrincipais.length)
+      adicionar(
+        new Cesium.Primitive({
+          geometryInstances: lote.viasPrincipais.map((v) => {
+            const alturas: number[] = [];
+            for (let i = 0; i < v.length; i += 2) alturas.push(v[i]!, v[i + 1]!, 2);
+            return new Cesium.GeometryInstance({
+              geometry: new Cesium.PolylineGeometry({
+                positions: Cesium.Cartesian3.fromDegreesArrayHeights(alturas),
+                width: 2.6,
+                vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
+              }),
+              attributes: { color: cor('#58c9e6', 0.95) },
+            });
           }),
-        ),
-      );
-    const predios = d.predios
-      .filter((p) => p.aneis[0] && p.aneis[0].length >= 4)
-      .map(
-        (p) =>
-          new Cesium.GeometryInstance({
-            geometry: new Cesium.PolygonGeometry({
-              polygonHierarchy: hierarquia(p.aneis),
-              height: 0,
-              extrudedHeight: p.altura,
-              vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT,
-            }),
-            attributes: { color: cor('#9cc9ea', p.estimada ? 0.42 : 0.62) },
-          }),
-      );
-    if (predios.length)
-      this.mapaBase.push(
-        this.viewer.scene.primitives.add(
-          new Cesium.Primitive({
-            geometryInstances: predios,
-            appearance: new Cesium.PerInstanceColorAppearance({ translucent: true, closed: true }),
-          }),
-        ),
+          appearance: new Cesium.PolylineColorAppearance(),
+          allowPicking: false,
+        }),
       );
     // Marcadores por cima de tudo: os primitivos novos foram para o fim da lista.
     for (const c of [this.feixes, this.pontos, this.rotulos])
       this.viewer.scene.primitives.raiseToTop(c);
-    this.metricas.mapaBaseMs = Math.round(performance.now() - t0);
+    this.lotesDesenhados++;
+    this.metricas.mapaBaseMs += Math.round(performance.now() - t0);
   }
 
   mostrarMapaBase(sim: boolean) {

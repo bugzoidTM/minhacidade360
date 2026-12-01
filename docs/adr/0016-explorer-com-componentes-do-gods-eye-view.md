@@ -92,6 +92,15 @@ Freitas, 40 empresas inventadas em 10 categorias, todas rotuladas "DADO DE TESTE
   são 1,34 MB comprimidos e o mapa-base é montado no aparelho). Aparelho sem aceleração gráfica recebe o aviso para a
   versão leve. Números e propostas de otimização no relatório de QA.
 
+## Otimização para celular (30/11/2026, F1B-09)
+
+Mapa-base num worker próprio que entrega malhas prontas (uma por classe, triangulação no aparelho), carga em duas
+levas (z11 amplo, depois z14 perto das empresas), cena baixada junto com os dados, service worker que guarda só
+`/explorar/assets` e `/explorar/cesium` (nunca API, empresas ou recorte) e `.gz` pronto no build. Celular emulado em
+4G lento: ruas de 27,8 s → 12,3 s; 2ª visita 1,1 s até o 1º quadro. 4G típico: 3,5 s. O processamento acontece no
+aparelho — nenhum banco derivado do OSM é gravado ou distribuído (ODbL: *Produced Work* com atribuição). Números em
+`docs/qa/explorer/README.md`.
+
 ## Consequências
 
 - Mais um serviço estático no stack (`mc360_explorer`, poucos MB de RAM); build do Explorer no mesmo `verify` e no CI.

@@ -39,6 +39,8 @@ function servirRecorte(): Plugin {
     const tamanho = statSync(alvo).size;
     const faixa = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
     res.setHeader('Accept-Ranges', 'bytes');
+    // Igual ao serviço mc360_tiles de produção (o recorte muda raramente).
+    res.setHeader('Cache-Control', 'public, max-age=86400');
     res.setHeader('Content-Type', 'application/octet-stream');
     if (faixa) {
       const inicio = Number(faixa[1]);
@@ -101,4 +103,10 @@ export default defineConfig({
     headers: { 'Content-Security-Policy': CSP_EXPLORER, 'X-Content-Type-Options': 'nosniff' },
   },
   build: { outDir: 'dist', chunkSizeWarningLimit: 6000, sourcemap: false },
+  // Worker do mapa-base como módulo ES (importa pmtiles, earcut…).
+  worker: { format: 'es' },
+  // Versão do build: renova o cache do service worker a cada publicação.
+  define: {
+    __VERSAO_DO_BUILD__: JSON.stringify(process.env.MC_EXPLORER_VERSAO ?? Date.now().toString(36)),
+  },
 });

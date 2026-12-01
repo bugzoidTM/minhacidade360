@@ -20,6 +20,7 @@ import Creditos from './components/Creditos.vue';
 import PainelCamadas from './components/PainelCamadas.vue';
 import TelaLeve from './components/TelaLeve.vue';
 import type { CenaCidade } from './cena/cena';
+import type { Lote } from './cena/malha';
 
 const rota = lerRota(new URL(location.href), CIDADE_PADRAO);
 const teste = CIDADES_DE_DEMONSTRACAO.has(rota.cidade);
@@ -43,6 +44,8 @@ const tourAtivo = ref(false);
 const aviso = ref('');
 const linkCopiado = ref('');
 const painelAberto = ref(false);
+/** Até o primeiro quadro da cena: aviso de carregamento (a 1ª visita num celular em rede lenta leva alguns segundos). */
+const carregando3d = ref(true);
 const palco = ref<HTMLElement | null>(null);
 const creditosCesium = ref<HTMLElement | null>(null);
 let cena: CenaCidade | null = null;
@@ -191,20 +194,39 @@ function raioDeDetalhe(lista: Pin[], [lon, lat]: [number, number]) {
   return Math.min(0.035, Math.max(0.012, longe * 1.15 + 0.004));
 }
 
-async function montar3d(c: Cidade, lista: Pin[]) {
+async function montar3d(
+  c: Cidade,
+  lista: Pin[],
+  moduloDaCena: Promise<typeof import('./cena/cena')>,
+) {
   const foco = centroDosPins(lista, c);
-  // O recorte de ruas começa a baixar JUNTO com o Cesium (em rede lenta, em série custava o dobro).
+  // O recorte de ruas começa JUNTO com o Cesium, num worker que entrega as malhas prontas em duas levas (visão
+  // ampla, depois o detalhe). Leva que chega antes da cena existir espera na fila.
   const recorte = RECORTE_DA_CIDADE[rota.cidade];
-  const dadosDoMapaBase = recorte
+  const pendentes: Lote[] = [];
+  const contagem = { vias: 0, areas: 0, predios: 0 };
+  let primeiraLevaMs = 0;
+  const aoLote = (lote: Lote) => {
+    contagem.vias += lote.contagem.vias;
+    contagem.areas += lote.contagem.areas;
+    contagem.predios += lote.contagem.predios;
+    if (!primeiraLevaMs) primeiraLevaMs = Math.round(performance.now());
+    if (cena) {
+      cena.desenharLote(lote);
+      mapaBase.value = 'ok';
+    } else pendentes.push(lote);
+  };
+  const resumoDoMapaBase = recorte
     ? import('./cena/mapaBase').then((m) =>
         m.carregarMapaBase(`/tiles/${recorte}.pmtiles`, foco, {
           raioGraus: raioDeDetalhe(lista, foco),
           signal: abortar.signal,
+          aoLote,
         }),
       )
     : null;
-  dadosDoMapaBase?.catch(() => undefined); // tratado abaixo; evita aviso de promessa sem tratamento
-  const { CenaCidade: Cena } = await import('./cena/cena');
+  resumoDoMapaBase?.catch(() => undefined); // tratado abaixo; evita aviso de promessa sem tratamento
+  const { CenaCidade: Cena } = await moduloDaCena;
   if (!palco.value || !creditosCesium.value) return;
   try {
     cena = new Cena(
@@ -215,6 +237,7 @@ async function montar3d(c: Cidade, lista: Pin[]) {
       {
         aoSelecionar: (slug) => void abrirPerfil(slug),
         aoTomarControle: () => (tourAtivo.value = false),
+        aoPrimeiroQuadro: () => (carregando3d.value = false),
         aoErro: (e) => {
           console.error('Explorer: falha de renderização', e);
           irParaLeve(MOTIVO_TEXTO.falha);
@@ -255,22 +278,22 @@ async function montar3d(c: Cidade, lista: Pin[]) {
     }
   }
 
-  if (!dadosDoMapaBase) {
+  if (!resumoDoMapaBase) {
     mapaBase.value = 'ausente';
   } else {
-    dadosDoMapaBase
-      .then((dados) => {
+    for (const lote of pendentes.splice(0)) cena.desenharLote(lote);
+    if (primeiraLevaMs) mapaBase.value = 'ok';
+    resumoDoMapaBase
+      .then((r) => {
         if (!cena) return;
-        cena.desenharMapaBase(dados);
         mapaBase.value = 'ok';
         Object.assign(diagnostico, {
           recorte: {
+            desdeNavegacaoPrimeiraLevaMs: primeiraLevaMs,
             desdeNavegacaoRecebidoMs: Math.round(performance.now()),
-            ladrilhos: dados.ladrilhos,
-            bytes: dados.bytes,
-            vias: dados.vias.length,
-            areas: dados.areas.length,
-            predios: dados.predios.length,
+            ladrilhos: r.ladrilhos,
+            bytes: r.bytes,
+            ...contagem,
           },
         });
       })
@@ -322,6 +345,9 @@ Object.defineProperty(window, '__explorer', {
 
 onMounted(async () => {
   const capacidade = avaliarCapacidade(sinaisDoNavegador(rota.leve));
+  // A cena (Cesium + God's Eye View, ~1,3 MB) começa a baixar JÁ, junto com os dados da cidade — não depois deles.
+  const moduloDaCena = capacidade.tresD ? import('./cena/cena') : null;
+  moduloDaCena?.catch(() => undefined); // tratado em montar3d
   try {
     const c = await api.cidade(rota.cidade, abortar.signal);
     cidade.value = c;
@@ -350,7 +376,7 @@ onMounted(async () => {
   if (!capacidade.tresD) return irParaLeve(MOTIVO_TEXTO[capacidade.motivo]);
   estado.value = '3d';
   try {
-    await montar3d(cidade.value, pins.value);
+    await montar3d(cidade.value, pins.value, moduloDaCena ?? import('./cena/cena'));
   } catch (e) {
     // Qualquer falha do 3D cai no caminho leve (o guia), nunca numa tela de erro.
     console.error('Explorer: a visão 3D não abriu', e);
@@ -392,6 +418,13 @@ onBeforeUnmount(() => {
       aria-label="Mapa 3D da cidade. Use a lista de empresas para navegar pelo teclado."
     />
     <div ref="creditosCesium" class="visualmente-oculto" />
+    <div v-if="estado === '3d' && carregando3d" class="carregando" role="status">
+      <span class="giro" aria-hidden="true" />
+      <p>Carregando a visão 3D da cidade…</p>
+      <p class="nota">
+        Na primeira visita baixa cerca de 1,5 MB; depois fica guardado neste aparelho.
+      </p>
+    </div>
 
     <div :ref="(el) => medirTopo(el as Element | null)" class="pilha-topo">
       <header class="topo painel">
@@ -496,6 +529,38 @@ onBeforeUnmount(() => {
 .palco {
   position: absolute;
   inset: 0;
+}
+.carregando {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+.carregando p {
+  margin: 0;
+}
+.carregando .nota {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.giro {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--painel-borda);
+  border-top-color: var(--destaque);
+  animation: giro 1s linear infinite;
+}
+@keyframes giro {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .pilha-topo {
   position: absolute;

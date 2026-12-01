@@ -1,112 +1,177 @@
 {
-  "data": "2026-12-01T00:16:23.297Z",
+  "data": "2026-12-01T01:15:11.326Z",
   "url": "http://127.0.0.1:4364/explorar/xx/explorer-demo",
   "resultados": {
     "desktop-gpu": {
       "renderizador": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00009BC8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-      "ateCenaPronta_ms": 2776,
+      "ateCenaPronta_ms": 2334,
       "metricasDoApp": {
-        "cenaCriadaMs": 79,
-        "primeiroQuadroMs": 505,
-        "desdeNavegacaoPrimeiroQuadroMs": 1030,
-        "ladrilhosProntosMs": 2187,
-        "mapaBaseMs": 28,
-        "desdeNavegacaoMapaBaseVisivelMs": 2549
+        "cenaCriadaMs": 67,
+        "primeiroQuadroMs": 627,
+        "desdeNavegacaoPrimeiroQuadroMs": 1088,
+        "ladrilhosProntosMs": 0,
+        "mapaBaseMs": 17,
+        "desdeNavegacaoMapaBaseVisivelMs": 2281
       },
       "recorte": {
-        "desdeNavegacaoRecebidoMs": 639,
-        "ladrilhos": 61,
-        "bytes": 594601,
-        "vias": 3343,
-        "areas": 908,
+        "desdeNavegacaoPrimeiraLevaMs": 252,
+        "desdeNavegacaoRecebidoMs": 555,
+        "ladrilhos": 28,
+        "bytes": 344092,
+        "vias": 3203,
+        "areas": 891,
         "predios": 339
       },
-      "fpsParado": 25.7,
+      "fpsParado": 30.2,
       "avisoDeLentidao": false,
       "fpsTour": [
-        23,
-        27,
-        24.7,
-        24.3,
-        25,
-        25.1
+        26.5,
+        28.7,
+        28.8,
+        28.9,
+        28.9,
+        29.6
       ],
       "heapJsMb": 61,
-      "transferidoMb": 2.18,
-      "pedidos": 94,
-      "erros": []
+      "transferidoMb": 1.34,
+      "pedidos": 32,
+      "erros": [],
+      "segundaVisita": {
+        "ateCenaPronta_ms": 1688,
+        "primeiroQuadroMs": 594,
+        "mapaBaseVisivelMs": 1684,
+        "transferidoMb": 0,
+        "pedidos": 31
+      }
     },
     "desktop-software": {
       "renderizador": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-      "ateCenaPronta_ms": 4243,
+      "ateCenaPronta_ms": 3287,
       "metricasDoApp": {
-        "cenaCriadaMs": 683,
-        "primeiroQuadroMs": 939,
-        "desdeNavegacaoPrimeiroQuadroMs": 1394,
+        "cenaCriadaMs": 635,
+        "primeiroQuadroMs": 894,
+        "desdeNavegacaoPrimeiroQuadroMs": 1292,
         "ladrilhosProntosMs": 0,
-        "mapaBaseMs": 29,
-        "desdeNavegacaoMapaBaseVisivelMs": 4241
+        "mapaBaseMs": 21,
+        "desdeNavegacaoMapaBaseVisivelMs": 3281
       },
       "recorte": {
-        "desdeNavegacaoRecebidoMs": 1175,
-        "ladrilhos": 61,
-        "bytes": 594601,
-        "vias": 3343,
-        "areas": 908,
+        "desdeNavegacaoPrimeiraLevaMs": 215,
+        "desdeNavegacaoRecebidoMs": 1312,
+        "ladrilhos": 28,
+        "bytes": 344092,
+        "vias": 3203,
+        "areas": 891,
         "predios": 339
       },
-      "fpsParado": 1.2,
+      "fpsParado": 2.5,
       "avisoDeLentidao": true,
       "fpsTour": [
-        2.2,
-        2.2,
-        4.5,
-        2.9,
-        3.2,
-        2.6
+        1.5,
+        6.9,
+        6.9,
+        3.4,
+        3.5,
+        1.9
       ],
-      "heapJsMb": 36,
-      "transferidoMb": 2.19,
-      "pedidos": 96,
-      "erros": []
+      "heapJsMb": 33,
+      "transferidoMb": 1.34,
+      "pedidos": 30,
+      "erros": [],
+      "segundaVisita": {
+        "ateCenaPronta_ms": 6355,
+        "primeiroQuadroMs": 5157,
+        "mapaBaseVisivelMs": 6308,
+        "transferidoMb": 0.01,
+        "pedidos": 31
+      }
     },
-    "celular-4g-cpu4x": {
+    "celular-4g-tipico-cpu4x": {
       "renderizador": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00009BC8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-      "ateCenaPronta_ms": 27884,
+      "ateCenaPronta_ms": 5353,
       "metricasDoApp": {
-        "cenaCriadaMs": 186,
-        "primeiroQuadroMs": 891,
-        "desdeNavegacaoPrimeiroQuadroMs": 11000,
-        "ladrilhosProntosMs": 4456,
-        "mapaBaseMs": 133,
-        "desdeNavegacaoMapaBaseVisivelMs": 27754
+        "cenaCriadaMs": 183,
+        "primeiroQuadroMs": 865,
+        "desdeNavegacaoPrimeiroQuadroMs": 3450,
+        "ladrilhosProntosMs": 0,
+        "mapaBaseMs": 85,
+        "desdeNavegacaoMapaBaseVisivelMs": 5087
       },
       "recorte": {
-        "desdeNavegacaoRecebidoMs": 15312,
-        "ladrilhos": 61,
-        "bytes": 594601,
-        "vias": 3343,
-        "areas": 908,
+        "desdeNavegacaoPrimeiraLevaMs": 3490,
+        "desdeNavegacaoRecebidoMs": 4063,
+        "ladrilhos": 28,
+        "bytes": 344092,
+        "vias": 3203,
+        "areas": 891,
         "predios": 339
       },
       "fpsParado": 59.9,
-      "fpsMedioInicial": 55.9,
       "avisoDeLentidao": false,
       "fpsTour": [
-        56.8,
-        57.7,
         59.2,
-        60.4,
-        60.1,
-        59.9
+        59.1,
+        57.7,
+        60.5,
+        59.7,
+        59.8
       ],
-      "heapJsMb": 65,
-      "transferidoMb": 2.13,
-      "pedidos": 90,
-      "erros": []
+      "heapJsMb": 48,
+      "transferidoMb": 1.34,
+      "pedidos": 30,
+      "erros": [],
+      "segundaVisita": {
+        "ateCenaPronta_ms": 3408,
+        "primeiroQuadroMs": 788,
+        "mapaBaseVisivelMs": 3323,
+        "transferidoMb": 0,
+        "pedidos": 32
+      }
+    },
+    "celular-4g-cpu4x": {
+      "renderizador": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00009BC8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ateCenaPronta_ms": 12357,
+      "metricasDoApp": {
+        "cenaCriadaMs": 173,
+        "primeiroQuadroMs": 1294,
+        "desdeNavegacaoPrimeiroQuadroMs": 10820,
+        "ladrilhosProntosMs": 0,
+        "mapaBaseMs": 75,
+        "desdeNavegacaoMapaBaseVisivelMs": 12250
+      },
+      "recorte": {
+        "desdeNavegacaoPrimeiraLevaMs": 4332,
+        "desdeNavegacaoRecebidoMs": 9821,
+        "ladrilhos": 28,
+        "bytes": 344092,
+        "vias": 3203,
+        "areas": 891,
+        "predios": 339
+      },
+      "fpsParado": 60,
+      "avisoDeLentidao": false,
+      "fpsTour": [
+        37.5,
+        59.8,
+        58.5,
+        60.6,
+        59.5,
+        60.6
+      ],
+      "heapJsMb": 48,
+      "transferidoMb": 1.34,
+      "pedidos": 30,
+      "erros": [],
+      "segundaVisita": {
+        "ateCenaPronta_ms": 7234,
+        "primeiroQuadroMs": 1146,
+        "mapaBaseVisivelMs": 7018,
+        "transferidoMb": 0.01,
+        "pedidos": 32
+      }
     },
     "modo-leve": {
-      "transferidoMb": 0.052
+      "transferidoMb": 0.053
     }
   }
 }

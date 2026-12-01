@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest';
 import type { Pin } from '../src/api';
 import { avaliarCapacidade } from '../src/capacidade';
 import { cenaDeVoo, cenaDoTour, poseOlhandoPara } from '../src/cena/roteiro';
-import { ladrilhosDoRetangulo, lat2y, lon2x } from '../src/cena/mapaBase';
 
 const pin = (
   slug: string,
@@ -114,17 +113,5 @@ describe('aparelho (fallback para o guia)', () => {
     expect(
       avaliarCapacidade({ webgl2: true, pedidoLeve: false, memoriaGb: 4, nucleos: 2 }),
     ).toEqual({ tresD: true });
-  });
-});
-
-describe('ladrilhos do recorte', () => {
-  it('converte coordenadas no índice de ladrilho (Teixeira de Freitas, z14)', () => {
-    expect(lon2x(-39.7419, 14)).toBe(6383);
-    expect(lat2y(-17.5395, 14)).toBe(9003);
-  });
-  it('lista os ladrilhos que cobrem um retângulo', () => {
-    const l = ladrilhosDoRetangulo([-39.78, -17.57, -39.7, -17.5], 14);
-    expect(l.length).toBeGreaterThan(4);
-    expect(l.length).toBeLessThan(40);
   });
 });

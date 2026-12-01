@@ -4,7 +4,7 @@
  */
 import type { Pose, Scene, Shot } from '@gev/director/playback.js';
 import type { Pin } from '../api';
-import type { Lnglat } from './mapaBase';
+import type { Lnglat } from './malha';
 
 const M_POR_GRAU = 111_320;
 const rad = (g: number) => (g * Math.PI) / 180;

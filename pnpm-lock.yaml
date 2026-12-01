@@ -145,6 +145,9 @@ importers:
       cesium:
         specifier: 1.138.0
         version: 1.138.0
+      earcut:
+        specifier: 3.2.4
+        version: 3.2.4
       pbf:
         specifier: 5.2.1
         version: 5.2.1

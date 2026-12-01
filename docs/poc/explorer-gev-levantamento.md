@@ -88,5 +88,5 @@ inclusive dados não comerciais e as camadas vetadas; **adaptador próprio** nã
   `globalThis`); o teste E2E roda sob a CSP de produção.
 - **Prédios:** o recorte tem poucos prédios mapeados (351 na área urbana em z14); ruas (3,3 mil trechos) e quadras são o
   que dá forma à cidade. Prédio sem altura no OSM aparece com 6 m (estimativa declarada nos créditos).
-- **Celular:** o peso está no Cesium (1,34 MB comprimidos) e em montar a geometria do mapa-base nos workers; ver as
-  medições e as propostas de otimização em `docs/qa/explorer/README.md`.
+- **Celular:** o peso está no Cesium (1,34 MB comprimidos). A montagem do mapa-base passou para um worker próprio com
+  malhas prontas (30/11): ruas em 12,3 s em vez de 27,8 s no 4G lento; ver `docs/qa/explorer/README.md`.

@@ -126,3 +126,6 @@ declare module '@gev/share/wire.js' {
   }
   export function asciiText(bytes: Uint8Array): string;
 }
+
+/** Versão do build do Explorer (vite.config.ts → define): muda a cada build e renova o cache do service worker. */
+declare const __VERSAO_DO_BUILD__: string;

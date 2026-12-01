@@ -7,7 +7,7 @@
   "scripts": {
     "preparar": "node scripts/preparar.mjs",
     "dev": "node scripts/preparar.mjs && vite",
-    "build": "node scripts/preparar.mjs && vite build",
+    "build": "node scripts/preparar.mjs && vite build && node scripts/comprimir.mjs",
     "preview": "vite preview",
     "typecheck": "vue-tsc -p tsconfig.json",
     "gev:sincronizar": "node scripts/sincronizar-gev.mjs",
@@ -17,6 +17,7 @@
     "@mapbox/vector-tile": "3.0.0",
     "@mc360/contracts": "workspace:^",
     "cesium": "1.138.0",
+    "earcut": "3.2.4",
     "pbf": "5.2.1",
     "pmtiles": "4.5.0",
     "vue": "3.5.44"

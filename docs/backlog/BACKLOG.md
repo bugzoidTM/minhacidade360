@@ -71,7 +71,7 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 | F1B-06 | Cartão + integração com o guia (ida e volta; `MC_EXPLORER_CIDADES`) | ✅ PoC |
 | F1B-07 | 2D/3D e link compacto (`wire.js`), restaura câmera/camadas/empresa | ✅ PoC |
 | F1B-08 | Modo leve sem Cesium; aviso de lentidão; teclado; axe sem violações | ✅ PoC (roteiro manual com leitor de tela pendente) |
-| F1B-09 | Desempenho medido | ⚠️ desktop ok; celular de entrada pesado na 1ª visita — otimizações propostas em `docs/qa/explorer/README.md` |
+| F1B-09 | Desempenho medido e otimizado (worker com malhas prontas, carga progressiva, cache seguro, gzip) | ✅ desktop 1,1 s; celular 4G típico 3,5 s; ⚠️ celular 4G lento 10,8 s só na 1ª visita (1,1 s depois) — orçamento a confirmar pelo dono |
 | F1B-10 | Meteorologia, Street Level, voz: avaliados, não ativados | ✅ inventário (`docs/poc/explorer-gev-levantamento.md`) |
 
 ## Fases seguintes (resumo; detalhar só ao chegar ao gate anterior)

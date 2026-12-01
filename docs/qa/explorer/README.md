@@ -25,58 +25,72 @@ baixa o recorte de ruas público do staging para `apps/explorer/.cache/` (o mesm
 | `desktop-gpu-2-tour.png` | Tour da cidade (diretor de câmera do God's Eye View) |
 | `desktop-gpu-3-empresa.png` | Empresa escolhida na lista: voo, rótulo e cartão com "Ver perfil completo no guia" |
 | `desktop-gpu-4-2d.png` | Mesma visão em 2D |
-| `celular-4g-cpu4x-1-visao-geral.png`, `-3-empresa.png` | O mesmo no celular (Pixel 7) |
+| `celular-4g-cpu4x-1-visao-geral.png`, `-3-empresa.png` | O mesmo no celular (Pixel 7, 4G lento) |
 | `desktop-software-1-visao-geral.png` | Sem placa de vídeo (WebGL por software): mesmo desenho, a 1–4 quadros/s; o aviso "A visão 3D está lenta… usar a versão leve" aparece ~11 s após a abertura (confirmado na medição, `avisoDeLentidao: true`) |
 | `celular-5-modo-leve.png` | Versão leve (`?leve=1`): caminho para o guia e lista, sem baixar o Cesium |
 
 ## Testes
 
-- **Unitários (21, `apps/explorer/test`)**: link compacto (ida e volta, adulterado, truncado, fora de faixa, slug
+- **Unitários (25, `apps/explorer/test`)**: link compacto (ida e volta, adulterado, truncado, fora de faixa, slug
   inválido); rota no padrão do guia; regras do aparelho (WebGL2, memória, economia de dados, `?leve=1`); roteiros de
   câmera validados pelo **validador do próprio God's Eye View** e tocados pelo executor dele (ordem e cancelamento);
-  ladrilhos; fork seletivo (manifesto SHA-256, licença MIT presente, só Cesium como dependência, vetos de vigilância).
+  malhas do mapa-base (WGS84, triangulação com buraco, prédio com teto e paredes, ladrilho real do recorte); ladrilhos;
+  fork seletivo (manifesto SHA-256, licença MIT presente, só Cesium como dependência, vetos de vigilância).
 - **Site (`apps/web/test/explorer.test.ts`)**: o link "Ver no Explorer 3D" só existe com `MC_EXPLORER_CIDADES`.
 - **E2E (`apps/e2e/tests/10-explorer.spec.ts`, desktop + Pixel 7, build de produção sob a CSP de produção, WebGL por
   software)**: abertura com 40 marcadores e ruas, sem nenhuma requisição externa; lista → voo → cartão com selo e link
   certo para o guia; link compartilhado restaura câmera (±10 m), camadas e empresa, e link adulterado cai na visão
   padrão; 2D↔3D sem perder a cidade; tour começa, seleciona e para; modo leve não baixa o Cesium; axe WCAG A/AA sem
-  violações (3D, créditos e modo leve) e "pular para a lista" pelo teclado; link do guia para o Explorer.
+  violações (3D, créditos e modo leve) e "pular para a lista" pelo teclado; link do guia para o Explorer; cache do
+  aparelho só com `/explorar/assets` e `/explorar/cesium` (nunca API, empresas ou recorte). 18 testes (9 × 2 aparelhos).
 
-## Desempenho
+## Desempenho (30/11/2026, depois da otimização para celular)
 
 Medido com `apps/e2e/scripts/medir-explorer.mjs` (Playwright, build de produção servido localmente; resultados
-brutos em `medicoes.json`). "Celular" = Pixel 7 emulado com CPU 4× mais lenta e 4G lento (1,6 Mbit/s, 150 ms).
+brutos em `medicoes.json`). "Celular" = Pixel 7 emulado com CPU 4× mais lenta. "2ª visita" = mesma pessoa voltando,
+com o cache do aparelho preenchido (service worker + cache HTTP do recorte).
 
-| Cenário | 1º quadro (desde a navegação) | Ruas e quadras visíveis | Quadros/s no tour | Heap JS | Transferido |
+| Cenário | 1º quadro | Ruas e quadras visíveis | Quadros/s no tour | Transferido | 2ª visita: 1º quadro / ruas / transferido |
 |---|---|---|---|---|---|
-| Desktop, GPU Intel UHD 630, 1440×900 (navegador sem janela) | 1,0 s | 2,5 s | 23–27 | 61 MB | 2,18 MB |
-| Desktop sem placa (WebGL por software, como o CI) | 1,4 s | 4,2 s | 2–4,5 → **aviso de versão leve** | 36 MB | 2,19 MB |
-| Celular Pixel 7, CPU 4×, 4G lento (1,6 Mbit/s) | **11,0 s** | **27,8 s** | 57–60 | 65 MB | 2,13 MB |
-| Versão leve (`?leve=1`), celular | — | — | — | — | **0,05 MB** |
+| Desktop, GPU Intel UHD 630, 1440×900 (sem janela) | **1,1 s** | **2,3 s** | 27–30 | 1,34 MB | 0,6 s / 1,7 s / 0 MB |
+| Celular, **4G típico** (9 Mbit/s, 70 ms) | **3,5 s** | **5,1 s** | 58–60 | 1,34 MB | 0,8 s / 3,3 s / 0 MB |
+| Celular, **4G lento** (1,6 Mbit/s, 150 ms) | **10,8 s** | **12,3 s** | 38–60 | 1,34 MB | **1,1 s / 7,0 s / 0,01 MB** |
+| Sem placa de vídeo (WebGL por software, como o CI) | 1,3 s | 3,3 s | 1,5–7 → **aviso de versão leve** | 1,34 MB | — |
+| Versão leve (`?leve=1`), celular | — | — | — | **0,05 MB** | — |
 
-Comparação com o God's Eye View original: 21,6 MB de JavaScript no build (maiores pedaços 1,84 + 1,85 MB
-comprimidos) e 235 MB de heap no modo dev; o Explorer baixa 1,34 MB comprimidos de JavaScript da cena, só no 3D.
+**Antes desta otimização** (mesma máquina e método): celular em 4G lento com ruas em **27,8 s** e 2,13 MB transferidos;
+desktop sem janela a 17–27 quadros/s.
 
-Otimizações já aplicadas nesta prova: recorte baixado em paralelo com o Cesium (celular: recorte de 27,6 s → 15,3 s),
-raio de detalhe ajustado às empresas, quadras sem duplicar a visão ampla e ruas locais em linha simples.
+### O que foi otimizado (F1B-09)
 
-### Leitura
+1. **Mapa-base em worker com malhas prontas** (`src/cena/mapaBase.worker.ts` + `src/cena/malha.ts`): o worker baixa e
+   decodifica os ladrilhos, triangula quadras e prédios (earcut) e entrega vértices no globo + índices; a cena junta
+   cada classe num único primitivo (antes: ~4 mil geometrias montadas uma a uma pelo Cesium). Ruas em 12,3 s em vez
+   de 27,8 s no celular em 4G lento; o desktop sem janela foi de ~18 para ~29 quadros/s (menos objetos a desenhar).
+2. **Carregamento progressivo**: 1ª leva = visão ampla em **z11** (vias principais e água, 16 ladrilhos em vez de 49 em
+   z12); 2ª leva = detalhe perto das empresas. Recorte baixado: 336 KB em vez de 594 KB.
+3. **Cena baixada junto com os dados**: o pedaço do Cesium começa a baixar assim que o aparelho passa na avaliação,
+   em paralelo com a API; aviso "Carregando a visão 3D…" até o 1º quadro.
+4. **Cache seguro no aparelho** (`public/sw.js`): só `/explorar/assets/` (nomes com hash) e `/explorar/cesium/`;
+   **nunca** a página, a API, os dados de empresas ou o recorte; build novo apaga o cache antigo. Teste E2E confere
+   que o cache só contém esses caminhos.
+5. **Compressão**: `.gz` de nível máximo gerado no build (9,15 → 3,00 MB) e entregue pronto pelo nginx
+   (`gzip_static`). Brotli fica para quando o proxy suportar (o nginx padrão não tem o módulo).
 
-- **Desktop com GPU integrada:** atende (primeiro quadro em ~1 s, ruas completas em ~2,5 s). Em navegador sem
-  janela (como medido aqui) a contagem de quadros fica em ~18/s a 1440×900; no navegador do app, com janela, o tour
-  rodou a ~40 quadros/s em 1280×800 e ~60 parado. A medição oscila com a carga da máquina (outras rodadas: 17–19 q/s e ruas em 3,7–5 s).
-- **Celular de entrada, primeiro acesso em 4G lento:** pesado. O Cesium sozinho são 1,34 MB comprimidos (~7 s só de
-  transferência nessa rede) e o mapa-base é montado no próprio aparelho. Depois de pronto, roda a 40–55 quadros/s.
-- **Sem aceleração gráfica:** 1–5 quadros/s; o Explorer detecta e oferece a versão leve (não troca sozinho).
-- **Versão leve:** 52 KB.
+### Pré-processamento × ODbL
 
-### Otimizações propostas (antes da 1C)
+O recorte é o **mesmo arquivo** distribuído pelo guia (ODbL, disponível para baixar em `/tiles/LEIAME.txt`). As malhas
+são geradas **no aparelho de quem abre**, a cada visita, para desenhar o mapa — é uma *Produced Work* (a imagem), com a
+atribuição "© OpenStreetMap" visível. Nenhum banco derivado do OSM é gravado na VPS, publicado ou guardado no cache
+(o service worker não guarda o recorte nem as malhas). Se um dia valer a pena pré-montar no servidor, esse arquivo
+seria um *Derivative Database* em uso público: teria de ser oferecido sob a ODbL junto com o recorte (sem dados de
+empresas dentro) — não foi necessário.
 
-1. **Cache do Explorer no aparelho** (service worker próprio para `/explorar/assets` e `/explorar/cesium`, como a PWA
-   do guia faz com a casca): da 2ª visita em diante, o Cesium não é baixado de novo.
-2. **Mapa-base pré-montado no servidor** (geometria pronta, gerada do mesmo recorte na hora de publicar), em vez de
-   montar 3 mil trechos de rua no celular — exige confirmar a leitura da ODbL para esse arquivo derivado.
-3. **Brotli no nginx** (~15–20% menor que gzip) e HTTP/2 (já no Traefik).
-4. **Detalhe progressivo**: vias principais primeiro, ruas locais e quadras depois (hoje já aparecem por partes).
+### Leitura para a F1B-09 (orçamento do PRD v1.1: 1º quadro ≤ 3 s no desktop e ≤ 6 s no celular emulado)
 
-Orçamento do PRD v1.1 (F1B-09) a decidir pelo dono com estes números.
+- Desktop: ✅ (1,1 s). JS da cena ≤ 3 MB comprimidos: ✅ (1,34 MB). Quadros/s ≥ 30 com GPU integrada: ✅ no navegador
+  com janela (~40–60 medidos no navegador do app); 27–30 no navegador sem janela.
+- Celular em 4G típico: ✅ (3,5 s). Celular em **4G lento na 1ª visita: ❌ 10,8 s** — limite da rede: só o Cesium leva
+  ~6,7 s a 1,6 Mbit/s. Da 2ª visita em diante: ✅ 1,1 s.
+- Proposta de orçamento para o dono decidir: **≤ 6 s em 4G típico; ≤ 12 s em 4G lento na 1ª visita e ≤ 3 s nas
+  seguintes**, com o aviso de carregamento e a versão leve sempre disponíveis.

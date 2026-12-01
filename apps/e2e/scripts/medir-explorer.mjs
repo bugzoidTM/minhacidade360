@@ -31,6 +31,19 @@ const CENARIOS = [
     contexto: { viewport: { width: 1440, height: 900 } },
   },
   {
+    nome: 'celular-4g-tipico-cpu4x',
+    args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
+    contexto: { ...devices['Pixel 7'] },
+    cpu: 4,
+    // 4G típico: 9 Mbit/s de descida, 1,5 de subida, 70 ms
+    rede: {
+      offline: false,
+      latency: 70,
+      downloadThroughput: (9 * 1024 * 1024) / 8,
+      uploadThroughput: (1.5 * 1024 * 1024) / 8,
+    },
+  },
+  {
     nome: 'celular-4g-cpu4x',
     args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
     contexto: { ...devices['Pixel 7'] },
@@ -123,6 +136,25 @@ for (const c of CENARIOS.filter((x) => !process.env.MEDIR || x.nome === process.
     pedidos,
     erros,
   };
+
+  // 2ª visita no mesmo aparelho (cache do service worker e cache HTTP já preenchidos), mesma rede e mesma CPU.
+  bytes = 0;
+  pedidos = 0;
+  const t1 = Date.now();
+  await pagina.goto(`${URL_DEMO}?segunda=1`);
+  let d2;
+  for (let i = 0; i < 360; i++) {
+    d2 = await diag();
+    if (d2?.metricas?.desdeNavegacaoMapaBaseVisivelMs) break;
+    await espera(250);
+  }
+  resultados[c.nome].segundaVisita = {
+    ateCenaPronta_ms: Date.now() - t1,
+    primeiroQuadroMs: d2?.metricas?.desdeNavegacaoPrimeiroQuadroMs,
+    mapaBaseVisivelMs: d2?.metricas?.desdeNavegacaoMapaBaseVisivelMs,
+    transferidoMb: +(bytes / 1048576).toFixed(2),
+    pedidos,
+  };
   console.log(c.nome, JSON.stringify(resultados[c.nome]));
   await navegador.close();
 }
@@ -136,7 +168,7 @@ for (const c of CENARIOS.filter((x) => !process.env.MEDIR || x.nome === process.
   await cdp.send('Network.enable');
   cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
   await pagina.goto(`${URL_DEMO}?leve=1`);
-  await pagina.getByRole('status').waitFor();
+  await pagina.getByRole('status').filter({ hasText: 'versão leve' }).waitFor();
   await espera(1000);
   await pagina.screenshot({ path: join(pasta, 'celular-5-modo-leve.png') });
   resultados['modo-leve'] = { transferidoMb: +(bytes / 1048576).toFixed(3) };

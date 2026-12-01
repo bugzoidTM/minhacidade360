@@ -198,4 +198,33 @@ test.describe('Explorer 3D (F1B)', () => {
     await page.goto('/cidade-demo/mapa');
     await expect(page.getByRole('link', { name: 'Ver no Explorer 3D' })).toHaveCount(0);
   });
+
+  test('cache no aparelho guarda só arquivos estáticos (nunca API, dados de empresas ou recorte)', async ({
+    page,
+  }) => {
+    await abrir(page);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            async () => (await navigator.serviceWorker.getRegistration())?.active?.state ?? null,
+          ),
+        {
+          timeout: 20_000,
+        },
+      )
+      .toBe('activated');
+    await abrir(page, page.url()); // 2ª visita: agora o service worker já controla a página
+    const guardados = await page.evaluate(async () => {
+      const urls: string[] = [];
+      for (const nome of await caches.keys()) {
+        const c = await caches.open(nome);
+        for (const r of await c.keys()) urls.push(nome + ' ' + new URL(r.url).pathname);
+      }
+      return urls;
+    });
+    expect(guardados.length).toBeGreaterThan(5);
+    for (const u of guardados)
+      expect(u, u).toMatch(/^mc360-explorer-\S+ \/explorar\/(assets|cesium)\//);
+  });
 });
