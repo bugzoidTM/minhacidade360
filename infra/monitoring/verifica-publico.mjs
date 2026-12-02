@@ -11,6 +11,9 @@ const api = (process.env.API ?? 'http://127.0.0.1:4000').replace(/\/+$/, '');
 const city = process.env.CITY ?? 'cidade-sintetica';
 const hidden = process.env.CITY_HIDDEN ?? 'teixeira-de-freitas';
 const expectIndexable = process.env.EXPECT_INDEXABLE === 'true';
+// staging (padrão) ou production: o aviso "empresas fictícias" tem de bater com o ambiente (missão F1C — dado real
+// nunca rotulado como fictício, e dado fictício nunca sem o rótulo).
+const expectEnv = process.env.EXPECT_ENV === 'production' ? 'production' : 'staging';
 
 let failures = 0;
 const check = (ok, what, detail = '') => {
@@ -52,6 +55,27 @@ if (expectIndexable) {
 } else {
   check(/noindex/i.test(robotsHeader), 'cabeçalho X-Robots-Tag: noindex', robotsHeader);
   check(/noindex/i.test(robotsMeta), 'meta robots: noindex', robotsMeta);
+}
+const aviso = /Ambiente de teste do MinhaCidade360: as empresas mostradas aqui são fictícias/.test(
+  home.text,
+);
+if (expectEnv === 'production') {
+  check(!aviso, 'produção: sem o aviso de "empresas fictícias"');
+  const cidades = await get(`${api}/v1/cities`);
+  const nomes = (() => {
+    try {
+      return JSON.parse(cidades.text).items.map((c) => `${c.slug} ${c.name}`);
+    } catch {
+      return [];
+    }
+  })();
+  check(
+    cidades.status === 200 && !nomes.some((n) => /sintetic|demo|teste|fictíc/i.test(n)),
+    'produção: nenhuma cidade de teste ou sintética listada ao público',
+    nomes.join(', '),
+  );
+} else {
+  check(aviso, 'staging: aviso de "empresas fictícias" em toda página');
 }
 check(
   (home.headers.get('content-security-policy') ?? '').includes("default-src 'self'") &&
