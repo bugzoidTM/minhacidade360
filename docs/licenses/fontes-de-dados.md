@@ -38,6 +38,24 @@ Registro por fonte: versão, licença/termos **como lidos**, campos publicáveis
 | Cobertura medida (retângulo de Teixeira de Freitas, Overpass público, 28/11/2026) | **2.887** elementos `building`, **74** `shop`, **31** `office`; `amenity` não obtido (servidor sem capacidade; não repetido) ⇒ **OSM não alcança a meta de 500 perfis**; CNPJ + reivindicação são essenciais |
 | Políticas | Nominatim/Overpass/tiles públicos **não** servem a operação (ver ADR 0003). Foram feitas 4 consultas de contagem (3 respondidas; `amenity` devolveu 502), espaçadas e dentro do uso justo |
 
+## 3a. OpenStreetMap como geocodificador offline (Etapa 2, 01/12/2026)
+
+| Item | Situação |
+|---|---|
+| Uso | Sugestão de pin para candidato sem coordenada: rua + bairro do CNPJ casados com o **mesmo recorte** do mapa-base (`teixeira-de-freitas.pmtiles`), lido no nosso servidor — nenhum serviço externo (Nominatim/Overpass) é chamado |
+| Licença | ODbL 1.0 (a mesma do §3). A sugestão é gravada só para a moderação (`mc.business_enrichment`); vira pin publicado apenas quando uma pessoa aprova, e **sempre como "aproximado"** |
+| Qualidade medida | Erro contra a coordenada do CNES (117 empresas): **mediana 303 m**. Por isso a coordenada sugerida nunca é apresentada como exata (perfil, mapa, Explorer e JSON-LD) |
+
+## 3b. CNES — Cadastro Nacional de Estabelecimentos de Saúde (Ministério da Saúde)
+
+| Item | Situação |
+|---|---|
+| Uso | **Verificação** (mesmo CNPJ num estabelecimento ativo = "verificado por fonte oficial") e **sugestão de pin** (coordenada oficial, nível `oficial`). Nada do CNES é publicado como dado de saúde |
+| Coleta | API de dados abertos do Ministério da Saúde, município 293135, 1 página/s (`infra/etl/coletar-cnes.mjs`); **telefone e e-mail descartados na coleta**; 476 estabelecimentos, 280 ativos com CNPJ |
+| Resultado | **119** candidatos verificados (mesmo CNPJ, ativo). Desde 01/12/2026 todo verificado elegível entra na lista de lançamento (regra em `selecionarLista`) |
+| Licença/termos | ⚖️ Não declarada na resposta da API. Leitura provisória: Decreto 8.777/2016 (dado aberto do Executivo federal = livre uso, com crédito da fonte). **Pendente com o dono** (`docs/legal/pendencias-juridicas.md`) |
+| Atribuição | "Verificado no CNES (Ministério da Saúde)" na moderação; se um dia aparecer ao visitante, com o crédito da fonte |
+
 ## 4. Fontes avaliadas e NÃO usadas
 
 | Fonte | Motivo |
@@ -46,6 +64,8 @@ Registro por fonte: versão, licença/termos **como lidos**, campos publicáveis
 | God's Eye View (dados e camadas) | Vários datasets **não comerciais**; ver `gods-eye-view.md` |
 | Google Maps/3D/Street View, Cesium ion | Termos/custos incompatíveis com custo zero e com cache/offline; ver ADR 0005 |
 | Qualquer base comprada/raspada de terceiros | Proibido pelo PRD |
+| **Cadastur** (Ministério do Turismo) — avaliado em 01/12/2026 | Sem arquivo aberto para baixar; só API no Conecta/Serpro, com adesão de órgão público, chave e IP cadastrado. Traz telefone e e-mail (de guias também CPF). Licença não declarada. **Não usado**; alternativa sem custo: o dono conferir à mão, na consulta pública do Cadastur, as hospedagens da lista (são 18) |
+| **ANVISA** (dados.anvisa.gov.br) — avaliado em 01/12/2026 | Os CSVs ligados a empresas são de **filas e ciclos de análise de petições** (AFE), não um cadastro de estabelecimentos com endereço; sem licença declarada na listagem; nenhum arquivo de farmácias/drogarias visível. **Não baixado** (a missão exige termos revisados e autorização); o CNES já cobre a verificação de saúde |
 
 ## 5. Amostra real de 100 registros (gate F0)
 

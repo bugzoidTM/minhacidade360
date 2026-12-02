@@ -7,8 +7,10 @@
  *   node infra/qa/busca-consumidor.mjs medir <consultas.json> busca.txt            > metricas.json
  *
  * A consulta repete a pontuação da busca pública (apps/api/src/directory/repository.ts: HITS, limiar 0,45, nota da
- * categoria × 0,85, desempate pelo nome) — mas sobre os candidatos ainda fora do ar, em DOIS universos: todos os
- * candidatos e só a lista curta (o que iria ao ar primeiro). Roda numa transação SÓ DE LEITURA. A saída das linhas
+ * categoria × 0,85, desempate pelo nome) em TRÊS universos: todos os candidatos fora do ar, só a lista curta (o que
+ * iria ao ar primeiro) e os APROVADOS pela moderação (missão F1C: a auditoria final roda sobre o que foi aprovado de
+ * fato — antes de abrir, aprovado continua fora do ar; depois, inclui o que está no ar). Roda numa transação SÓ DE
+ * LEITURA. A saída das linhas
  * traz nomes de empresas: fica na VPS; as métricas, não.
  */
 import { readFileSync } from 'node:fs';
@@ -21,6 +23,8 @@ const sqlText = (s) => `'${String(s).replace(/'/g, "''")}'`;
 if (modo === 'sql') {
   const cidade = extra;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(cidade ?? '')) throw new Error('slug da cidade inválido');
+  const FORA_DO_AR = `b.status IN ('importado', 'em_revisao')`;
+  const APROVADOS = `b.approved_at IS NOT NULL AND b.status IN ('em_revisao', 'publicado')`;
   const valores = consultas.map((c) => `(${c.id}, ${sqlText(c.q)})`).join(',\n  ');
   const bloco = (universo, filtro) => `
 SELECT ${sqlText(universo)}, x.id, r.rank, coalesce(r.cnae, ''), r.nome, r.score, coalesce(r.cat, '')
@@ -31,7 +35,7 @@ SELECT ${sqlText(universo)}, x.id, r.rank, coalesce(r.cnae, ''), r.nome, r.score
     u AS (SELECT b.id, b.name_fold, b.activity_terms_fold, e.cnae FROM mc.businesses b
             JOIN mc.cities ci ON ci.id = b.city_id AND ci.slug = ${sqlText(cidade)}
             LEFT JOIN mc.business_enrichment e ON e.business_id = b.id
-           WHERE b.status IN ('importado', 'em_revisao') ${filtro}),
+           WHERE ${filtro}),
     cat_hit AS (SELECT id, s FROM (
         SELECT c.id, (GREATEST(word_similarity(p.q, mc.fold(c.name)),
                  COALESCE((SELECT max(word_similarity(p.q, mc.fold(t))) FROM unnest(c.search_terms) t), 0)) * 0.85)::real AS s
@@ -62,15 +66,17 @@ SELECT ${sqlText(universo)}, x.id, r.rank, coalesce(r.cnae, ''), r.nome, r.score
 SELECT 'u_${nome}', 0, 0, coalesce(e.cnae, ''), b.name_fold, 0, ''
   FROM mc.businesses b JOIN mc.cities ci ON ci.id = b.city_id AND ci.slug = ${sqlText(cidade)}
   LEFT JOIN mc.business_enrichment e ON e.business_id = b.id
- WHERE b.status IN ('importado', 'em_revisao') ${filtro};`;
+ WHERE ${filtro};`;
   process.stdout.write(
     [
       'BEGIN TRANSACTION READ ONLY;',
       `SET LOCAL pg_trgm.word_similarity_threshold = ${MIN_SCORE};`,
-      bloco('todos', ''),
-      bloco('lista', 'AND e.shortlist_rank IS NOT NULL'),
-      universo('todos', ''),
-      universo('lista', 'AND e.shortlist_rank IS NOT NULL'),
+      bloco('todos', FORA_DO_AR),
+      bloco('lista', `${FORA_DO_AR} AND e.shortlist_rank IS NOT NULL`),
+      bloco('aprovados', APROVADOS),
+      universo('todos', FORA_DO_AR),
+      universo('lista', `${FORA_DO_AR} AND e.shortlist_rank IS NOT NULL`),
+      universo('aprovados', APROVADOS),
       'ROLLBACK;',
       '',
     ].join('\n'),
@@ -87,7 +93,7 @@ SELECT 'u_${nome}', 0, 0, coalesce(e.cnae, ''), b.name_fold, 0, ''
     (c.cnae ?? []).some((p) => r.cnae.startsWith(p)) ||
     (c.nome ? new RegExp(c.nome).test(r.nome) : false);
   const resultado = {};
-  for (const u of ['lista', 'todos']) {
+  for (const u of ['lista', 'todos', 'aprovados']) {
     const universo = linhas.filter((l) => l.u === `u_${u}`);
     const porConsulta = [];
     for (const c of consultas) {
