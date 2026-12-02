@@ -239,6 +239,26 @@ describe('lista curta', () => {
     );
     expect(lista.map((i) => i.chave)).toEqual(['e']);
   });
+
+  it('verificado em fonte oficial entra primeiro e não conta no teto; as exclusões valem para ele também', () => {
+    const itens = [
+      ...Array.from({ length: 4 }, (_, i) => item(`f${i}`, 'farmacias', 90 - i)),
+      item('v1', 'farmacias', 40, { verificado: true }),
+      item('v2', 'farmacias', 38, { verificado: true }),
+      item('v3', 'farmacias', 80, { verificado: true, atendimento: 'sem_atendimento' }),
+      item('v4', 'farmacias', 20, { verificado: true }), // nota abaixo do mínimo
+      item('b1', 'beleza', 50),
+      item('b2', 'beleza', 45),
+    ];
+    const lista = selecionarLista(itens, {
+      total: 6,
+      minimoPorCategoria: 1,
+      maximoPorCategoria: 2,
+      notaMinima: 30,
+    });
+    // v1 e v2 primeiro; beleza garante o mínimo (b1); o teto de 2 só conta f0 e f1 — v1/v2 não ocupam vaga nele.
+    expect(lista.map((i) => i.chave)).toEqual(['f0', 'f1', 'b1', 'b2', 'v1', 'v2']);
+  });
 });
 
 describe('termos de atividade (busca)', () => {

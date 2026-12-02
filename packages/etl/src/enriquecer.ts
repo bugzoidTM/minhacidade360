@@ -140,7 +140,12 @@ export function enriquecerCandidatos(
     };
   });
   const lista = selecionarLista(
-    itens.map((i) => ({ ...i, chave: i.cnpj, pontos: i.prioridade })),
+    itens.map((i) => ({
+      ...i,
+      chave: i.cnpj,
+      pontos: i.prioridade,
+      verificado: i.verificacao !== null,
+    })),
     o.lista,
   );
   const posicao = new Map(lista.map((i, n) => [i.cnpj, n + 1]));

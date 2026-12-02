@@ -772,6 +772,8 @@ export interface ItemDaLista {
   pontos: number;
   atendimento: Atendimento;
   sinais: readonly string[];
+  /** Conferido em fonte oficial (mesmo CNPJ, cadastro ativo — ex.: CNES). */
+  verificado?: boolean;
 }
 
 export interface OpcoesDaLista {
@@ -788,9 +790,14 @@ export interface OpcoesDaLista {
 const FORA_DA_LISTA = new Set(['nome_b2b', 'possivel_duplicidade', 'nome_generico']);
 
 /**
- * Lista curta para revisão prioritária: primeiro o mínimo de cada categoria (melhores notas), depois o resto por
- * nota, respeitando o teto por categoria. Determinística (desempate pela chave). Não publica nada: é a ordem da
- * fila de revisão.
+ * Lista curta para revisão prioritária (a lista de lançamento). Ordem de entrada:
+ *  0. quem foi VERIFICADO em fonte oficial (mesmo CNPJ, cadastro ativo): é o cadastro mais confiável que temos, e a
+ *     meta da missão F1C pede ≥ 100 verificados na lista. Não conta no teto da categoria (o teto existe para a NOTA
+ *     alta não virar "só farmácia"; verificação é outra régua);
+ *  1. o mínimo de cada categoria (melhores notas);
+ *  2. o resto por nota, respeitando o teto por categoria (só os não verificados contam no teto).
+ * As exclusões (não atende o consumidor, nome B2B, duplicidade, nome genérico) e a nota mínima valem para todos.
+ * Determinística (desempate pela chave). Não publica nada: é a ordem da fila de revisão.
  */
 export function selecionarLista<T extends ItemDaLista>(itens: readonly T[], o: OpcoesDaLista): T[] {
   const elegiveis = itens
@@ -802,18 +809,24 @@ export function selecionarLista<T extends ItemDaLista>(itens: readonly T[], o: O
     )
     .sort((a, b) => b.pontos - a.pontos || a.chave.localeCompare(b.chave));
   const escolhidos = new Set<T>();
-  const porCategoria = new Map<string, number>();
+  const porCategoria = new Map<string, number>(); // todos (para o mínimo)
+  const noTeto = new Map<string, number>(); // só os não verificados (para o teto)
   const pegar = (i: T) => {
     escolhidos.add(i);
     porCategoria.set(i.categoria, (porCategoria.get(i.categoria) ?? 0) + 1);
+    if (!i.verificado) noTeto.set(i.categoria, (noTeto.get(i.categoria) ?? 0) + 1);
   };
   for (const i of elegiveis) {
     if (escolhidos.size >= o.total) break;
-    if ((porCategoria.get(i.categoria) ?? 0) < o.minimoPorCategoria) pegar(i);
+    if (i.verificado) pegar(i);
   }
   for (const i of elegiveis) {
     if (escolhidos.size >= o.total) break;
-    if (!escolhidos.has(i) && (porCategoria.get(i.categoria) ?? 0) < o.maximoPorCategoria) pegar(i);
+    if (!escolhidos.has(i) && (porCategoria.get(i.categoria) ?? 0) < o.minimoPorCategoria) pegar(i);
+  }
+  for (const i of elegiveis) {
+    if (escolhidos.size >= o.total) break;
+    if (!escolhidos.has(i) && (noTeto.get(i.categoria) ?? 0) < o.maximoPorCategoria) pegar(i);
   }
   return elegiveis.filter((i) => escolhidos.has(i));
 }
