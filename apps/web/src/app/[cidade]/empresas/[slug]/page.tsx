@@ -69,6 +69,23 @@ export default async function ProfilePage({ params }: Props) {
   // Nonce da CSP desta requisição (src/proxy.ts): o JSON-LD é dado, mas sem nonce o navegador ainda o acusa.
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   const pin = profile.location;
+  // Rota (F1C): pin exato → a coordenada; pin aproximado → o endereço escrito, quando publicado (o serviço de rotas
+  // acha a porta melhor do que o nosso ponto aproximado); sem endereço → a coordenada, com o rótulo "até perto".
+  const addressText = profile.address?.street
+    ? [
+        [profile.address.street, profile.address.number].filter(Boolean).join(', '),
+        profile.address.neighborhood,
+        `${profile.city.name} - ${profile.city.uf}`,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : null;
+  const routeByAddress = pin?.precision === 'aproximada' && addressText !== null;
+  const routeDestination = pin
+    ? routeByAddress
+      ? encodeURIComponent(addressText!)
+      : `${pin.lat},${pin.lng}`
+    : '';
   const hasContent =
     profile.address !== null ||
     profile.contacts.length > 0 ||
@@ -128,7 +145,8 @@ export default async function ProfilePage({ params }: Props) {
               <p className="mc-small mc-muted" style={{ marginTop: '0.75rem' }}>
                 {pin ? (
                   <>
-                    {pin.precision === 'aproximada' && 'Localização aproximada. '}
+                    {pin.precision === 'aproximada' &&
+                      'Localização aproximada: o ponto no mapa pode não ser a porta. Confira o endereço. '}
                     <a
                       href={`https://www.openstreetmap.org/?mlat=${pin.lat}&mlon=${pin.lng}#map=17/${pin.lat}/${pin.lng}`}
                       target="_blank"
@@ -138,12 +156,14 @@ export default async function ProfilePage({ params }: Props) {
                     </a>
                     {' · '}
                     <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`}
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${routeDestination}`}
                       data-mc-contato="rota"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Traçar rota (nova aba)
+                      {pin.precision === 'exata' || routeByAddress
+                        ? 'Traçar rota (nova aba)'
+                        : 'Traçar rota até perto do local (nova aba)'}
                     </a>
                     {explorerFor(
                       profile.city.slug,

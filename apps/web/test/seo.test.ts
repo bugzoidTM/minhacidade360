@@ -58,6 +58,13 @@ describe('dados estruturados: só fatos publicados', () => {
       },
       geo: { latitude: -17.54, longitude: -39.74 },
     });
+    // ponto aproximado (F1C): fica fora do dado estruturado — o buscador o trataria como a porta
+    const aproximado = localBusinessJsonLd(
+      { ...profile(), location: { ...profile().location!, precision: 'aproximada' } },
+      'https://exemplo.test/x',
+    );
+    expect(aproximado.geo).toBeUndefined();
+    expect(aproximado.address).toBeDefined();
     expect(ld.openingHoursSpecification).toEqual([
       {
         '@type': 'OpeningHoursSpecification',

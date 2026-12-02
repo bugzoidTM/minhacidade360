@@ -41,7 +41,8 @@ export function localBusinessJsonLd(p: BusinessProfile, url: string): Record<str
   }
   const phone = p.contacts.find((c) => c.channel === 'telefone');
   if (phone) ld.telephone = phone.value;
-  if (p.location) {
+  // Coordenada só quando é a porta (exata): ponto aproximado no dado estruturado vira "verdade" para o buscador.
+  if (p.location && p.location.precision === 'exata') {
     ld.geo = { '@type': 'GeoCoordinates', latitude: p.location.lat, longitude: p.location.lng };
   }
   if (p.hours.length > 0) {
