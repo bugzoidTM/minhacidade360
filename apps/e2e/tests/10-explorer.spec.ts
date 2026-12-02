@@ -85,6 +85,28 @@ test.describe('Explorer 3D (F1B)', () => {
     await expect
       .poll(async () => (await diag(page))?.pose?.alt ?? Infinity, { timeout: 15_000 })
       .toBeLessThan(400);
+    // Compartilhar esta empresa (F1C-02): o link estável ?e=, que reabre o Explorer voando até ela.
+    await page.evaluate(() => {
+      // sem a folha do sistema (navigator.share), o Explorer copia; aqui a área de transferência é simulada
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async () => undefined },
+        configurable: true,
+      });
+    });
+    await cartao.getByRole('button', { name: 'Compartilhar esta empresa' }).click();
+    const link = page.getByRole('textbox', {
+      name: 'Link de Farmácia Fictícia Vida no Explorer 3D',
+    });
+    await expect(link).toHaveValue(/\/explorar\/explorer-demo\?e=demo-\d+-farmacia-ficticia-vida$/);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Link da empresa copiado.' }),
+    ).toBeVisible();
+    const compartilhado = await link.inputValue();
+    await page.goto(compartilhado);
+    await expect
+      .poll(async () => (await diag(page))?.selecionado, { timeout: 45_000 })
+      .toMatch(/farmacia-ficticia-vida$/);
   });
 
   test('link compartilhado restaura câmera, camadas e empresa; link adulterado abre a visão padrão', async ({
@@ -197,6 +219,14 @@ test.describe('Explorer 3D (F1B)', () => {
     );
     await page.goto('/cidade-demo/mapa');
     await expect(page.getByRole('link', { name: 'Ver no Explorer 3D' })).toHaveCount(0);
+    // Página inicial da cidade (F1C-02): o mesmo atalho, com a mesma regra.
+    await page.goto('/explorer-demo');
+    await expect(page.getByRole('link', { name: 'Ver a cidade em 3D' })).toHaveAttribute(
+      'href',
+      '/explorar/explorer-demo',
+    );
+    await page.goto('/cidade-demo');
+    await expect(page.getByRole('link', { name: 'Ver a cidade em 3D' })).toHaveCount(0);
   });
 
   test('cache no aparelho guarda só arquivos estáticos (nunca API, dados de empresas ou recorte)', async ({

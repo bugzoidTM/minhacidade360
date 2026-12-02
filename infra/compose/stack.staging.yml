@@ -87,6 +87,10 @@ services:
       retries: 5
     deploy:
       restart_policy: { condition: any, delay: 10s }
+      # Troca sem queda (missão F1C: a única falha do monitor de 72 h foi a troca da imagem): sobe a tarefa nova, espera o
+      # healthcheck passar e só então derruba a antiga; se a nova não ficar saudável em 30 s, volta à anterior.
+      update_config: { order: start-first, failure_action: rollback, monitor: 30s }
+      rollback_config: { order: start-first }
       resources:
         limits: { memory: 256M, cpus: '0.5' }
       labels:
@@ -121,6 +125,10 @@ services:
       retries: 5
     deploy:
       restart_policy: { condition: any, delay: 10s }
+      # Troca sem queda (missão F1C: a única falha do monitor de 72 h foi a troca da imagem): sobe a tarefa nova, espera o
+      # healthcheck passar e só então derruba a antiga; se a nova não ficar saudável em 30 s, volta à anterior.
+      update_config: { order: start-first, failure_action: rollback, monitor: 30s }
+      rollback_config: { order: start-first }
       resources:
         limits: { memory: 384M, cpus: '0.5' }
       labels:

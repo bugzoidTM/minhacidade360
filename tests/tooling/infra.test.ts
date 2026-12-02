@@ -75,6 +75,18 @@ describe('scripts de infraestrutura', () => {
     const dbBlock = stack.slice(stack.indexOf('\n  db:'), stack.indexOf('\n  api:'));
     expect(dbBlock).not.toContain('ports:');
     expect(dbBlock).not.toContain('Nutef');
+    // Troca de imagem sem queda (missão F1C): API e guia sobem a tarefa nova antes de derrubar a antiga e voltam
+    // sozinhos se a nova não ficar saudável. O banco (com estado) não: dois Postgres no mesmo volume corromperia.
+    for (const [service, next] of [
+      ['api', 'web'],
+      ['web', 'tiles'],
+    ] as const) {
+      expect(block(service, next), service).toContain(
+        'update_config: { order: start-first, failure_action: rollback',
+      );
+      expect(block(service, next), service).toContain('rollback_config: { order: start-first }');
+    }
+    expect(dbBlock).not.toContain('start-first');
   });
 });
 
