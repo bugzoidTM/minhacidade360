@@ -17,10 +17,16 @@ Este mapa registra o que **será** tratado, para a revisão de privacidade exigi
 | Cadastro de empresa pelo dono (F1-08a) | Comerciante (MEI: pessoa física) | Comerciante | Incluir a empresa no guia | Consentimento (o próprio dono pede) | `businesses` (origem `comerciante`), endereço **privado por padrão** — público só se o dono marcar —, contatos informados (públicos), documentos como na reivindicação | Moderação; público só depois de aprovado | Vida do perfil; rejeitado/cancelado = arquivado; documentos 90 dias após a decisão |
 | Eventos de uso (F1-07c, **implementado**, ADR 0015) | Visitantes | Navegador (só se não pedir "não me acompanhe") | Métrica norte (contato iniciado), visitas, perfis vistos, buscas com/sem resultado | Legítimo interesse | `analytics_daily`: **só contadores por dia** — sem IP, navegador, cookie, identificador ou texto de busca; deduplicação em memória com sal diário, nunca gravada | Moderação da cidade (aba "Números") | 12 meses (expurgo diário) |
 
-## Operadores/fornecedores (previstos)
+## Operadores/fornecedores (atualizado em 02/12/2026)
 
-VPS Nutef (infra própria); provedor de e-mail transacional e de backup externo (**a escolher**, F1); gateway de
-pagamento (F2, só comerciantes). Nenhum envia dado a serviço de IA na F0/F1.
+| Operador | O que recebe | Observação |
+|---|---|---|
+| VPS Nutef (Hostinger) | Tudo (banco, arquivos, logs) | Infra própria; **país do datacenter a confirmar** (transferência internacional — `docs/legal/pendencias-juridicas.md` #11) |
+| E-mail próprio da Nutef (`nao-responda@nutef.com`, servidor na mesma VPS) | E-mail e nome de quem tem conta (confirmar e-mail, senha, avisos) | Sem provedor externo de e-mail transacional |
+| **Cloudflare R2** (camada gratuita, bucket `mc360-backup`, desde 01/12/2026) | **Backup diário do banco, cifrado antes de sair da VPS** (a chave fica com o dono, fora da VPS e do Git) | A Cloudflare só vê arquivos cifrados; retenção de 35 dias; teto de 5 GB (bloqueia e avisa) |
+| Gateway de pagamento | — | Só na F2 (comerciantes); não iniciada |
+
+Nenhum operador recebe dado para serviço de IA na F0/F1.
 
 ## Direitos do titular
 

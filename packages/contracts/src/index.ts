@@ -108,6 +108,11 @@ export const BusinessProfile = BusinessSummary.extend({
   ),
   city: z.object({ slug: z.string(), name: z.string(), uf: z.string() }),
   sourceUpdatedAt: z.string().nullable(),
+  /**
+   * Conferência em fonte oficial gravada quando a moderação aprovou (0026): mesmo CNPJ com cadastro ativo na fonte.
+   * Status distinto de "verificado" (que é o dono que reivindicou). Nada da fonte além do fato e da data.
+   */
+  officialCheck: z.object({ source: z.enum(['cnes']), checkedAt: z.string() }).nullable(),
 });
 export type BusinessProfile = z.infer<typeof BusinessProfile>;
 

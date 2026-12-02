@@ -259,6 +259,13 @@ a.mc-chip[aria-current='true'] {
     align-items: start;
   }
 }
+.home-cities {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mc-s4);
+}
 .panel {
   background: var(--mc-surface);
   border: 1px solid var(--mc-line);

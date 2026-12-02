@@ -34,6 +34,7 @@ const profile = (over: Partial<BusinessProfile> = {}): BusinessProfile => ({
   ],
   city: { slug: 'teixeira-de-freitas', name: 'Teixeira de Freitas', uf: 'BA' },
   sourceUpdatedAt: null,
+  officialCheck: null,
   ...over,
 });
 

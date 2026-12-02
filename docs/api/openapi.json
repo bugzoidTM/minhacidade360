@@ -1307,6 +1307,32 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "officialCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "cnes"
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "checkedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -1325,7 +1351,8 @@
                     "contacts",
                     "hours",
                     "city",
-                    "sourceUpdatedAt"
+                    "sourceUpdatedAt",
+                    "officialCheck"
                   ],
                   "additionalProperties": false
                 }

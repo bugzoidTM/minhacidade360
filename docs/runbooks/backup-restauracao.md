@@ -36,7 +36,7 @@ conferência do tamanho no destino, retenção de 35 dias só dos arquivos do ba
 recente, confere o SHA-256 e restaura num banco temporário) e o `backup-diario.sh` liga o envio sozinho quando existe
 `/root/minhacidade360-segredos/rclone-r2.conf`. Ferramenta: `rclone` oficial em contêiner (`rclone/rclone:1.69.1`).
 
-**Estado (01/12/2026): ✅ LIGADO.** R2 ativado (US$ 0/mês, conta Cloudflare do login, Account ID `66e6b25fbe15327a8047a7ad42c4cb86`), bucket `mc360-backup` (Standard, privado), token do dono gravado na VPS pelo `configurar-r2.sh`. Conferido: a cópia cifrada está no R2 e o `testar-r2.sh` baixou, conferiu o SHA-256 e restaurou num banco temporário idêntico à origem. A partir das 04:15 de 02/12 o envio é diário e automático.
+**Estado (01/12/2026): ✅ LIGADO.** R2 ativado (US$ 0/mês, conta Cloudflare do login; o Account ID fica no `rclone-r2.conf` da VPS, não aqui), bucket `mc360-backup` (Standard, privado), token do dono gravado na VPS pelo `configurar-r2.sh`. Conferido: a cópia cifrada está no R2 e o `testar-r2.sh` baixou, conferiu o SHA-256 e restaurou num banco temporário idêntico à origem. A partir das 04:15 de 02/12 o envio é diário e automático.
 
 ### Nunca passar da cota grátis (pedido do dono, 01/12/2026)
 
@@ -49,6 +49,15 @@ Só o `enviar-r2.sh` escreve no bucket (o token vale só para ele), e ele mesmo 
 | Operações | 4 envios por dia (o normal é 1) | Bloqueia o envio a mais e avisa. Cada envio faz ~8 operações de classe A: ~250/mês contra 1 milhão grátis |
 
 Aviso: Telegram (`/root/minhacidade360-segredos/telegram.env`, 0600, mesmo bot e chat dos avisos do CasoCerto); teste enviado em 01/12/2026. Ajustar: `MC360_R2_TETO_GB`, `MC360_R2_ALERTA_GB`, `MC360_R2_MAX_ENVIOS_DIA`. Uso hoje: 0,01 GB.
+
+**1º envio automático conferido (02/12/2026):** o cron das 04:15 gerou e enviou `mc360-20261202T071502Z.dump.enc`
+(7.155.152 bytes, envio 1 de 4 do dia, bucket em 0,01 GB); `rclone lsl` no bucket mostra o arquivo e o `.sha256`.
+
+**Lacuna conhecida (auditoria F1C):** o teto mede **só o bucket `mc360-backup`**, não a conta inteira. A cota grátis
+do R2 (10 GB, 1 milhão de operações classe A e 10 milhões classe B por mês) é **por conta**: se outro projeto usar R2
+na mesma conta, o somatório pode passar dela sem este script ver. O token só enxerga este bucket (de propósito), então
+a medida da conta inteira só existe no painel. Fecho recomendado (dono, R$ 0): **alerta de uso/orçamento no painel da
+Cloudflare** (Billing → notificações) e não criar outro bucket nesta conta sem rever o teto.
 
 ### O que só o dono faz (≈ 10 min, uma vez)
 

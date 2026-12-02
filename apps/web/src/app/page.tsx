@@ -1,17 +1,26 @@
 import { LinkButton } from '@mc360/ui';
+import { HomeCities } from '../components/HomeCities';
+import { getCities } from '../lib/api';
+import { explorerFor } from '../lib/explorer';
 import { isPrototypeEnabled } from '../prototype/flags';
 
 export const dynamic = 'force-dynamic';
 
-export default function Home() {
+export default async function Home() {
   const prototype = isPrototypeEnabled();
+  // Só cidades abertas ao público (a API esconde as em preparação e as de teste). Falha da API = aviso de espera.
+  const cities = await getCities().catch(() => []);
   return (
     <main className="mc-container page">
       <h1>Tudo o que você procura, na sua cidade.</h1>
-      <p className="lead">
-        O MinhaCidade360 ainda está em construção e não está aberto ao público. Quando abrir, você
-        poderá buscar empresas, serviços e contatos de Teixeira de Freitas em um só lugar.
-      </p>
+      <HomeCities
+        cities={cities.map((c) => ({
+          slug: c.slug,
+          name: c.name,
+          uf: c.uf,
+          explorer: explorerFor(c.slug, process.env.MC_EXPLORER_CIDADES),
+        }))}
+      />
       <p>
         Tem uma empresa em Teixeira de Freitas?{' '}
         <a href="/para-empresas">Coloque no guia de graça</a>.

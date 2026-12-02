@@ -1,7 +1,9 @@
 # MinhaCidade360 — Plano de Implementação
 
-> Fonte de requisitos: [`docs/prd/MinhaCidade360_PRD_v1.0.md`](docs/prd/MinhaCidade360_PRD_v1.0.md)
-> (SHA-256 `fb034239eef748a1f226f37c38be67249d732203a7b1828e950f678ee93c1b2b`, 28/11/2026).
+> Fonte de requisitos **vigente**: [`docs/prd/MinhaCidade360_PRD_v1.1.md`](docs/prd/MinhaCidade360_PRD_v1.1.md)
+> (SHA-256 `d36c08c9a93ccf82705b648098d67b7f3c75955f43ce0eb0a554ec01488469a8`, aprovada pelo dono em 30/11/2026: Fase 1
+> dividida em 1A guia, 1B Explorer 3D e 1C lançamento integrado). A v1.0 (28/11/2026) fica só como **histórico**.
+> Prontidão para o lançamento: [`docs/qa/F1C_RELEASE_READINESS.md`](docs/qa/F1C_RELEASE_READINESS.md).
 > Acompanhamento vivo: [`STATUS.md`](STATUS.md) · Backlog: [`docs/backlog/BACKLOG.md`](docs/backlog/BACKLOG.md) ·
 > Aceite: [`docs/qa/matriz-de-aceite.md`](docs/qa/matriz-de-aceite.md) · ADRs: [`docs/adr/`](docs/adr/).
 >
@@ -9,9 +11,9 @@
 
 ## 1. Regras de execução (inegociáveis)
 
-1. **Só a Fase 0 está autorizada.** A Fase 1 começa **após aprovação expressa** do dono da NUTEF. Nenhuma fase avança sem cumprir os requisitos obrigatórios e o gate da anterior.
+1. **Fases autorizadas: 0 (aprovada em 28/11/2026) e 1 — 1A, 1B e 1C** (1B aprovada em 30/11; missão de lançamento da 1C em 01/12/2026). **Fases 2 a 7 não começam** sem aprovação expressa e sem o gate 1C. Nenhuma fase avança sem cumprir os requisitos obrigatórios e o gate da anterior. **Abrir uma cidade ao público e remover o `noindex` exigem pedido expresso do dono.**
 2. **Nada fictício operando como real.** Tela, botão ou integração que não funciona fica desativada (feature flag) ou rotulada como protótipo. Dados sintéticos são sempre identificáveis (`sintetico`, CNPJ `ZZ…`, nome "(fictícia)").
-3. **Sem custo, publicação ou produção sem autorização.** Exige OK expresso: deploy em staging/produção na VPS, contratação de qualquer serviço pago, download das bases reais (CNPJ), importação em massa, criação de repositório remoto, domínio/DNS.
+3. **Sem custo, publicação ou produção sem autorização.** Exige OK expresso: deploy em produção, contratação de qualquer serviço pago (orçamento vigente: **R$ 0**), importação em massa além da autorizada, domínio/DNS, mudança em serviço de outro projeto da VPS (firewall, SSH). Já autorizados: staging público (29/11), carga do CNPJ **só como candidatos** (29/11), backup no R2 grátis (01/12). **O espelho `bugzoidTM/minhacidade360` é público** (desde a criação): diagnóstico de segurança da VPS nunca entra neste diretório.
 4. **Ciclo por entrega:** implementar → testar → auditar → corrigir → retestar, com evidência registrada em `docs/qa/` (o que foi rodado, resultado, o que NÃO foi coberto).
 5. **Segurança e privacidade primeiro:** segredos fora do Git (`scripts/check-secrets.mjs` no CI), minimização de dados, RLS no banco, privilégio mínimo.
 6. **Documentação viva:** ADR para toda decisão de arquitetura; `STATUS.md` atualizado a cada marco.
@@ -155,18 +157,21 @@ Itens F0-01…F0-06 do PRD, com o estado em [`STATUS.md`](STATUS.md) e a prova e
 | F4 Imersão avançada | Gate F3 | 3D fotorrealista só com orçamento; camadas da F1B-10; 10 campanhas |
 | F5–F7 | Gates do PRD | Expansão por evidência (retenção ≥ 70%, margem positiva) |
 
-## 11. Decisões e autorizações pendentes do dono
+## 11. Decisões do dono
 
-Cada uma tem recomendação padrão e está registrada em `10-inbox/pendencias/minhacidade360--*.md` (El-OS).
+**Lista única vigente:** [`docs/qa/F1C_RELEASE_READINESS.md`](docs/qa/F1C_RELEASE_READINESS.md) §13 (cada item com
+recomendação padrão; registro no El-OS em `10-inbox/pendencias/minhacidade360--*.md`).
 
-1. **Aprovar a arquitetura da F0** (este plano + ADRs) e **liberar a Fase 1**.
-2. **Parecer jurídico** sobre licença/uso dos dados do CNPJ (CC BY-ND?), ODbL do OSM e política de publicação de MEI.
-3. **Autorizar o download das bases do CNPJ** (dezenas de GB, lido em *streaming*, sem gravar em disco) para a amostra real de 100 registros — hoje só dados sintéticos.
-4. **Fornecedor de mapas** (ADR 0003): recomendação PMTiles próprio a partir do OSM; alternativas e custos no ADR.
-5. **Autenticação** (ADR 0004): biblioteca própria sobre nosso Postgres (recomendado) × Supabase Auth compartilhado.
-6. **Autorizar staging na VPS** (stack isolada, limites de recursos) e **medir** CPU/memória reais.
-7. **Domínio, marca e INPI** (R12) e se haverá repositório remoto (`bugzoidTM/minhacidade360`, privado).
-8. **Orçamento máximo mensal** de APIs/mídia/backup externo (PRD §11) — hoje o plano é custo zero adicional.
+Histórico das decisões da F0 (todas resolvidas):
+
+1. ✅ Arquitetura da F0 aprovada e Fase 1 liberada (28/11/2026).
+2. 🟡 Parecer jurídico: ODbL do mapa-base aceita na leitura "A" (29/11); CNPJ usado com atribuição, MEI só pelo próprio dono (29/11); o restante segue em `docs/legal/pendencias-juridicas.md`.
+3. ✅ Base do CNPJ: carga real **como candidatos** autorizada (29/11/2026).
+4. ✅ Mapa-base: PMTiles próprio (28/11/2026).
+5. ✅ Autenticação: biblioteca dentro da API sobre o nosso Postgres (28/11/2026).
+6. ✅ Staging na VPS: teste interno (28/11) e staging público em `minhacidade360.nutef.com` (29/11/2026).
+7. 🟡 Nome e domínio decididos (MinhaCidade360, `minhacidade360.nutef.com`, 29/11); **marca no INPI pendente**; repositório remoto criado em 28/11 — pedido como privado, **nasceu público** (ver `STATUS.md`).
+8. ✅ Orçamento: R$ 0 (29/11/2026; reafirmado na missão de lançamento).
 
 ## 12. Governança do harness
 

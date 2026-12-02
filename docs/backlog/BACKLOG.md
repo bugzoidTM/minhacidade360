@@ -4,12 +4,12 @@ Prioridades do PRD §10: **P0** bloqueia lançamento · **P1** validação comer
 Tamanho: S (≤ 1 dia) · M (2–4 dias) · L (≥ 1 semana), estimado para equipe enxuta com agentes (hipótese, sem compromisso).
 Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização · ⬜ não iniciado. Aceite = o do PRD (ver o requisito).
 
-## Fase 0 — Fundação (implementada; gate aberto) · P0
+## Fase 0 — Fundação (aprovada pelo dono em 28/11/2026) · P0
 
 | ID | Entrega | Estado | Evidência |
 |---|---|---|---|
 | F0-01a | Monorepo pnpm, TypeScript estrito, lint/formato/tipos/testes/build | ✅ | `pnpm verify` |
-| F0-01b | CI (GitHub Actions: verify + banco real + restauração + audit) | 🟡 escrito, nunca executado | `.github/workflows/ci.yml` |
+| F0-01b | CI (GitHub Actions: verify + banco real + restauração + audit) | ✅ verde desde 29/11/2026 (espelho `bugzoidTM/minhacidade360`, **público** — ver `STATUS.md`) | `.github/workflows/ci.yml` |
 | F0-01c | Varredura de segredos e política de licenças | ✅ | `scripts/`, `tests/tooling` |
 | F0-02a | Migrações 0001–0008, RLS, auditoria imutável, guardas | ✅ | `packages/db` |
 | F0-02b | Seed Teixeira de Freitas (IBGE) + cidade fictícia de teste | ✅ | `packages/db/src/seed.ts` |
@@ -18,9 +18,9 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 | F0-03 | Identidade visual, design system, protótipo (5 telas × 4 estados) | ✅ **aprovado pelo dono (28/11/2026)** | `packages/ui`, `apps/web` |
 | F0-04a | Inventário de fontes/termos/retenção | ✅ | `docs/licenses`, `docs/privacy` |
 | F0-04b | Protótipo ETL (streaming, quarentena, proveniência, privacidade) | ✅ | `packages/etl` |
-| F0-04c | Amostra **real** de 100 registros | ⏳ autorização + parecer jurídico | `docs/qa/amostra-100-registros.md` |
-| F0-05a | Compose local, stack de staging, Dockerfiles, sonda, runbooks | ✅ escritos (não executados) | `infra/` |
-| F0-05b | Deploy em staging + medição de recursos | 🟡 teste interno na VPS ✅ · público (domínio) ⏳ · 24–72 h ⏳ | `docs/runbooks/staging-deploy.md` |
+| F0-04c | Amostra **real** de 100 registros | ✅ 01/12/2026 sobre a lista de lançamento (carga do CNPJ autorizada em 29/11) | `docs/qa/etapa2-enriquecimento.md` §5 |
+| F0-05a | Compose local, stack de staging, Dockerfiles, sonda, runbooks | ✅ executados na VPS | `infra/` |
+| F0-05b | Deploy em staging + medição de recursos | ✅ staging público desde 29/11/2026; monitor de 72 h até 04/12 (parcial em `docs/qa/F1C_RELEASE_READINESS.md` §6) | `docs/runbooks/staging-deploy.md` |
 | F0-05c | Backup criptografado + teste de restauração | ✅ PGlite e PG real (15 tabelas idênticas, RLS preservada) | `infra/backup`, `backup-restore.test.ts` |
 | F0-06a | PoC mapa 2D (MapLibre, sem terceiros) | ✅ | `docs/poc/mapa-2d.md` |
 | F0-06b | Spike 3D em branch isolada + análise do God's Eye View | ✅ | `poc/f0-06-3d-cesium`, `docs/poc/mapa-3d.md` |
@@ -80,9 +80,9 @@ Estado: ✅ feito · 🟡 parcial · ⏳ bloqueado por decisão/autorização ·
 |---|---|---|
 | 1 | Estabilização, Explorer otimizado para celular, `/explorar` no staging com rollback próprio | ✅ (staging `mc360x`, verificador 65/65) |
 | 2 | Enriquecimento dos 1.542 candidatos de Teixeira de Freitas como SUGESTÃO (ADR 0017, esquema 0023/0024): acentos, atendimento ao público, categoria pelo nome, sinais, geocodificação offline pelo recorte do OSM com confiança e raio, CNES como fonte oficial, nota de prioridade, lista curta de 500 em 10 categorias, fila "Por prioridade", painel de sugestões e mapa para marcar o pin, termos de atividade na busca | ✅ no staging (nada publicado) — evidências em `docs/qa/etapa2-enriquecimento.md`; ⏳ revisão humana dos 500 (moderação) |
-| 3 | Backup externo (dono escolhe), restauração, monitoramento 72 h, auditoria de segurança, fechar cidade incl. Explorer, celular real e leitor de tela, termos/privacidade/suporte, pendências jurídicas | ✅ engenharia (`docs/qa/etapa3-seguranca-e-operacao.md`): fechar/despublicar no Explorer, 3 correções de segurança, restauração 0024, rascunhos jurídicos; ⏳ dono: backup externo, aprovar rascunhos, celular real/leitor de tela; resumo final do monitoramento em 04/12 |
-| 4 | Explorer na home/mapa/perfis, compartilhar por empresa, QR, métricas do Explorer (F1C-03), "Para empresas", onboarding beta | ⏳ |
-| 5 | `docs/qa/F1C_RELEASE_READINESS.md` com recomendação GO/NO-GO | ⏳ |
+| 3 | Backup externo (dono escolhe), restauração, monitoramento 72 h, auditoria de segurança, fechar cidade incl. Explorer, celular real e leitor de tela, termos/privacidade/suporte, pendências jurídicas | ✅ engenharia (`docs/qa/etapa3-seguranca-e-operacao.md`): fechar/despublicar no Explorer, 3 correções de segurança, restauração 0024, rascunhos jurídicos; backup externo ✅ no R2 grátis (01/12; 1º envio automático 02/12 04:15); ⏳ dono: aprovar rascunhos, celular real/leitor de tela; resumo final do monitoramento em 04/12 |
+| 4 | Explorer na home/mapa/perfis, compartilhar por empresa, QR, métricas do Explorer (F1C-03), "Para empresas", onboarding beta | ✅ no staging (02/12, esquema 0025, `f27`/`f18`/`x5`): métricas aberto/camada/voo/perfil e comparativo guia × Explorer na aba Números; "Ver a cidade em 3D" na página da cidade; link + QR do Explorer no painel do dono e na aba Divulgar; "Compartilhar esta empresa" no cartão; aprovação com sugestões; lista com 115 verificados; troca de imagem sem queda; roteiro do beta (`docs/runbooks/beta-e-lancamento.md`) |
+| 5 | `docs/qa/F1C_RELEASE_READINESS.md` com recomendação GO/NO-GO | ✅ 02/12/2026: **NO-GO para o lançamento público hoje; GO condicionado para promoção a produção + beta fechado** (decisões do dono no §13 do relatório) |
 
 ## Fases seguintes (resumo; detalhar só ao chegar ao gate anterior)
 

@@ -7,9 +7,9 @@ import { expect, test } from '../support/fixtures';
 test('busca na cidade e abre o perfil da empresa', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('na sua cidade');
-  await expect(page.getByText(/ainda está em construção/)).toBeVisible();
-  // A página inicial não lista cidades enquanto o guia não abre: a cidade é aberta pelo endereço.
-  await page.goto('/cidade-demo');
+  // A página inicial lista as cidades abertas (missão F1C) e leva ao guia; cidade de teste nunca aparece.
+  await expect(page.getByText(/ainda está em construção/)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Abrir o guia de Cidade Demo' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Empresas em Cidade Demo/);
 
   await page.getByLabel('O que você procura?').fill('padaria');

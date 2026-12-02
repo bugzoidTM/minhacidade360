@@ -3,10 +3,11 @@
 > Tudo o que você procura, na sua cidade. — produto **NUTEF**
 
 Plataforma de descoberta e intermediação comercial local: nasce em **Teixeira de Freitas/BA** (IBGE 2931350) e é
-multicidade desde o dia zero. **Estado (01/12/2026):** Fase 1A (guia) com a engenharia concluída e Fase 1B (Explorer
-3D, com componentes do God's Eye View) aprovada e implementada; **staging público** em
-`minhacidade360.nutef.com` (noindex, só dados sintéticos); Teixeira de Freitas **ainda fechada** (abre só com pedido
-expresso do dono). Detalhe em [`STATUS.md`](STATUS.md).
+multicidade desde o dia zero. **Estado (02/12/2026):** Fases 1A (guia) e 1B (Explorer 3D, com componentes do God's
+Eye View) prontas e a 1C (lançamento integrado) com a engenharia concluída no **staging público**
+`minhacidade360.nutef.com` (noindex, cadastro fechado, empresas da cidade de teste fictícias). Teixeira de Freitas tem
+1.542 candidatos reais **em preparação, nenhum publicado** — abre só com pedido expresso do dono. Prontidão e decisões
+pendentes: [`docs/qa/F1C_RELEASE_READINESS.md`](docs/qa/F1C_RELEASE_READINESS.md). Detalhe em [`STATUS.md`](STATUS.md).
 
 | Documento | Para quê |
 |---|---|
@@ -15,6 +16,8 @@ expresso do dono). Detalhe em [`STATUS.md`](STATUS.md).
 | [`STATUS.md`](STATUS.md) | Onde estamos e o que depende do dono |
 | [`docs/backlog/BACKLOG.md`](docs/backlog/BACKLOG.md) | Tickets por fase e prioridade |
 | [`docs/qa/matriz-de-aceite.md`](docs/qa/matriz-de-aceite.md) | Critérios de aceite × evidências × lacunas |
+| [`docs/qa/F1C_RELEASE_READINESS.md`](docs/qa/F1C_RELEASE_READINESS.md) | Prontidão para o lançamento: GO/NO-GO e decisões do dono |
+| [`docs/runbooks/beta-e-lancamento.md`](docs/runbooks/beta-e-lancamento.md) | Promover a produção, beta fechado, abrir/fechar cidade, lançamento |
 | [`docs/adr/`](docs/adr/) | Decisões de arquitetura (algumas aguardam o dono) |
 | [`docs/runbooks/`](docs/runbooks/) | Ambiente, migrações, staging, backup, orçamento, incidentes |
 

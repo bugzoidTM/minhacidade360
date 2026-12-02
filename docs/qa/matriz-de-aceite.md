@@ -39,3 +39,24 @@ dados sintéticos) · ⏳ **pendente** (depende de decisão, autorização ou am
 
 **Conclusão:** a **implementação** da Fase 0 está completa e verificada localmente. O **gate** NÃO está fechado: restam
 decisões e autorizações do dono (lista em `IMPLEMENTATION_PLAN.md` §11 e `STATUS.md`). A Fase 1 **não foi iniciada**.
+
+> **Histórico (28/11/2026).** No mesmo dia o dono aprovou a F0 e liberou a Fase 1; as lacunas acima foram fechadas depois
+> (CI verde desde 29/11, amostra real de 100 em 01/12, staging público desde 29/11). A matriz vigente é a da Fase 1,
+> abaixo.
+
+---
+
+# Matriz de aceite — Fase 1 (1A guia · 1B Explorer 3D · 1C lançamento integrado), PRD v1.1
+
+Data: 02/12/2026. Estado detalhado, evidências e a recomendação GO/NO-GO em
+[`F1C_RELEASE_READINESS.md`](F1C_RELEASE_READINESS.md); por ticket em [`f1-evidencias.md`](f1-evidencias.md).
+
+| Bloco | Aceite (PRD v1.1) | Estado |
+|---|---|---|
+| **1A** F1-01…F1-08 | Importação, busca (≥ 85% no top 5), mapa 2D, perfil, reivindicação, painel, SEO/PWA/analytics, onboarding | ✅ implementados e verificados no staging (busca 43/44 na lista de lançamento) · ⏳ teste manual WCAG e e-mail de suporte (dono) |
+| 1A — gate técnico | E2E críticos, sem defeito crítico, mapa com alternativa, backup restaurável, medição ativa | ✅ (backup externo no R2 restaurado idêntico; monitor 72 h) |
+| 1A — gate de qualidade | ≥ 500 publicados, 100 verificados com status distinto, 10 categorias × 10, amostra ≥ 90% | ❌ **0 aprovados** (lista de 500 pronta: 115 conferidos no CNES, selo "Conferido no CNES" implementado — esquema 0026, 10 categorias com ≥ 18, amostra das sugestões ≥ 97%); depende da revisão humana |
+| **1B** F1B-01…F1B-10 | Explorer em `/explorar`, fork seletivo, cena, camadas, voo, cartão, 2D/3D e link, fallback, desempenho, camadas opcionais | ✅ · 🟡 F1B-09: 4G lento 10,8 s na 1ª visita (exceção a decidir) · ⏳ leitor de tela |
+| 1B — gate | PoC aprovada, licença auditada, Playwright verde, fallback, sem camada vetada nem terceiros | ✅ (PoC aprovada em 30/11) · ⏳ exceção de desempenho |
+| **1C** F1C-01…F1C-05 | Abertura com pedido expresso, Explorer no ar com rollback próprio, medição guia × 3D, comunicação (QR do Explorer), runbook + verificador | ✅ engenharia no staging · ⏳ abrir a cidade (dono) |
+| 1C — gate | Gates 1A + 1B, backup restaurável, aprovação explícita do dono | ⏳ — **NO-GO para o público hoje; GO condicionado para produção + beta fechado** |

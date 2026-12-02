@@ -291,9 +291,15 @@ export async function getProfile(
 ): Promise<BusinessProfile | null> {
   return read(db, async (tx) => {
     const found = await tx.query<
-      SummaryRow & { description: string | null; source_updated_at: string | null }
+      SummaryRow & {
+        description: string | null;
+        source_updated_at: string | null;
+        official_source: string | null;
+        official_checked_at: string | null;
+      }
     >(
-      `SELECT ${SUMMARY_COLUMNS}, 0::real AS score, b.description, b.source_updated_at::text AS source_updated_at
+      `SELECT ${SUMMARY_COLUMNS}, 0::real AS score, b.description, b.source_updated_at::text AS source_updated_at,
+              b.official_source, b.official_checked_at::text AS official_checked_at
          FROM mc.v_public_businesses b ${SUMMARY_JOINS}
         WHERE b.city_id = $1 AND b.slug = $2`,
       [city.id, slug],
@@ -351,6 +357,10 @@ export async function getProfile(
       })),
       city: { slug: city.slug, name: city.name, uf: city.uf },
       sourceUpdatedAt: row.source_updated_at ? new Date(row.source_updated_at).toISOString() : null,
+      officialCheck:
+        row.official_source === 'cnes' && row.official_checked_at
+          ? { source: 'cnes', checkedAt: new Date(row.official_checked_at).toISOString() }
+          : null,
     };
   });
 }

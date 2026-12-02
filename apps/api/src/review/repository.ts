@@ -304,6 +304,9 @@ export const decideCandidate = (
       d.reason,
       d.suppression,
     ]);
+    // 0026: o candidato conferido em fonte oficial (sugestão do enriquecimento) ganha o status distinto no perfil.
+    if (d.decision === 'aprovar')
+      await tx.query('SELECT mc.business_official_apply($1)', [businessId]);
     return { status: r.rows[0]!.s, applied };
   });
 

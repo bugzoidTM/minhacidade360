@@ -9,6 +9,7 @@ import { CLAIM_TEXT, SOURCE_TEXT, formatDate, weekdayName } from '../../../../li
 import { isIndexableProfile, jsonLdScript, localBusinessJsonLd } from '../../../../lib/jsonld';
 import { indexingAllowed, siteUrl } from '../../../../lib/site';
 import { ContactTracker, TrackView } from '../../../../components/Track';
+import { OfficialCheckBadge, OfficialCheckRow } from '../../../../components/OfficialCheck';
 
 export const dynamic = 'force-dynamic';
 
@@ -113,6 +114,7 @@ export default async function ProfilePage({ params }: Props) {
           </Badge>
         ))}
         {profile.claim === 'verificado' && <Badge tone="success">Perfil verificado</Badge>}
+        <OfficialCheckBadge check={profile.officialCheck} />
         {profile.claim === 'reivindicado' && <Badge>Perfil reivindicado</Badge>}
         {profile.claim === 'nao_reivindicado' && (
           <Badge tone="neutral">Perfil não reivindicado</Badge>
@@ -255,6 +257,7 @@ export default async function ProfilePage({ params }: Props) {
               <dd>{formatDate(profile.updatedAt)}</dd>
               <dt>Situação do perfil</dt>
               <dd>{CLAIM_TEXT[profile.claim]}</dd>
+              <OfficialCheckRow check={profile.officialCheck} />
             </dl>
           </aside>
         </div>

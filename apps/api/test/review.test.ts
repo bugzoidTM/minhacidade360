@@ -385,6 +385,43 @@ describe('fila priorizada e sugestões do enriquecimento (0023, Etapa 2)', () =>
     );
   });
 
+  it('conferência oficial (0026): aprovar o conferido no CNES grava o fato e o perfil público mostra a fonte; sem CNES, nada', async () => {
+    const mod = await moderator(openCity, 'Moderadora CNES');
+    const cnes = await candidate(openCity, 'Farmácia Conferida', { street: 'Rua C' });
+    const comum = await candidate(openCity, 'Farmácia Comum', { street: 'Rua D' });
+    await sugestao(cnes.id, openCity, { rank: null, priority: 90, cnes: 'cnes' });
+    await sugestao(comum.id, openCity, { rank: null, priority: 90 });
+    const url = (s: string) => `/v1/cities/cidade-rev/businesses/${s}/review`;
+    // Antes de aprovar, a sugestão não vale nada fora da moderação.
+    expect(
+      (await sql('SELECT official_source FROM mc.businesses WHERE id = $1', [cnes.id]))[0]!
+        .official_source,
+    ).toBeNull();
+    for (const x of [cnes, comum])
+      expect(
+        (await mod.b.post(url(x.slug), { decision: 'aprovar', publishAddress: true })).body,
+      ).toEqual({ status: 'publicado' });
+    const pub = await anon();
+    const a = (await pub.get(`/v1/cities/cidade-rev/businesses/${cnes.slug}`)).body;
+    expect(a.officialCheck).toEqual({ source: 'cnes', checkedAt: expect.any(String) });
+    expect(a.claim).toBe('nao_reivindicado'); // status distinto de "verificado" (dono)
+    expect(
+      (await pub.get(`/v1/cities/cidade-rev/businesses/${comum.slug}`)).body.officialCheck,
+    ).toBeNull();
+    const audit = await sql(
+      `SELECT metadata FROM mc.audit_logs WHERE object_id = $1 AND action = 'conferencia_oficial'`,
+      [cnes.id],
+    );
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.metadata).toMatchObject({ fonte: 'cnes', referencia: '123' });
+    expect(
+      await sql(
+        `SELECT 1 FROM mc.audit_logs WHERE object_id = $1 AND action = 'conferencia_oficial'`,
+        [comum.id],
+      ),
+    ).toHaveLength(0);
+  });
+
   it('aprovação com sugestões: sugestão velha ou pin já existente são recusados, e nada muda', async () => {
     const mod = await moderator(prepCity, 'Moderadora Velha');
     const x = await candidate(prepCity, 'Nome Com Acentuacao', { street: 'Rua V' });

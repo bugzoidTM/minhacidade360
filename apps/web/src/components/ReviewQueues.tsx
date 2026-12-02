@@ -315,6 +315,11 @@ function CandidateCard({
               ))}
             </fieldset>
           )}
+          {item.enrichment?.verifiedBy && (
+            <p className="mc-small">
+              {`Conferido em fonte oficial — ${OFFICIAL_SOURCE_LABEL[item.enrichment.verifiedBy] ?? item.enrichment.verifiedBy}: ao aprovar, o perfil público mostra o selo de conferência, com o crédito da fonte e a data (diferente de “Perfil verificado”, que é do dono).`}
+            </p>
+          )}
           <label className="check">
             <input
               type="checkbox"

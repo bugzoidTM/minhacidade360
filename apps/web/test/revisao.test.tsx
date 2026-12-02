@@ -881,7 +881,7 @@ describe('aprovação com sugestões (missão F1C)', () => {
           enrichment: {
             priority: 80,
             shortlistRank: 4,
-            verifiedBy: null,
+            verifiedBy: 'cnes',
             publicService: 'loja',
             signals: [],
             suggests: {
@@ -924,6 +924,10 @@ describe('aprovação com sugestões (missão F1C)', () => {
     ).not.toBeChecked();
     const pin = screen.getByRole('checkbox', { name: /^Pin no mapa, como aproximado/ });
     expect(pin).toBeChecked();
+    // 0026: quem aprova sabe que o selo de conferência oficial vai ao perfil.
+    expect(
+      screen.getByText(/^Conferido em fonte oficial — CNES \(Ministério da Saúde\): ao aprovar/),
+    ).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
     fireEvent.click(pin); // a pessoa prefere marcar a porta depois, no mapa
     click('Confirmar: aprovar');

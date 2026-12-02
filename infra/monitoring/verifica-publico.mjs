@@ -41,6 +41,17 @@ check(
   `página da cidade /${city}`,
   `${home.ms} ms`,
 );
+// Missão F1C: a página inicial leva às cidades abertas (e nunca à cidade em preparação).
+const inicio = await get(`${web}/`);
+check(
+  inicio.status === 200 && inicio.text.includes(`href="/${city}"`),
+  `página inicial leva à cidade aberta /${city}`,
+);
+if (process.env.CITY_HIDDEN)
+  check(
+    !inicio.text.includes(`href="/${process.env.CITY_HIDDEN}"`),
+    `página inicial não leva à cidade em preparação /${process.env.CITY_HIDDEN}`,
+  );
 const links = [...home.text.matchAll(new RegExp(`href="(/${city}/empresas/[a-z0-9-]+)"`, 'g'))].map(
   (m) => m[1],
 );

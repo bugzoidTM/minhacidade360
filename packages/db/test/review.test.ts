@@ -918,6 +918,18 @@ describe('dados cadastrais pela moderação (nome, categoria, endereço, pin)', 
     await expect(
       as(dono, (tx) => tx.query(`UPDATE mc.businesses SET name = 'Renomeado' WHERE id = $1`, [b])),
     ).rejects.toThrow(/restrito/);
+    // 0026: a conferência em fonte oficial também é só da moderação (o dono não se dá o selo).
+    await expect(
+      as(dono, (tx) =>
+        tx.query(
+          `UPDATE mc.businesses SET official_source = 'cnes', official_checked_at = now() WHERE id = $1`,
+          [b],
+        ),
+      ),
+    ).rejects.toThrow(/restrito/);
+    await expect(
+      as(dono, (tx) => tx.query('SELECT mc.business_official_apply($1)', [b])),
+    ).rejects.toThrow('revisao:sem_permissao');
     const upd = await as(dono, (tx) =>
       tx.query(
         `UPDATE mc.business_locations SET street = 'Rua Inventada' WHERE business_id = $1 RETURNING 1`,

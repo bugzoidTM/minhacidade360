@@ -54,7 +54,7 @@ Registro por fonte: versão, licença/termos **como lidos**, campos publicáveis
 | Coleta | API de dados abertos do Ministério da Saúde, município 293135, 1 página/s (`infra/etl/coletar-cnes.mjs`); **telefone e e-mail descartados na coleta**; 476 estabelecimentos, 280 ativos com CNPJ |
 | Resultado | **119** candidatos verificados (mesmo CNPJ, ativo). Desde 01/12/2026 todo verificado elegível entra na lista de lançamento (regra em `selecionarLista`) |
 | Licença/termos | ⚖️ Não declarada na resposta da API. Leitura provisória: Decreto 8.777/2016 (dado aberto do Executivo federal = livre uso, com crédito da fonte). **Pendente com o dono** (`docs/legal/pendencias-juridicas.md`) |
-| Atribuição | "Verificado no CNES (Ministério da Saúde)" na moderação; se um dia aparecer ao visitante, com o crédito da fonte |
+| Atribuição | "Verificado no CNES (Ministério da Saúde)" na moderação. **No perfil aprovado (esquema 0026, 02/12/2026):** selo "Conferido no CNES" e a linha "Conferência em fonte oficial" com o nome completo da fonte (Ministério da Saúde) e a data — só o fato da conferência, nada do cadastro de saúde |
 
 ## 4. Fontes avaliadas e NÃO usadas
 
