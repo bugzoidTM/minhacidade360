@@ -38,9 +38,10 @@ services:
   api:
     image: ${MC_API_IMAGE:?defina MC_API_IMAGE}
     environment:
-      # staging = aviso "empresas fictícias" em toda página. Promover a produção (MC_ENV=production) é decisão do dono
-      # (docs/runbooks/beta-e-lancamento.md): some o aviso; o noindex continua até MC_ALLOW_INDEXING=true.
-      MC_ENV: ${MC_ENV:-staging}
+      # PRODUÇÃO desde 02/12/2026 (promoção autorizada pelo dono; docs/runbooks/beta-e-lancamento.md §3): sem o aviso de
+      # "empresas fictícias"; o noindex continua até MC_ALLOW_INDEXING=true. Voltar a staging: MC_ENV=staging no deploy E
+      # reabrir a cidade sintética (nunca o contrário: dado fictício nunca aparece sem o aviso).
+      MC_ENV: ${MC_ENV:-production}
       API_HOST: 0.0.0.0
       API_PORT: '4000'
       LOG_LEVEL: info
@@ -102,9 +103,10 @@ services:
     image: ${MC_WEB_IMAGE:?defina MC_WEB_IMAGE}
     environment:
       NODE_ENV: production
-      # staging = aviso "empresas fictícias" em toda página. Promover a produção (MC_ENV=production) é decisão do dono
-      # (docs/runbooks/beta-e-lancamento.md): some o aviso; o noindex continua até MC_ALLOW_INDEXING=true.
-      MC_ENV: ${MC_ENV:-staging}
+      # PRODUÇÃO desde 02/12/2026 (promoção autorizada pelo dono; docs/runbooks/beta-e-lancamento.md §3): sem o aviso de
+      # "empresas fictícias"; o noindex continua até MC_ALLOW_INDEXING=true. Voltar a staging: MC_ENV=staging no deploy E
+      # reabrir a cidade sintética (nunca o contrário: dado fictício nunca aparece sem o aviso).
+      MC_ENV: ${MC_ENV:-production}
       # Endereço INTERNO da API: o navegador chama /api/v1 no próprio site, que repassa para cá (só /v1/…).
       MC_API_URL: http://mc360_api:4000
       # Protótipo (dados inventados de Teixeira de Freitas): NUNCA no staging público — pareceria real.

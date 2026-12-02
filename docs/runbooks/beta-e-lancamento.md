@@ -6,10 +6,10 @@
 
 ## 1. Onde estamos
 
-- O endereço `minhacidade360.nutef.com` é **staging** (`MC_ENV=staging`): toda página avisa que **as empresas são
-  fictícias**. Abrir Teixeira de Freitas **aqui** mostraria empresas reais com esse aviso — seria representar dado
-  real como fictício e confundir o visitante. **Antes de qualquer cidade real abrir, o ambiente precisa ser promovido a
-  produção** (§3).
+- **Promovido a produção em 02/12/2026** (§3 executada, autorização do dono): `MC_ENV=production`, cidade sintética
+  fora do ar, nenhuma cidade aberta. Antes disso o endereço era **staging** e toda página avisava que **as empresas são
+  fictícias** — por isso a promoção vinha antes de qualquer cidade real (dado real nunca rotulado como fictício).
+  Voltar a staging só junto com a reabertura da sintética (§3, "Volta").
 - Teixeira de Freitas: **1.542 candidatos reais em preparação, nenhum aprovado, nada público**; lista de lançamento de
   500 com os verificados no CNES primeiro (ver `docs/qa/F1C_RELEASE_READINESS.md`).
 - `noindex` em todas as páginas e na API; cadastro de contas **fechado** (`MC_REGISTRATION_OPEN=false`).

@@ -8,6 +8,7 @@
  */
 const web = (process.env.WEB ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const api = (process.env.API ?? 'http://127.0.0.1:4000').replace(/\/+$/, '');
+// CITY vazio = produção sem cidade aberta (modo reduzido abaixo).
 const city = process.env.CITY ?? 'cidade-sintetica';
 const hidden = process.env.CITY_HIDDEN ?? 'teixeira-de-freitas';
 const expectIndexable = process.env.EXPECT_INDEXABLE === 'true';
@@ -34,6 +35,72 @@ const get = async (url) => {
 
 const ready = await get(`${api}/readyz`);
 check(ready.status === 200, 'API /readyz pronto', ready.text.slice(0, 120));
+
+// Produção ANTES da 1ª cidade real (entre a promoção e a abertura): CITY vazio. Confere só o que o visitante vê sem
+// cidade aberta — home "em construção", nada fictício, nada de teste, nada indexável — e sai.
+if (city === '') {
+  const casca = await get(`${web}/`);
+  const metaCasca = /<meta name="robots" content="([^"]*)"/.exec(casca.text)?.[1] ?? '';
+  check(
+    casca.status === 200 &&
+      /ainda está em construção/.test(casca.text) &&
+      !/Abrir o guia de/.test(casca.text),
+    'sem cidade aberta: página inicial "em construção", sem link de cidade',
+  );
+  check(
+    /noindex/i.test(casca.headers.get('x-robots-tag') ?? '') && /noindex/i.test(metaCasca),
+    'página inicial noindex (cabeçalho e meta)',
+  );
+  check(
+    /Ambiente de teste do MinhaCidade360/.test(casca.text) === (expectEnv === 'staging'),
+    `aviso de "empresas fictícias" ${expectEnv === 'staging' ? 'presente (staging)' : 'ausente (produção)'}`,
+  );
+  check(
+    (casca.headers.get('content-security-policy') ?? '').includes("default-src 'self'") &&
+      casca.headers.get('x-content-type-options') === 'nosniff',
+    'cabeçalhos de segurança (CSP, nosniff)',
+  );
+  const lista = await get(`${api}/v1/cities`);
+  const itens = (() => {
+    try {
+      return JSON.parse(lista.text).items ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  check(
+    lista.status === 200 && Array.isArray(itens) && itens.length === 0,
+    'API: nenhuma cidade listada',
+    lista.text.slice(0, 120),
+  );
+  for (const slug of new Set(['cidade-sintetica', 'cidade-teste', hidden])) {
+    check((await get(`${web}/${slug}`)).status === 404, `/${slug} => 404 (fora do ar)`);
+    check(
+      (await get(`${api}/v1/cities/${slug}/boundary`)).status === 404,
+      `API /v1/cities/${slug}/boundary => 404`,
+    );
+  }
+  const robotsCasca = await get(`${web}/robots.txt`);
+  check(/Disallow: \//.test(robotsCasca.text), 'robots.txt bloqueia tudo');
+  check(!/<loc>/.test((await get(`${web}/sitemap.xml`)).text), 'sitemap vazio');
+  for (const path of ['/entrar', '/para-empresas', `/moderacao/${hidden}`]) {
+    const page = await get(`${web}${path}`);
+    check(
+      page.status === 200 &&
+        /noindex/i.test(/<meta name="robots" content="([^"]*)"/.exec(page.text)?.[1] ?? ''),
+      `tela ${path} abre e é noindex`,
+      `${page.status}`,
+    );
+  }
+  const meCasca = await get(`${web}/api/v1/auth/me`);
+  check(meCasca.status === 401, '/api/v1/auth/me sem sessão => 401', String(meCasca.status));
+  console.log(
+    failures === 0
+      ? '\nVerificação pública (sem cidade aberta): OK'
+      : `\n${failures} verificação(ões) falharam.`,
+  );
+  process.exit(failures === 0 ? 0 : 1);
+}
 
 const home = await get(`${web}/${city}`);
 check(

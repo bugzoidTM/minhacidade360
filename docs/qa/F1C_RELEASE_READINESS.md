@@ -10,6 +10,14 @@ atendido.
 
 ## 1. Recomendação
 
+> **Atualização 02/12/2026, 12:05 — promovido a produção** (autorização do dono, decisão 1 da §13). Ordem seguida:
+> cidade sintética tirada do ar (operação do sistema, motivo na trilha de auditoria) → `MC_ENV=production` na API e
+> no guia (troca sem queda) → 3D sem cidade (`MC_EXPLORER_CIDADES` vazio). `noindex` mantido, cadastro de contas
+> fechado, Teixeira de Freitas **em preparação** (404) e 0 perfis aprovados. Verificador em produção sem cidade aberta
+> (`CITY=` vazio, `EXPECT_ENV=production`): **18/18**. Pela borda: home 200 sem o aviso de "fictícias",
+> `X-Robots-Tag: noindex, nofollow`, `/cidade-sintetica` e `/teixeira-de-freitas` = 404, `/api/v1/cities` vazio.
+> Contas: 1 (administrador, do dono). O item 2 abaixo está resolvido; os demais continuam valendo.
+
 ### NO-GO para o lançamento público hoje · GO condicionado para promover a produção e abrir um beta fechado
 
 **Por que NO-GO para o público agora** (cada item é bloqueante sozinho):
@@ -296,7 +304,7 @@ Em ordem; as quatro primeiras destravam o beta.
 
 | # | Decisão | Recomendação da engenharia |
 |---|---|---|
-| 1 | **Promover o staging a produção** (sai o aviso de "fictícias", o `noindex` continua) | Sim, antes de abrir qualquer cidade real (`beta-e-lancamento.md` §3) |
+| 1 | ✅ **Promover o staging a produção** — **feito em 02/12/2026** (autorizado pelo dono; ver a atualização na §1) | — |
 | 2 | **Revisar e aprovar ≥ 100 perfis** da lista de lançamento (Moderação → Candidatos → "Por prioridade") | Começar pelos 115 conferidos no CNES (marcar o pin quando der) e completar as 10 categorias |
 | 3 | **Aprovar os rascunhos jurídicos** (termos, privacidade, DPO, canal do titular) e confirmar o país do datacenter | Necessário antes do público; para o beta fechado, no mínimo a política de privacidade |
 | 4 | **Abrir Teixeira de Freitas em beta fechado** (`noindex`, 20–30 convidados, 2 semanas) | Depois de 1–3 e da auditoria refeita sobre os aprovados |

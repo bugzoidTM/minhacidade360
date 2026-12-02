@@ -63,6 +63,9 @@ describe('scripts de infraestrutura', () => {
     // Auditoria da Etapa 3 (01/12/2026): a API NÃO tem roteador no Traefik — o /api/v1 público passa pelo repasse do
     // site — e só confia na rede do stack (MC_INTERNAL_NETS obrigatória no deploy).
     const api = block('api', 'web');
+    // Promovido a produção em 02/12/2026 (dono): um deploy novo do stack não volta sozinho ao rótulo de "fictícias".
+    expect(api).toContain('MC_ENV: ${MC_ENV:-production}');
+    expect(block('web', 'tiles')).toContain('MC_ENV: ${MC_ENV:-production}');
     expect(api).toContain("traefik.enable: 'false'");
     expect(api).toContain('MC_INTERNAL_NETS: ${MC_INTERNAL_NETS:?');
     expect(stack).not.toContain('PathPrefix(`/api');
