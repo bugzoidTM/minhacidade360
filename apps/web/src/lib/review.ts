@@ -271,3 +271,60 @@ export function parseLatLng(raw: string): { lat: number; lng: number } | null {
     return null;
   return { lat, lng };
 }
+
+// =====================================================================================================
+// Aprovação com sugestões (missão F1C): o que a moderação pode aplicar junto com a aprovação
+// =====================================================================================================
+export type QuickField = 'name' | 'category' | 'street' | 'neighborhood' | 'location';
+export interface QuickRow {
+  field: QuickField;
+  label: string;
+  from: string;
+  to: string;
+  /** Vem marcado: só acento (nome, rua, bairro), categoria quando não há nenhuma, pin de confiança alta. */
+  preselected: boolean;
+}
+/** Igual "sem acento, caixa e espaço" (a mesma régua da API: sugestão de texto só pode mexer nisso). */
+export const foldText = (s: string | null | undefined) =>
+  (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Linhas "de → para" das sugestões que ainda valem para este cadastro. Some a sugestão que já foi aplicada (igual ao
+ * cadastro), a que ficou velha (o cadastro mudou depois do enriquecimento) e o pin quando já há pin.
+ */
+export function quickRows(core: CoreData): QuickRow[] {
+  const s = core.suggestions;
+  if (!s) return [];
+  const rows: QuickRow[] = [];
+  const textRow = (
+    field: QuickField,
+    label: string,
+    cur: string | null | undefined,
+    sug: string | null,
+  ) => {
+    if (sug && cur && sug !== cur && foldText(sug) === foldText(cur))
+      rows.push({ field, label, from: cur, to: sug, preselected: true });
+  };
+  textRow('name', 'Nome', core.name, s.name);
+  textRow('street', 'Rua', core.address?.street, s.street);
+  textRow('neighborhood', 'Bairro', core.address?.neighborhood, s.neighborhood);
+  if (s.category && s.category.slug !== core.category)
+    rows.push({
+      field: 'category',
+      label: 'Categoria (o nome indica)',
+      from: core.categoryOptions.find((o) => o.slug === core.category)?.name ?? 'Sem categoria',
+      to: s.category.name ?? s.category.slug,
+      preselected: core.category === null,
+    });
+  if (s.location && !core.location)
+    rows.push({
+      field: 'location',
+      label: 'Pin no mapa, como aproximado',
+      from: 'sem pin',
+      to: `${GEO_LEVEL_LABEL[s.location.level] ?? s.location.level} · ${
+        CONFIDENCE_LABEL[s.location.confidence] ?? s.location.confidence
+      } · erro provável até ${s.location.radiusM} m`,
+      preselected: s.location.confidence === 'alta',
+    });
+  return rows;
+}

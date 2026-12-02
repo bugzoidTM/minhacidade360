@@ -156,6 +156,130 @@ export const listCandidates = (db: SqlExecutor, who: Actor, p: CandidateParams) 
     return r.rows;
   });
 
+/**
+ * Aprovação com sugestões (missão F1C, qualidade cadastral): ao aprovar, a moderação marca QUAIS sugestões do
+ * enriquecimento entram junto. O navegador só diz os campos; o VALOR vem da sugestão gravada no banco. Tudo numa
+ * transação, com dois registros por empresa: a edição (campo a campo, com motivo, em `business_core_update`) e a
+ * decisão (`candidate_decide`). Nada é aplicado sem a pessoa marcar, e nada vai ao ar antes de a cidade abrir.
+ *
+ * Travas:
+ *  - nome, rua e bairro sugeridos só trocam ACENTO: se o cadastro mudou depois da sugestão, recusa (sugestão velha);
+ *  - o pin sugerido nunca é a porta: entra SEMPRE como "aproximado" e só em quem ainda não tem pin.
+ */
+export type QuickField = 'name' | 'category' | 'street' | 'neighborhood' | 'location';
+export const QUICK_FIELDS: readonly QuickField[] = [
+  'name',
+  'category',
+  'street',
+  'neighborhood',
+  'location',
+];
+const QUICK_LABEL: Record<QuickField, string> = {
+  name: 'nome com acentos',
+  category: 'categoria indicada pelo nome',
+  street: 'rua com acentos',
+  neighborhood: 'bairro com acentos',
+  location: 'pin aproximado',
+};
+/** Igual "sem acento, caixa e espaço": a sugestão de nome/rua/bairro só pode mexer nisso. */
+export const foldText = (s: string | null | undefined) =>
+  (s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+async function applySuggestions(
+  tx: SqlExecutor,
+  businessId: string,
+  fields: QuickField[],
+  note: string | null,
+): Promise<string[]> {
+  const s =
+    (
+      await tx.query<{ s: Suggestions | null }>('SELECT mc.business_enrichment_get($1) AS s', [
+        businessId,
+      ])
+    ).rows[0]?.s ?? null;
+  if (!s) throw new Error('revisao:sem_sugestoes');
+  const want = new Set(fields);
+  const has: Record<QuickField, boolean> = {
+    name: Boolean(s.name),
+    category: Boolean(s.category),
+    street: Boolean(s.street),
+    neighborhood: Boolean(s.neighborhood),
+    location: Boolean(s.location),
+  };
+  if ([...want].some((f) => !has[f])) throw new Error('revisao:sugestao_indisponivel');
+
+  const cur = (
+    await tx.query<{
+      name: string;
+      has_loc: boolean;
+      street: string | null;
+      number: string | null;
+      complement: string | null;
+      neighborhood: string | null;
+      postal_code: string | null;
+      visibility: 'publica' | 'privada' | null;
+      has_pin: boolean;
+    }>(
+      `SELECT b.name, l.business_id IS NOT NULL AS has_loc, l.street, l.number, l.complement, l.neighborhood,
+              l.postal_code, l.visibility::text AS visibility, coalesce(l.geog IS NOT NULL, false) AS has_pin
+         FROM mc.businesses b
+         LEFT JOIN mc.business_locations l ON l.business_id = b.id
+        WHERE b.id = $1 AND mc.can('business.moderate', b.city_id, b.id)`,
+      [businessId],
+    )
+  ).rows[0];
+  if (!cur) throw new Error('revisao:nao_encontrado');
+  // Sugestão velha: o cadastro mudou depois do enriquecimento (alguém já editou) — confira em "Editar dados".
+  const stale =
+    (want.has('name') && foldText(s.name) !== foldText(cur.name)) ||
+    (want.has('street') && foldText(s.street) !== foldText(cur.street)) ||
+    (want.has('neighborhood') && foldText(s.neighborhood) !== foldText(cur.neighborhood)) ||
+    (want.has('location') && cur.has_pin);
+  if (stale) throw new Error('revisao:sugestao_desatualizada');
+
+  const touchesAddress = want.has('street') || want.has('neighborhood');
+  const r = await tx.query<{ r: string[] }>(
+    'SELECT mc.business_core_update($1, $2, $3, $4::jsonb, $5::jsonb, $6) AS r',
+    [
+      businessId,
+      want.has('name') ? s.name : null,
+      want.has('category') ? s.category!.slug : null,
+      touchesAddress
+        ? JSON.stringify({
+            street: want.has('street') ? s.street : cur.street,
+            number: cur.number,
+            complement: cur.complement,
+            neighborhood: want.has('neighborhood') ? s.neighborhood : cur.neighborhood,
+            postal_code: cur.postal_code,
+            visibility: cur.visibility ?? 'privada',
+          })
+        : null,
+      want.has('location')
+        ? JSON.stringify({
+            mode: 'ponto',
+            lat: s.location!.lat,
+            lng: s.location!.lng,
+            precision: 'aproximada', // nunca "exata": ninguém conferiu a porta
+          })
+        : // só acento na rua/bairro: o pin que já existe continua no mesmo lugar (conferido pela regra acima)
+          JSON.stringify({ mode: 'manter', pin_conferido: touchesAddress }),
+      (
+        `Aprovação com sugestões do enriquecimento (${s.sourceVersion}): ` +
+        QUICK_FIELDS.filter((f) => want.has(f))
+          .map((f) => QUICK_LABEL[f])
+          .join(', ') +
+        (note ? `. ${note}` : '.')
+      ).slice(0, 500),
+    ],
+  );
+  return r.rows[0]!.r;
+}
+
 export const decideCandidate = (
   db: SqlExecutor,
   who: Actor,
@@ -165,9 +289,14 @@ export const decideCandidate = (
     publishAddress: boolean | null;
     reason: string | null;
     suppression: string | null;
+    /** Sugestões a aplicar junto com a aprovação (vazio = aprovação comum). */
+    apply?: QuickField[];
   },
 ) =>
   asUser(db, who, async (tx) => {
+    const apply = d.apply ?? [];
+    if (apply.length > 0 && d.decision !== 'aprovar') throw new Error('revisao:decisao_invalida');
+    const applied = apply.length > 0 ? await applySuggestions(tx, businessId, apply, d.reason) : [];
     const r = await tx.query<{ s: string }>('SELECT mc.candidate_decide($1, $2, $3, $4, $5) AS s', [
       businessId,
       d.decision,
@@ -175,7 +304,7 @@ export const decideCandidate = (
       d.reason,
       d.suppression,
     ]);
-    return r.rows[0]!.s;
+    return { status: r.rows[0]!.s, applied };
   });
 
 // ---------------------------------------------------------------------------------------------------
@@ -515,6 +644,15 @@ const ERRORS: Record<string, [status: number, message: string]> = {
   'revisao:motivo_obrigatorio': [400, 'Explique o motivo (de 10 a 500 caracteres).'],
   'revisao:supressao_invalida': [400, 'Escolha o motivo da supressão.'],
   'revisao:decisao_invalida': [400, 'Decisão inválida.'],
+  'revisao:sem_sugestoes': [409, 'Este cadastro não tem sugestões do enriquecimento.'],
+  'revisao:sugestao_indisponivel': [
+    409,
+    'Uma das sugestões marcadas não existe mais para este cadastro. Recarregue a fila.',
+  ],
+  'revisao:sugestao_desatualizada': [
+    409,
+    'O cadastro mudou depois da sugestão (nome, endereço ou pin já mexidos). Confira em “Editar dados”.',
+  ],
 
   'duplicidade:nao_autenticado': [401, 'Entre na sua conta para continuar.'],
   'duplicidade:nao_encontrada': [404, 'Suspeita de duplicidade não encontrada.'],

@@ -28,10 +28,14 @@ import {
   flagLabel,
   formatCnpj,
   hasAddress,
+  quickRows,
   reasonLabel,
   scoreLabel,
   type CandidateFilter,
   type CandidateItem,
+  type CoreData,
+  type QuickField,
+  type QuickRow,
   type DuplicateItem,
   type DuplicateSide,
   type DuplicateStatus,
@@ -70,6 +74,14 @@ export function useOverview(city: string) {
 // Candidatos
 // =====================================================================================================
 
+/** Campos que a API diz ter mudado numa aprovação com sugestões. */
+const APPLIED_LABEL: Record<string, string> = {
+  nome: 'nome',
+  categoria: 'categoria',
+  endereco: 'endereço',
+  localizacao: 'pin aproximado',
+};
+
 /** Linha do enriquecimento no cartão: nota, lista curta, atendimento, verificação e o que há para conferir. */
 function EnrichmentLine({ e }: { e: QueueEnrichment }) {
   const sugere = [
@@ -98,7 +110,8 @@ function EnrichmentLine({ e }: { e: QueueEnrichment }) {
       </div>
       {sugere.length > 0 && (
         <p className="mc-small mc-muted">
-          Sugestões para conferir em “Editar dados”: {sugere.join(' · ')}.
+          Sugestões (aplique junto em “Aprovar…” ou confira em “Editar dados”): {sugere.join(' · ')}
+          .
         </p>
       )}
     </div>
@@ -128,21 +141,50 @@ function CandidateCard({
   const [error, setError] = useState<string | null>(null);
   const approved = item.approvedAt !== null;
   const editHref = `/conta/empresas/${city}/${item.slug}`;
+  // Aprovação com sugestões: as sugestões (com o valor atual e o sugerido) chegam ao abrir "Aprovar…".
+  const [quick, setQuick] = useState<QuickRow[] | null>(null);
+  const [apply, setApply] = useState<Set<QuickField>>(new Set());
+  useEffect(() => {
+    if (mode !== 'approve' || !item.enrichment || quick !== null) return;
+    let alive = true;
+    void api<{ core?: CoreData }>('GET', `/v1/cities/${city}/businesses/${item.slug}/manage`).then(
+      (r) => {
+        if (!alive) return;
+        const rows = r.ok && r.data?.core ? quickRows(r.data.core) : [];
+        setQuick(rows);
+        setApply(new Set(rows.filter((x) => x.preselected).map((x) => x.field)));
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [mode, item.enrichment, item.slug, city, quick]);
+  const toggle = (f: QuickField, on: boolean) =>
+    setApply((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(f);
+      else next.delete(f);
+      return next;
+    });
 
   async function send(body: Record<string, unknown>) {
     setBusy(true);
     setError(null);
-    const r = await api<{ status: string }>(
+    const r = await api<{ status: string; applied?: string[] }>(
       'POST',
       `/v1/cities/${city}/businesses/${item.slug}/review`,
       body,
     );
     if (r.ok && r.data) {
+      const extra =
+        r.data.applied && r.data.applied.length > 0
+          ? ` Sugestões aplicadas: ${r.data.applied.map((f) => APPLIED_LABEL[f] ?? f).join(', ')}.`
+          : '';
       const msg =
         r.data.status === 'publicado'
-          ? `${item.name} está no ar.`
+          ? `${item.name} está no ar.${extra}`
           : r.data.status === 'em_revisao'
-            ? `${item.name} foi aprovado e entra no ar quando a cidade abrir.`
+            ? `${item.name} foi aprovado e entra no ar quando a cidade abrir.${extra}`
             : `${item.name} foi arquivado.`;
       return onDecided(msg);
     }
@@ -159,7 +201,13 @@ function CandidateCard({
       );
     }
     setNoteError(undefined);
-    void send({ decision: 'aprovar', publishAddress, ...(n ? { reason: n } : {}) });
+    const fields = (quick ?? []).map((x) => x.field).filter((f) => apply.has(f));
+    void send({
+      decision: 'aprovar',
+      publishAddress,
+      ...(n ? { reason: n } : {}),
+      ...(fields.length > 0 ? { apply: fields } : {}),
+    });
   }
 
   const emptyProfile = !(publishAddress && canPublishAddress) && item.publicContacts === 0;
@@ -243,6 +291,29 @@ function CandidateCard({
               A cidade ainda não abriu: o perfil fica aprovado e só entra no ar quando a cidade for
               aberta.
             </p>
+          )}
+          {item.enrichment && quick === null && (
+            <p className="mc-small mc-muted">Carregando as sugestões do enriquecimento…</p>
+          )}
+          {quick && quick.length > 0 && (
+            <fieldset className="mc-stack fieldset">
+              <legend>Aplicar sugestões junto com a aprovação</legend>
+              <p className="mc-small mc-muted">
+                Cada item marcado entra no cadastro com registro próprio no histórico (“Aprovação
+                com sugestões do enriquecimento”). O pin entra sempre como aproximado: a porta só
+                fica exata quando alguém marca no mapa em “Editar dados”.
+              </p>
+              {quick.map((x) => (
+                <label key={x.field} className="check">
+                  <input
+                    type="checkbox"
+                    checked={apply.has(x.field)}
+                    onChange={(e) => toggle(x.field, e.target.checked)}
+                  />{' '}
+                  {`${x.label}: ${x.from} → ${x.to}`}
+                </label>
+              ))}
+            </fieldset>
           )}
           <label className="check">
             <input

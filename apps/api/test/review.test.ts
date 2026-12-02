@@ -324,6 +324,108 @@ describe('fila priorizada e sugestões do enriquecimento (0023, Etapa 2)', () =>
     const r2 = await mod.b.get(`/v1/cities/cidade-prep/businesses/${sem.slug}/manage`);
     expect(r2.body.core.suggestions).toBeNull();
   });
+
+  it('aprovação com sugestões: aplica só o que foi marcado, com o valor do banco, pin sempre aproximado e histórico por campo', async () => {
+    const mod = await moderator(prepCity, 'Moderadora Rápida');
+    const x = await candidate(prepCity, 'NOME COM ACENTUACAO', { street: 'Rua Sao Joao' });
+    await sugestao(x.id, prepCity, { rank: null, priority: 80, geo: true });
+    await sql(
+      `UPDATE mc.business_enrichment SET street_suggestion = 'Rua São João', category_suggestion = 'saude'
+        WHERE business_id = $1`,
+      [x.id],
+    );
+    const url = `/v1/cities/cidade-prep/businesses/${x.slug}/review`;
+    // Só com "aprovar"; campo fora da lista é recusado pela validação.
+    expect(
+      (
+        await mod.b.post(url, {
+          decision: 'arquivar',
+          reason: 'motivo qualquer aqui',
+          apply: ['name'],
+        })
+      ).status,
+    ).toBe(400);
+    expect((await mod.b.post(url, { decision: 'aprovar', apply: ['cnpj'] })).status).toBe(400);
+
+    const ok = await mod.b.post(url, {
+      decision: 'aprovar',
+      publishAddress: true,
+      apply: ['name', 'street', 'location'], // a categoria sugerida NÃO foi marcada
+      reason: 'Conferi a fachada pela foto da rua.',
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({
+      status: 'em_revisao',
+      applied: ['nome', 'endereco', 'localizacao'],
+    });
+    const core = (await mod.b.get(`/v1/cities/cidade-prep/businesses/${x.slug}/manage`)).body.core;
+    expect(core).toMatchObject({
+      name: 'Nome Com Acentuação',
+      category: 'alimentacao',
+      address: { street: 'Rua São João', visibility: 'publica' },
+      location: { lat: -17, lng: -39.5, precision: 'aproximada' },
+    });
+    expect(core.approvedAt).toEqual(expect.any(String));
+    // Um registro por campo, todos com o mesmo motivo (que diz de onde veio), mais a decisão.
+    const hist = await sql(
+      `SELECT field, reason FROM mc.business_history WHERE business_id = $1 AND kind = 'edicao' ORDER BY field`,
+      [x.id],
+    );
+    expect(hist.map((h) => h.field)).toEqual(['endereco', 'localizacao', 'nome']);
+    for (const h of hist)
+      expect(h.reason).toBe(
+        'Aprovação com sugestões do enriquecimento (2026-11): nome com acentos, rua com acentos, pin aproximado. Conferi a fachada pela foto da rua.',
+      );
+    const audit = await sql(
+      `SELECT action FROM mc.audit_logs WHERE object_id = $1 ORDER BY action`,
+      [x.id],
+    );
+    expect(audit.map((a) => a.action)).toEqual(
+      expect.arrayContaining(['cadastro_editado', 'candidato_aprovado']),
+    );
+  });
+
+  it('aprovação com sugestões: sugestão velha ou pin já existente são recusados, e nada muda', async () => {
+    const mod = await moderator(prepCity, 'Moderadora Velha');
+    const x = await candidate(prepCity, 'Nome Com Acentuacao', { street: 'Rua V' });
+    await sugestao(x.id, prepCity, { rank: null, priority: 70, geo: true });
+    const url = `/v1/cities/cidade-prep/businesses/${x.slug}/review`;
+    // Alguém renomeou depois do enriquecimento: a sugestão de nome não vale mais.
+    await mod.b.post(`/v1/cities/cidade-prep/businesses/${x.slug}/core`, {
+      name: 'Outro Nome Qualquer',
+      reason: 'O dono informou o nome fantasia.',
+    });
+    const velha = await mod.b.post(url, {
+      decision: 'aprovar',
+      publishAddress: true,
+      apply: ['name'],
+    });
+    expect(velha.status).toBe(409);
+    expect(velha.body.error.code).toBe('revisao_sugestao_desatualizada');
+    // Com pin marcado à mão, o pin sugerido não o substitui.
+    await mod.b.post(`/v1/cities/cidade-prep/businesses/${x.slug}/core`, {
+      location: { mode: 'ponto', lat: -17.01, lng: -39.51, precision: 'exata' },
+      reason: 'Marquei a porta no mapa.',
+    });
+    const pin = await mod.b.post(url, {
+      decision: 'aprovar',
+      publishAddress: true,
+      apply: ['location'],
+    });
+    expect(pin.status).toBe(409);
+    const core = (await mod.b.get(`/v1/cities/cidade-prep/businesses/${x.slug}/manage`)).body.core;
+    expect(core.approvedAt).toBeNull(); // a transação inteira voltou: nem aprovou
+    expect(core.location).toMatchObject({ precision: 'exata', lat: -17.01 });
+    // Sem sugestões gravadas: recusa explicando.
+    const sem = await candidate(prepCity, 'Sem Sugestao Rapida', { street: 'Rua W' });
+    const r = await mod.b.post(`/v1/cities/cidade-prep/businesses/${sem.slug}/review`, {
+      decision: 'aprovar',
+      publishAddress: true,
+      apply: ['name'],
+    });
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('revisao_sem_sugestoes');
+  });
 });
 
 describe('duplicidades', () => {

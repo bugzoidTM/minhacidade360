@@ -44,6 +44,11 @@ export const ReviewBody = z.object({
   publishAddress: z.boolean().optional(),
   reason: z.string().trim().max(500).optional(),
   suppression: z.enum(['residencial', 'fora_de_escopo', 'solicitacao_titular', 'outro']).optional(),
+  /** Aprovação com sugestões: quais sugestões do enriquecimento entram junto (o valor vem do banco). */
+  apply: z
+    .array(z.enum(['name', 'category', 'street', 'neighborhood', 'location']))
+    .max(5)
+    .optional(),
 });
 export const DuplicateQuery = z.object({
   status: z.enum(['aberta', 'mesma_empresa', 'distintas']).default('aberta'),
@@ -426,13 +431,15 @@ export async function registerReviewRoutes(
         const b = await moderated(req, reply, ctx);
         if (!b) return reply;
         try {
-          const status = await repo.decideCandidate(db, ctx, b.id, {
+          const { status, applied } = await repo.decideCandidate(db, ctx, b.id, {
             decision: body.data.decision,
             publishAddress: body.data.publishAddress ?? null,
             reason: body.data.reason && body.data.reason.length > 0 ? body.data.reason : null,
             suppression: body.data.suppression ?? null,
+            apply: [...new Set(body.data.apply ?? [])],
           });
-          return reply.send({ status });
+          // Aprovação comum responde como antes; com sugestões, diz o que mudou no cadastro.
+          return reply.send(body.data.apply?.length ? { status, applied } : { status });
         } catch (error) {
           return failFrom(req, reply, error);
         }

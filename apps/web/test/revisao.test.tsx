@@ -12,6 +12,7 @@ import {
   addressLine,
   formatCnpj,
   parseLatLng,
+  quickRows,
   scoreLabel,
   type CandidateItem,
   type CoreData,
@@ -779,5 +780,162 @@ describe('abertura da cidade (só administração)', () => {
     expect(
       within(other.container).queryByRole('heading', { name: 'Abertura da cidade' }),
     ).toBeNull();
+  });
+});
+
+describe('aprovação com sugestões (missão F1C)', () => {
+  const sugestoes = (over: Partial<NonNullable<CoreData['suggestions']>> = {}) => ({
+    sourceVersion: '2026-11',
+    computedAt: '2026-11-30T10:00:00Z',
+    cnae: '4721102',
+    publicService: 'loja',
+    publicServiceReason: 'cnae_47',
+    priority: 80,
+    priorityReasons: [],
+    signals: [],
+    shortlistRank: 4,
+    verification: null,
+    name: 'Padaria São José',
+    category: { slug: 'farmacias-e-saude', name: 'Farmácias e saúde' },
+    street: 'Rua das Flôres',
+    neighborhood: null,
+    location: {
+      lat: -17.5,
+      lng: -39.7,
+      level: 'oficial',
+      confidence: 'alta',
+      radiusM: 50,
+      method: 'cnes',
+      source: 'cnes',
+    },
+    ...over,
+  });
+
+  it('quickRows: só acento vem marcado; sugestão velha, igual ou pin já existente somem', () => {
+    const base = core({
+      name: 'PADARIA SAO JOSE',
+      address: { ...core().address!, street: 'Rua das Flores' },
+      location: null,
+      suggestions: sugestoes(),
+    });
+    expect(quickRows(base)).toEqual([
+      {
+        field: 'name',
+        label: 'Nome',
+        from: 'PADARIA SAO JOSE',
+        to: 'Padaria São José',
+        preselected: true,
+      },
+      {
+        field: 'street',
+        label: 'Rua',
+        from: 'Rua das Flores',
+        to: 'Rua das Flôres',
+        preselected: true,
+      },
+      {
+        field: 'category',
+        label: 'Categoria (o nome indica)',
+        from: 'Alimentação',
+        to: 'Farmácias e saúde',
+        preselected: false,
+      },
+      {
+        field: 'location',
+        label: 'Pin no mapa, como aproximado',
+        from: 'sem pin',
+        to: 'coordenada do cadastro oficial · confiança alta · erro provável até 50 m',
+        preselected: true,
+      },
+    ]);
+    // o nome foi trocado à mão depois do enriquecimento; já tem pin; categoria já é a sugerida
+    const mexido = core({
+      name: 'Outro Nome',
+      category: 'farmacias-e-saude',
+      suggestions: sugestoes({ street: null }),
+    });
+    expect(quickRows(mexido)).toEqual([]);
+    expect(quickRows(core({ suggestions: null }))).toEqual([]);
+    // sem categoria: a sugerida vem marcada (sem ela, a aprovação é recusada)
+    expect(
+      quickRows(
+        core({
+          category: null,
+          location: null,
+          suggestions: sugestoes({ name: null, street: null }),
+        }),
+      ).map((r) => [r.field, r.preselected]),
+    ).toEqual([
+      ['category', true],
+      ['location', true],
+    ]);
+  });
+
+  it('“Aprovar…” mostra de → para, a pessoa desmarca o que não quer e a API recebe só os campos', async () => {
+    const calls = mockApi({
+      'GET /v1/cities/cidade-demo/moderation/overview': () => json(200, overview()),
+      'GET /v1/cities/cidade-demo/candidates': page([]),
+      'GET /v1/cities/cidade-demo/candidates/queue': page([
+        {
+          ...candidate({ name: 'PADARIA SAO JOSE', slug: 'padaria-sao-jose' }),
+          enrichment: {
+            priority: 80,
+            shortlistRank: 4,
+            verifiedBy: null,
+            publicService: 'loja',
+            signals: [],
+            suggests: {
+              name: true,
+              category: true,
+              location: { level: 'oficial', confidence: 'alta' },
+            },
+          },
+        },
+      ]),
+      'GET /v1/cities/cidade-demo/businesses/padaria-sao-jose/manage': () =>
+        json(
+          200,
+          manage({
+            core: core({
+              name: 'PADARIA SAO JOSE',
+              address: { ...core().address!, street: 'Rua das Flores', visibility: 'privada' },
+              location: null,
+              suggestions: sugestoes(),
+            }),
+          }),
+        ),
+      'POST /v1/cities/cidade-demo/businesses/padaria-sao-jose/review': () =>
+        json(200, { status: 'em_revisao', applied: ['nome', 'endereco'] }),
+    });
+    const { container } = render(<CandidatesQueue city="cidade-demo" />);
+    await screen.findByText(/Nenhum candidato esperando revisão/);
+    click('Por prioridade');
+    await screen.findByRole('heading', { name: 'PADARIA SAO JOSE' });
+    click('Aprovar…');
+    const nome = await screen.findByRole('checkbox', {
+      name: 'Nome: PADARIA SAO JOSE → Padaria São José',
+    });
+    expect(nome).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: /^Rua: Rua das Flores → Rua das Flôres/ }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: /^Categoria \(o nome indica\)/ }),
+    ).not.toBeChecked();
+    const pin = screen.getByRole('checkbox', { name: /^Pin no mapa, como aproximado/ });
+    expect(pin).toBeChecked();
+    expect(await axe(container)).toHaveNoViolations();
+    fireEvent.click(pin); // a pessoa prefere marcar a porta depois, no mapa
+    click('Confirmar: aprovar');
+    expect(
+      await screen.findByText(
+        'PADARIA SAO JOSE foi aprovado e entra no ar quando a cidade abrir. Sugestões aplicadas: nome, endereço.',
+      ),
+    ).toBeInTheDocument();
+    expect(calls.filter((c) => c.key.startsWith('POST')).at(-1)!.body).toEqual({
+      decision: 'aprovar',
+      publishAddress: true,
+      apply: ['name', 'street'],
+    });
   });
 });
