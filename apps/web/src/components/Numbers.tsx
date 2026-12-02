@@ -52,7 +52,13 @@ export function CityNumbers({ city }: { city: string }) {
     .reverse()
     .filter(
       (d) =>
-        d.visits + d.profiles + d.contacts + d.searchesWithResults + d.searchesWithoutResults > 0,
+        d.visits +
+          d.profiles +
+          d.contacts +
+          d.searchesWithResults +
+          d.searchesWithoutResults +
+          d.explorerOpens >
+        0,
     );
 
   return (
@@ -93,6 +99,59 @@ export function CityNumbers({ city }: { city: string }) {
                 )}%)`}
             </dd>
           </dl>
+
+          <h3>Guia × Explorer 3D</h3>
+          <div
+            className="table-wrap"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- região que rola precisa de foco pelo teclado (WCAG 2.1.1)
+            tabIndex={0}
+            role="region"
+            aria-label="Uso do guia e do Explorer 3D"
+          >
+            <table className="states-table">
+              <caption className="mc-sr-only">
+                Uso do guia e do Explorer 3D no período (pessoas por dia)
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Guia</th>
+                  <th scope="col">No período</th>
+                  <th scope="col">Explorer 3D</th>
+                  <th scope="col">No período</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Visitas à cidade e ao mapa</td>
+                  <td>{fmt(sum('visits'))}</td>
+                  <td>Aberturas do Explorer</td>
+                  <td>{fmt(sum('explorerOpens'))}</td>
+                </tr>
+                <tr>
+                  <td>Perfis vistos</td>
+                  <td>{fmt(sum('profiles'))}</td>
+                  <td>Do Explorer para o perfil</td>
+                  <td>{fmt(sum('explorerProfiles'))}</td>
+                </tr>
+                <tr>
+                  <td>Buscas</td>
+                  <td>{fmt(searches)}</td>
+                  <td>Voos até uma empresa</td>
+                  <td>{fmt(sum('explorerFlights'))}</td>
+                </tr>
+                <tr>
+                  <td>Contatos iniciados</td>
+                  <td>{fmt(sum('contacts'))}</td>
+                  <td>Uso das camadas</td>
+                  <td>{fmt(sum('explorerLayers'))}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="mc-small mc-muted">
+            O contato acontece sempre no perfil do guia: quem chega pelo Explorer aparece em “Do
+            Explorer para o perfil” e, se ligar ou mandar mensagem, nos contatos iniciados.
+          </p>
 
           <h3>Contatos por canal</h3>
           {Object.keys(data.contactsByChannel).length === 0 ? (

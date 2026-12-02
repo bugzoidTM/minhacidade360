@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue';
 import type { Categoria, Pin } from '../api';
+import { registrarUso } from '../api';
 import { cidadeNoGuia, perfilNoGuia } from '../rota';
 
 const props = defineProps<{
@@ -42,7 +43,9 @@ const tentar3d = computed(() => {
       </p>
       <ul>
         <li v-for="p in ordenados" :key="p.slug">
-          <a :href="perfilNoGuia(cidade, p.slug)">{{ p.name }}</a>
+          <a :href="perfilNoGuia(cidade, p.slug)" @click="registrarUso(cidade, 'perfil')">{{
+            p.name
+          }}</a>
           <span> — {{ nomes.get(p.category ?? '') ?? 'Sem categoria' }}</span>
         </li>
       </ul>

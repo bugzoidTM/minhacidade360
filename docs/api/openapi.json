@@ -1884,6 +1884,34 @@
                       "cidade",
                       "resultado"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "tipo": {
+                        "type": "string",
+                        "const": "explorer"
+                      },
+                      "cidade": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "aberto",
+                          "camada",
+                          "voo",
+                          "perfil"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "tipo",
+                      "cidade",
+                      "acao"
+                    ]
                   }
                 ]
               }
@@ -2038,6 +2066,26 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "explorerOpens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "explorerLayers": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "explorerFlights": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "explorerProfiles": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -2046,7 +2094,11 @@
                           "profiles",
                           "contacts",
                           "searchesWithResults",
-                          "searchesWithoutResults"
+                          "searchesWithoutResults",
+                          "explorerOpens",
+                          "explorerLayers",
+                          "explorerFlights",
+                          "explorerProfiles"
                         ],
                         "additionalProperties": false
                       }

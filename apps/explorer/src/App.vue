@@ -5,7 +5,15 @@
  * cena; (leve) mostra o caminho para o guia, sem baixar o Cesium.
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
-import { ErroApi, api, type Categoria, type Cidade, type Perfil, type Pin } from './api';
+import {
+  ErroApi,
+  api,
+  type Categoria,
+  type Cidade,
+  type Perfil,
+  type Pin,
+  registrarUso,
+} from './api';
 import {
   avaliarCapacidade,
   MOTIVO_TEXTO,
@@ -106,6 +114,7 @@ async function abrirPerfil(slug: string | null) {
 }
 
 function escolher(slug: string) {
+  registrarUso(rota.cidade, 'voo');
   painelAberto.value = false;
   cena?.selecionar(slug);
   void abrirPerfil(slug);
@@ -124,11 +133,13 @@ function alternarCategoria(slug: string) {
   ocultas.value = [...s];
   cena?.definirCategoriasOcultas(s);
   atualizarEndereco();
+  registrarUso(rota.cidade, 'camada');
 }
 function todas(ligar: boolean) {
   ocultas.value = ligar ? [] : categorias.value.map((c) => c.slug);
   cena?.definirCategoriasOcultas(ocultas.value);
   atualizarEndereco();
+  registrarUso(rota.cidade, 'camada');
 }
 
 function alternarModo() {
@@ -373,6 +384,8 @@ onMounted(async () => {
       ...pin,
       category: pin.category ? (slugPorNome.get(pin.category) ?? pin.category) : null,
     }));
+    // A cidade abriu (3D ou modo leve): conta uma abertura (a API descarta cidade de teste ou fechada).
+    registrarUso(rota.cidade, 'aberto');
   } catch (e) {
     console.error('Explorer: dados da cidade indisponíveis', e);
     // Cidade fechada (ou tirada do ar) é a mesma resposta em qualquer aparelho: o modo leve não pode parecer

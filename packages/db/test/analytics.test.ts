@@ -195,6 +195,10 @@ describe('registrar (0021)', () => {
       [b.slug, 'contato', 'pombo'],
       [null, 'busca', 'talvez'],
       [null, 'clique', null],
+      // Explorer 3D (0025): só os quatro detalhes, e nunca por empresa.
+      [null, 'explorer', 'girar'],
+      [b.slug, 'explorer', 'voo'],
+      [null, 'explorer', null],
     ] as const) {
       await expect(record(c.slug, biz, metric, detail), `${metric}/${detail}`).rejects.toThrow(
         'analytics:evento_invalido',
@@ -221,6 +225,9 @@ describe('resumo para a moderação', () => {
     await record(c.slug, b.slug, 'contato', 'telefone');
     await record(c.slug, null, 'busca', 'com_resultado');
     await record(c.slug, null, 'busca', 'sem_resultado');
+    // Explorer 3D (0025)
+    for (const acao of ['aberto', 'aberto', 'camada', 'voo', 'perfil'])
+      expect(await record(c.slug, null, 'explorer', acao)).toBe(true);
 
     const summary = (user: string, days = 7) =>
       as(
@@ -239,8 +246,12 @@ describe('resumo para a moderação', () => {
       contatos: 1,
       buscas_com: 1,
       buscas_sem: 1,
+      explorer_aberto: 2,
+      explorer_camadas: 1,
+      explorer_voos: 1,
+      explorer_perfis: 1,
     });
-    expect(r.dias[0]).toMatchObject({ visitas: 0, perfis: 0, contatos: 0 });
+    expect(r.dias[0]).toMatchObject({ visitas: 0, perfis: 0, contatos: 0, explorer_aberto: 0 });
     expect(r.canais).toEqual({ telefone: 1 });
     // Contato pesa mais que visita ao perfil (métrica norte).
     expect(r.empresas.map((e: any) => e.nome)).toEqual(['Beta', 'Alfa']);

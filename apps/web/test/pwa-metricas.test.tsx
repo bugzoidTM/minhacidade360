@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import manifest from '../src/app/manifest';
@@ -127,6 +127,10 @@ describe('aba Números da moderação', () => {
             contacts: 1,
             searchesWithResults: 1,
             searchesWithoutResults: 1,
+            explorerOpens: 2,
+            explorerLayers: 1,
+            explorerFlights: 1,
+            explorerProfiles: 1,
           })),
           contactsByChannel: { whatsapp: 4, telefone: 3 },
           businesses: [
@@ -138,6 +142,12 @@ describe('aba Números da moderação', () => {
     expect(await screen.findByText('30 no período · 7 nos últimos 7 dias')).toBeTruthy();
     expect(screen.getByText('60 · 30 sem resultado (50%)')).toBeTruthy();
     expect(screen.getByText('WhatsApp: 4')).toBeTruthy();
+    // Guia × Explorer 3D (0025)
+    const comparativo = within(
+      screen.getByRole('region', { name: 'Uso do guia e do Explorer 3D' }),
+    );
+    expect(comparativo.getByRole('row', { name: /Aberturas do Explorer 60/ })).toBeTruthy();
+    expect(comparativo.getByRole('row', { name: /Do Explorer para o perfil 30/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Padaria Estrela' }).getAttribute('href')).toBe(
       '/cidade-demo/empresas/padaria-estrela',
     );

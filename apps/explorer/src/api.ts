@@ -50,3 +50,24 @@ export type Perfil = BusinessProfile;
 export type Categoria = CategoryListResponse['items'][number];
 export type Cidade = PublicCity;
 export type Limite = CityBoundaryResponse;
+
+/**
+ * Métrica de uso do Explorer (0025; F1C-03): o mesmo endpoint anônimo do guia. Sem identificador, sem cookie: a API
+ * só soma um contador por dia e cidade (e descarta robô, "não me acompanhe", equipe, cidade de teste ou fechada).
+ * Falha calada — medir nunca atrapalha a visita.
+ */
+export type UsoDoExplorer = 'aberto' | 'camada' | 'voo' | 'perfil';
+export function registrarUso(cidade: string, acao: UsoDoExplorer): void {
+  if (!cidade) return;
+  try {
+    void fetch(`${BASE}/eventos`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tipo: 'explorer', cidade, acao }),
+      keepalive: true, // o clique em "ver perfil" sai da página logo em seguida
+      credentials: 'same-origin',
+    }).catch(() => undefined);
+  } catch {
+    /* navegador sem fetch/keepalive: deixa para lá */
+  }
+}

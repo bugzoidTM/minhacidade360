@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue';
 import type { Perfil, Pin } from '../api';
+import { registrarUso } from '../api';
 import { perfilNoGuia } from '../rota';
 
 const props = defineProps<{
@@ -66,7 +67,10 @@ const SELO: Record<string, string> = {
       real.
     </p>
     <div class="acoes">
-      <a class="botao primario" :href="perfilNoGuia(cidade, pin.slug)"
+      <a
+        class="botao primario"
+        :href="perfilNoGuia(cidade, pin.slug)"
+        @click="registrarUso(cidade, 'perfil')"
         >Ver perfil completo no guia</a
       >
       <button type="button" class="botao" @click="emit('aproximar')">Ver de perto</button>

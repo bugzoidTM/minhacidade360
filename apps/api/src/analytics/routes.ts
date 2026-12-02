@@ -1,6 +1,6 @@
 /**
  * Métricas de uso sem dado pessoal (F1-07c, ADR 0015).
- *  - POST /v1/eventos — anônimo; o navegador manda o evento; responde 204 SEMPRE que o corpo é válido (não revela se
+ *  - POST /v1/eventos — anônimo; o navegador (guia ou Explorer 3D) manda o evento; responde 204 SEMPRE que o corpo é válido (não revela se
  *    contou). Robôs, pedidos de fora da página, quem pede para não ser acompanhado e repetições do dia não contam
  *    (`filter.ts`); equipe e o responsável pela própria empresa não contam (banco, `mc.analytics_record`).
  *  - GET /v1/cities/:city/numeros?dias=30 — o resumo da cidade, só para a moderação dela.
@@ -31,6 +31,10 @@ interface SummaryRow {
     contatos: number;
     buscas_com: number;
     buscas_sem: number;
+    explorer_aberto: number;
+    explorer_camadas: number;
+    explorer_voos: number;
+    explorer_perfis: number;
   }[];
   canais: Record<string, number>;
   empresas: { slug: string; nome: string; perfis: number; contatos: number }[];
@@ -74,7 +78,9 @@ export async function registerAnalyticsRoutes(
               ? [e.empresa, 'perfil', null]
               : e.tipo === 'contato'
                 ? [e.empresa, 'contato', e.canal]
-                : [null, 'busca', e.resultado === 'com' ? 'com_resultado' : 'sem_resultado'];
+                : e.tipo === 'explorer'
+                  ? [null, 'explorer', e.acao]
+                  : [null, 'busca', e.resultado === 'com' ? 'com_resultado' : 'sem_resultado'];
         // Busca conta toda vez (o limite por minuto segura abuso); o resto, uma vez por pessoa por dia.
         if (
           metric !== 'busca' &&
@@ -140,6 +146,10 @@ export async function registerAnalyticsRoutes(
           contacts: d.contatos,
           searchesWithResults: d.buscas_com,
           searchesWithoutResults: d.buscas_sem,
+          explorerOpens: d.explorer_aberto,
+          explorerLayers: d.explorer_camadas,
+          explorerFlights: d.explorer_voos,
+          explorerProfiles: d.explorer_perfis,
         })),
         contactsByChannel: r.canais,
         businesses: r.empresas.map((b) => ({

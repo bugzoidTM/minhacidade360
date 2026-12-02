@@ -124,6 +124,11 @@ describe('POST /v1/eventos', () => {
     expect(await total('perfil')).toBe(1);
     expect(await total('contato')).toBe(1);
     expect(await total('busca')).toBe(2);
+    // Explorer 3D (0025): uma vez por pessoa por dia, como visita e perfil.
+    await send(b, { tipo: 'explorer', cidade: 'cidade-num', acao: 'aberto' });
+    await send(b, { tipo: 'explorer', cidade: 'cidade-num', acao: 'aberto' });
+    await send(b, { tipo: 'explorer', cidade: 'cidade-num', acao: 'voo' });
+    expect(await total('explorer')).toBe(2);
   });
 
   it('robô, outro site e quem pede para não ser acompanhado recebem 204 e não contam', async () => {
@@ -162,6 +167,7 @@ describe('POST /v1/eventos', () => {
       { tipo: 'clique', cidade: 'cidade-num' },
       { tipo: 'visita', cidade: 'Cidade Num', pagina: 'cidade' },
       { tipo: 'contato', cidade: 'cidade-num', empresa: 'padaria-num', canal: 'pombo' },
+      { tipo: 'explorer', cidade: 'cidade-num', acao: 'girar' },
     ])
       expect((await send(b, body)).status, JSON.stringify(body)).toBe(400);
   });
@@ -184,7 +190,14 @@ describe('GET /v1/cities/:city/numeros', () => {
     expect(r.status).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.body.days).toHaveLength(7);
-    expect(r.body.days.at(-1)).toMatchObject({ visits: 1, profiles: 1, contacts: 1 });
+    expect(r.body.days.at(-1)).toMatchObject({
+      visits: 1,
+      profiles: 1,
+      contacts: 1,
+      explorerOpens: 1,
+      explorerFlights: 1,
+      explorerLayers: 0,
+    });
     expect(r.body.contactsByChannel).toEqual({ whatsapp: 1 });
     expect(r.body.businesses).toEqual([
       { slug: 'padaria-num', name: 'Padaria Num', profiles: 1, contacts: 1 },

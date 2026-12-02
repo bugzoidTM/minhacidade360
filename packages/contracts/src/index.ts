@@ -211,6 +211,12 @@ export const AnalyticsEvent = z.discriminatedUnion('tipo', [
     canal: z.enum(CONTACT_CHANNELS),
   }),
   z.object({ tipo: z.literal('busca'), cidade: slugField, resultado: z.enum(['com', 'sem']) }),
+  // Explorer 3D (0025): abriu, mudou camada, voou até uma empresa, foi do Explorer ao perfil no guia.
+  z.object({
+    tipo: z.literal('explorer'),
+    cidade: slugField,
+    acao: z.enum(['aberto', 'camada', 'voo', 'perfil']),
+  }),
 ]);
 export type AnalyticsEvent = z.infer<typeof AnalyticsEvent>;
 
@@ -226,6 +232,11 @@ export const CityNumbersResponse = z.object({
       contacts: z.number().int(),
       searchesWithResults: z.number().int(),
       searchesWithoutResults: z.number().int(),
+      /** Explorer 3D (0025): pessoas por dia que abriram, mudaram camada, voaram até empresa, foram ao perfil. */
+      explorerOpens: z.number().int(),
+      explorerLayers: z.number().int(),
+      explorerFlights: z.number().int(),
+      explorerProfiles: z.number().int(),
     }),
   ),
   contactsByChannel: z.record(z.string(), z.number().int()),
