@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { BusinessSignupForm } from '../src/components/BusinessSignup';
 import { QrCode, qrSvg } from '../src/components/QrCode';
-import { SharePanel } from '../src/components/SharePanel';
+import { CityShare, SharePanel } from '../src/components/SharePanel';
 import { setCsrf } from '../src/lib/browser-api';
 import { err, json, mockApi } from './mock-api';
 
@@ -136,5 +136,41 @@ describe('QR code e Divulgue seu perfil', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copiar link' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(url));
     expect(screen.getByRole('img', { name: /QR code do perfil de Padaria Estrela/ })).toBeTruthy();
+    // sem o Explorer ligado na cidade, nada de 3D
+    expect(screen.queryByRole('heading', { name: 'Sua empresa no Explorer 3D' })).toBeNull();
+  });
+
+  it('com o Explorer ligado: link e QR da empresa em 3D, com nomes distintos (F1C-02)', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { container } = render(
+      <SharePanel
+        city="cidade-demo"
+        slug="padaria-estrela"
+        name="Padaria Estrela"
+        explorer="/explorar/cidade-demo?e=padaria-estrela"
+      />,
+    );
+    const url3d = `${window.location.origin}/explorar/cidade-demo?e=padaria-estrela`;
+    expect(await screen.findByRole('link', { name: url3d })).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: 'QR code de Padaria Estrela no Explorer 3D' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar link do Explorer 3D' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(url3d));
+    expect(screen.getByRole('button', { name: 'Copiar link' })).toBeTruthy();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('Divulgar a cidade: QR do guia e do Explorer 3D (moderação)', async () => {
+    const { container } = render(
+      <CityShare city="cidade-demo" cityName="Cidade Demo" explorer="/explorar/cidade-demo" />,
+    );
+    expect(
+      await screen.findByRole('link', { name: `${window.location.origin}/cidade-demo` }),
+    ).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'QR code do guia de Cidade Demo' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'QR code do Explorer 3D de Cidade Demo' })).toBeTruthy();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

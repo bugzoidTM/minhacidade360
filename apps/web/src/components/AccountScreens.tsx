@@ -79,10 +79,18 @@ export function ReportFormScreen({
   );
 }
 
-export function ProfileEditorScreen({ city, slug }: { city: string; slug: string }) {
+export function ProfileEditorScreen({
+  city,
+  slug,
+  explorer = null,
+}: {
+  city: string;
+  slug: string;
+  explorer?: string | null;
+}) {
   return (
     <AccountGate here={`/conta/empresas/${city}/${slug}`}>
-      {() => <ProfileEditor city={city} slug={slug} />}
+      {() => <ProfileEditor city={city} slug={slug} explorer={explorer} />}
     </AccountGate>
   );
 }
@@ -91,14 +99,23 @@ export function ModerationScreen({
   city,
   cityName,
   cityPublic,
+  explorer = null,
 }: {
   city: string;
   cityName?: string;
   cityPublic: boolean;
+  explorer?: string | null;
 }) {
   return (
     <AccountGate here={`/moderacao/${city}`}>
-      {() => <ModerationPanel city={city} cityName={cityName} cityPublic={cityPublic} />}
+      {() => (
+        <ModerationPanel
+          city={city}
+          cityName={cityName}
+          cityPublic={cityPublic}
+          explorer={explorer}
+        />
+      )}
     </AccountGate>
   );
 }

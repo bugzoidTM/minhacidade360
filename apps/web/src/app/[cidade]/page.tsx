@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCategories, getCity, searchBusinesses } from '../../lib/api';
 import { SOURCE_TEXT, formatDate } from '../../lib/format';
+import { explorerFor } from '../../lib/explorer';
 import { filtersHref } from '../../lib/map';
 import { indexingAllowed, siteUrl } from '../../lib/site';
 import { TrackView } from '../../components/Track';
@@ -78,6 +79,8 @@ export default async function CityPage({ params, searchParams }: Props) {
   } catch {
     failed = true;
   }
+  // Explorer 3D (F1B-06/F1C-02): só nas cidades em MC_EXPLORER_CIDADES.
+  const explorer = explorerFor(city.slug, process.env.MC_EXPLORER_CIDADES);
 
   return (
     <main className="mc-container page">
@@ -141,6 +144,11 @@ export default async function CityPage({ params, searchParams }: Props) {
           >
             Ver no mapa
           </a>
+          {explorer && (
+            <a className="mc-btn mc-btn--secondary" href={explorer}>
+              Ver a cidade em 3D
+            </a>
+          )}
         </div>
         {failed || !result ? (
           <StateBlock

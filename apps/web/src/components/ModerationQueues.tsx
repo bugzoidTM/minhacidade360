@@ -19,6 +19,7 @@ import { ModerationQueue } from './Moderation';
 import { ReasonForm } from './ReasonForm';
 import { CandidatesQueue, DuplicatesQueue } from './ReviewQueues';
 import { CityNumbers } from './Numbers';
+import { CityShare } from './SharePanel';
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -431,7 +432,15 @@ export function SuspendedList({ city }: { city: string }) {
   );
 }
 
-type Tab = 'posse' | 'correcoes' | 'denuncias' | 'candidatos' | 'duplicidades' | 'fora' | 'numeros';
+type Tab =
+  | 'posse'
+  | 'correcoes'
+  | 'denuncias'
+  | 'candidatos'
+  | 'duplicidades'
+  | 'fora'
+  | 'numeros'
+  | 'divulgar';
 const TABS: { id: Tab; label: string; publicOnly: boolean }[] = [
   // Também em cidade em preparação: pedidos de inclusão (empresa cadastrada pelo dono) chegam antes de abrir (0022).
   { id: 'posse', label: 'Pedidos de posse', publicOnly: false },
@@ -441,6 +450,8 @@ const TABS: { id: Tab; label: string; publicOnly: boolean }[] = [
   { id: 'duplicidades', label: 'Duplicidades', publicOnly: false },
   { id: 'fora', label: 'Perfis fora do ar', publicOnly: true },
   { id: 'numeros', label: 'Números', publicOnly: true },
+  // Link e QR do guia e do Explorer 3D da cidade (cartaz, kit do comerciante, beta): já na preparação.
+  { id: 'divulgar', label: 'Divulgar', publicOnly: false },
 ];
 
 /**
@@ -451,10 +462,12 @@ export function ModerationPanel({
   city,
   cityName,
   cityPublic = true,
+  explorer = null,
 }: {
   city: string;
   cityName?: string;
   cityPublic?: boolean;
+  explorer?: string | null;
 }) {
   const tabs = TABS.filter((t) => cityPublic || !t.publicOnly);
   const [tab, setTab] = useState<Tab>(cityPublic ? 'posse' : 'candidatos');
@@ -474,6 +487,7 @@ export function ModerationPanel({
       {tab === 'duplicidades' && <DuplicatesQueue city={city} cityName={cityName} />}
       {tab === 'fora' && <SuspendedList city={city} />}
       {tab === 'numeros' && <CityNumbers city={city} />}
+      {tab === 'divulgar' && <CityShare city={city} cityName={cityName} explorer={explorer} />}
     </div>
   );
 }

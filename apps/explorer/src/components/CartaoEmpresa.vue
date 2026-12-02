@@ -17,7 +17,7 @@ const props = defineProps<{
   cidade: string;
   teste: boolean;
 }>();
-const emit = defineEmits<{ fechar: []; aproximar: [] }>();
+const emit = defineEmits<{ fechar: []; aproximar: []; compartilhar: [] }>();
 
 const ehTeste = computed(() => props.teste || props.perfil?.source === 'sintetico');
 const SELO: Record<string, string> = {
@@ -74,6 +74,9 @@ const SELO: Record<string, string> = {
         >Ver perfil completo no guia</a
       >
       <button type="button" class="botao" @click="emit('aproximar')">Ver de perto</button>
+      <button type="button" class="botao" @click="emit('compartilhar')">
+        Compartilhar esta empresa
+      </button>
     </div>
   </section>
 </template>

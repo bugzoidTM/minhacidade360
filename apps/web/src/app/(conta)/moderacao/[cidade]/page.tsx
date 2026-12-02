@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ModerationScreen } from '../../../../components/AccountScreens';
 import { getCity } from '../../../../lib/api';
+import { explorerFor } from '../../../../lib/explorer';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Moderação' };
@@ -21,7 +22,12 @@ export default async function ModeracaoPage({ params }: { params: Promise<{ cida
         Filas da cidade: candidatos a publicar, duplicidades e, com a cidade aberta, pedidos de
         posse, correções e denúncias. Toda decisão é de uma pessoa e fica registrada.
       </p>
-      <ModerationScreen city={cidade} cityName={city?.name} cityPublic={city !== null} />
+      <ModerationScreen
+        city={cidade}
+        cityName={city?.name}
+        cityPublic={city !== null}
+        explorer={explorerFor(cidade, process.env.MC_EXPLORER_CIDADES)}
+      />
     </>
   );
 }

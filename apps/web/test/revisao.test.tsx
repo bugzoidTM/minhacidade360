@@ -472,11 +472,17 @@ describe('painel da cidade em preparação', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Pedidos de posse', 'Candidatos', 'Duplicidades']);
+    ).toEqual(['Pedidos de posse', 'Candidatos', 'Duplicidades', 'Divulgar']);
     // A fila de posse só carrega quando a aba é aberta.
     expect(calls.some((c) => c.key.endsWith('/claims'))).toBe(false);
     click('Duplicidades');
     expect(await screen.findByText(/Nenhuma suspeita de duplicidade/)).toBeInTheDocument();
+    // "Divulgar" (F1C-02): o QR do guia já na preparação; o do Explorer só quando ligado na cidade.
+    click('Divulgar');
+    expect(
+      await screen.findByRole('img', { name: 'QR code do guia de cidade-demo' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Explorer 3D' })).toBeNull();
   });
 });
 

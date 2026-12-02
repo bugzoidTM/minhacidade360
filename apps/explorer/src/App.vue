@@ -22,7 +22,7 @@ import {
 } from './capacidade';
 import { CIDADE_PADRAO, CIDADES_DE_DEMONSTRACAO, RECORTE_DA_CIDADE } from './config';
 import { codificarVisao } from './link';
-import { cidadeNoGuia, lerRota, linkDaVisao } from './rota';
+import { cidadeNoGuia, lerRota, linkDaEmpresa, linkDaVisao } from './rota';
 import CartaoEmpresa from './components/CartaoEmpresa.vue';
 import Creditos from './components/Creditos.vue';
 import PainelCamadas from './components/PainelCamadas.vue';
@@ -54,6 +54,7 @@ const modo = ref<'3d' | '2d'>(rota.visao?.modo ?? '3d');
 const tourAtivo = ref(false);
 const aviso = ref('');
 const linkCopiado = ref('');
+const rotuloDoLink = ref('Link desta visão');
 const painelAberto = ref(false);
 /** Até o primeiro quadro da cena: aviso de carregamento (a 1ª visita num celular em rede lenta leva alguns segundos). */
 const carregando3d = ref(true);
@@ -191,12 +192,40 @@ async function compartilhar() {
   const codigo = codigoAtual();
   if (!codigo) return;
   const link = linkDaVisao(location.origin, rota.cidade, codigo);
+  rotuloDoLink.value = 'Link desta visão';
   linkCopiado.value = link;
   try {
     await navigator.clipboard.writeText(link);
     aviso.value = 'Link desta visão copiado.';
   } catch {
     aviso.value = 'Copie o link abaixo para compartilhar esta visão.';
+  }
+}
+
+/**
+ * Compartilhar a empresa aberta no cartão (F1C-02): no celular, a folha de compartilhar do sistema (WhatsApp, etc.);
+ * sem ela, copia. O link é o estável (?e=), não o da câmera.
+ */
+async function compartilharEmpresa() {
+  const p = pinSelecionado.value;
+  if (!p) return;
+  const link = linkDaEmpresa(location.origin, rota.cidade, p.slug);
+  rotuloDoLink.value = `Link de ${p.name} no Explorer 3D`;
+  linkCopiado.value = link;
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: `${p.name} no MinhaCidade360`, url: link });
+      aviso.value = '';
+      return;
+    } catch (e) {
+      if ((e as { name?: string })?.name === 'AbortError') return; // a pessoa desistiu
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    aviso.value = 'Link da empresa copiado.';
+  } catch {
+    aviso.value = 'Copie o link abaixo para compartilhar a empresa.';
   }
 }
 
@@ -534,10 +563,11 @@ onBeforeUnmount(() => {
         @aproximar="
           pinSelecionado && cena?.voarAteEmpresa(pinSelecionado.slug).then(atualizarEndereco)
         "
+        @compartilhar="compartilharEmpresa"
       />
       <div v-if="linkCopiado" class="link painel">
         <label>
-          Link desta visão
+          {{ rotuloDoLink }}
           <input
             :value="linkCopiado"
             readonly

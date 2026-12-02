@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { codificarVisao, decodificarVisao, type Visao } from '../src/link';
-import { cidadeNoGuia, lerRota, linkDaVisao, perfilNoGuia } from '../src/rota';
+import { cidadeNoGuia, lerRota, linkDaEmpresa, linkDaVisao, perfilNoGuia } from '../src/rota';
 
 const visao: Visao = {
   lat: -17.53857,
@@ -88,5 +88,13 @@ describe('rota do Explorer (mesmo padrão do guia: /{cidade})', () => {
     expect(linkDaVisao('https://a.b', 'teixeira-de-freitas', 'XYZ')).toBe(
       'https://a.b/explorar/teixeira-de-freitas?v=XYZ',
     );
+    // compartilhar a empresa: o link estável que o guia também usa, e que o Explorer lê de volta
+    const daEmpresa = linkDaEmpresa('https://a.b', 'teixeira-de-freitas', 'padaria-sol');
+    expect(daEmpresa).toBe('https://a.b/explorar/teixeira-de-freitas?e=padaria-sol');
+    expect(lerRota(new URL(daEmpresa), { cidade: 'outra' })).toMatchObject({
+      cidade: 'teixeira-de-freitas',
+      empresa: 'padaria-sol',
+      visao: null,
+    });
   });
 });

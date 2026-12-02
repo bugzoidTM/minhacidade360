@@ -131,7 +131,16 @@ function ModerationPanel({
   );
 }
 
-export function ProfileEditor({ city, slug }: { city: string; slug: string }) {
+export function ProfileEditor({
+  city,
+  slug,
+  explorer = null,
+}: {
+  city: string;
+  slug: string;
+  /** Caminho da empresa no Explorer 3D, quando ligado na cidade (lido no servidor). */
+  explorer?: string | null;
+}) {
   const base = `/v1/cities/${city}/businesses/${slug}`;
   const [data, setData] = useState<ManageData | null>(null);
   const [loadError, setLoadError] = useState<{ status: number; message: string } | null>(null);
@@ -239,6 +248,7 @@ export function ProfileEditor({ city, slug }: { city: string; slug: string }) {
           city={data.business.city.slug}
           slug={data.business.slug}
           name={data.business.name}
+          explorer={explorer}
         />
       )}
 

@@ -38,6 +38,14 @@ export function linkDaVisao(origem: string, cidade: string, codigo: string): str
   return `${origem}/explorar/${cidade}?v=${codigo}`;
 }
 
+/**
+ * Link estável de UMA empresa no Explorer (F1C-02): abre a cidade já voando até ela — o mesmo formato que o guia usa no
+ * "Ver no Explorer 3D" e no QR do painel do dono. Não depende do código da visão, então sobrevive a mudança de câmera.
+ */
+export function linkDaEmpresa(origem: string, cidade: string, slug: string): string {
+  return `${origem}/explorar/${cidade}?e=${slug}`;
+}
+
 /** Perfil da empresa no guia (Next.js), na mesma origem. */
 export function perfilNoGuia(cidade: string, slug: string): string {
   return `/${cidade}/empresas/${slug}`;
